@@ -1,0 +1,8 @@
+{
+  "app": { "name": "NEX", "tagline": "your next step" },
+  "home": {
+    "title": "Prove your skills with real work",
+    "cta": "Get started"
+  },
+  "auth": { "signIn": "Sign in" }
+}

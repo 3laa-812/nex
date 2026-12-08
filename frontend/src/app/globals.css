@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+/*
+ * NEX tokens (Direction C, "Spark"). Placeholder values: replace them with
+ * the published NEX Design System tokens. Components use only --nex-* via
+ * the Tailwind theme below, never raw hex.
+ */
+:root {
+  --nex-bg: #ffffff;
+  --nex-fg: #14121a;
+  --nex-muted: #6b6878;
+  --nex-surface: #f6f5fa;
+  --nex-border: #e4e2ec;
+  --nex-primary: #5b3df5;
+  --nex-primary-fg: #ffffff;
+  --nex-spark: #ff7a1a;
+  --nex-success: #15a46e;
+  --nex-danger: #e5484d;
+  --nex-radius: 0.75rem;
+  --nex-font-sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  --nex-font-arabic: "IBM Plex Sans Arabic", "Noto Sans Arabic", Tahoma, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --nex-bg: #0f0d14;
+    --nex-fg: #f3f2f7;
+    --nex-muted: #a09cb0;
+    --nex-surface: #1a1722;
+    --nex-border: #2c2838;
+  }
+}
+:root[data-theme="dark"] {
+  --nex-bg: #0f0d14;
+  --nex-fg: #f3f2f7;
+  --nex-muted: #a09cb0;
+  --nex-surface: #1a1722;
+  --nex-border: #2c2838;
+}
+
+@theme inline {
+  --color-bg: var(--nex-bg);
+  --color-fg: var(--nex-fg);
+  --color-muted: var(--nex-muted);
+  --color-surface: var(--nex-surface);
+  --color-border: var(--nex-border);
+  --color-primary: var(--nex-primary);
+  --color-primary-fg: var(--nex-primary-fg);
+  --color-spark: var(--nex-spark);
+  --color-success: var(--nex-success);
+  --color-danger: var(--nex-danger);
+  --radius-nex: var(--nex-radius);
+  --font-sans: var(--nex-font-sans);
+}
+
+html[lang="ar"] {
+  --nex-font-sans: var(--nex-font-arabic);
+}
+
+body {
+  background: var(--nex-bg);
+  color: var(--nex-fg);
+  font-family: var(--nex-font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

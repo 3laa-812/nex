@@ -1,0 +1,29 @@
+name: backend
+on:
+  push: { branches: [main], paths: ["backend/**", ".github/workflows/backend.yml"] }
+  pull_request: { paths: ["backend/**", ".github/workflows/backend.yml"] }
+defaults:
+  run: { working-directory: backend }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - run: go mod tidy -diff
+      - run: go vet ./...
+      - name: lint
+        uses: golangci/golangci-lint-action@v9
+        with: { version: v2.15.0, working-directory: backend }
+      - name: sqlc drift
+        run: go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 diff
+      - name: test (race, testcontainers)
+        run: go test -race -count=1 ./...
+      - run: go build ./...
+  openapi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: lint contract
+        run: npx --yes @redocly/cli@2 lint api/openapi.yaml

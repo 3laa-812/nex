@@ -1,0 +1,28 @@
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  '@parcel/watcher': false
+  '@swc/core': false
+minimumReleaseAgeExclude:
+  - '@eloqnt/extractor@0.1.1'
+  - '@eloqnt/format-po@0.1.3'
+  - '@eloqnt/po-parser@2.2.1'
+  - '@next/env@16.5.1'
+  - '@next/eslint-plugin-next@16.5.1'
+  - '@next/swc-darwin-arm64@16.5.1'
+  - '@next/swc-darwin-x64@16.5.1'
+  - '@next/swc-linux-arm64-gnu@16.5.1'
+  - '@next/swc-linux-arm64-musl@16.5.1'
+  - '@next/swc-linux-x64-gnu@16.5.1'
+  - '@next/swc-linux-x64-musl@16.5.1'
+  - '@next/swc-win32-arm64-msvc@16.5.1'
+  - '@next/swc-win32-x64-msvc@16.5.1'
+  - '@radix-ui/react-compose-refs@1.1.7'
+  - '@radix-ui/react-slot@1.5.3'
+  - '@radix-ui/utils@0.0.5'
+  - eslint-config-next@16.5.1
+  - icu-minify@4.15.4
+  - next-intl-swc-plugin-extractor@4.15.2
+  - next-intl@4.16.4
+  - next@16.5.1
+  - use-intl@4.15.2

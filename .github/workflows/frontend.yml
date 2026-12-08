@@ -1,0 +1,21 @@
+name: frontend
+on:
+  push: { branches: [main], paths: ["frontend/**", "backend/api/openapi.yaml", ".github/workflows/frontend.yml"] }
+  pull_request: { paths: ["frontend/**", "backend/api/openapi.yaml", ".github/workflows/frontend.yml"] }
+defaults:
+  run: { working-directory: frontend }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with: { node-version-file: frontend/.nvmrc, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - name: API types match the contract
+        run: pnpm api:gen && git diff --exit-code src/shared/api/schema.d.ts
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build

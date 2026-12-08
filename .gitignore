@@ -1,0 +1,17 @@
+# deps / builds
+node_modules/
+.next/
+out/
+backend/bin/
+coverage/
+playwright-report/
+test-results/
+# env
+.env
+.env.*
+!.env.example
+# os / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,47 @@
+# Local dependencies. Start: docker compose -f deploy/local/compose.yaml up -d
+# Add NATS (B3): ... --profile events up -d
+name: nex
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: nex
+      POSTGRES_PASSWORD: nex
+      POSTGRES_DB: nex
+    command: ["postgres", "-c", "max_connections=200", "-c", "log_min_duration_statement=200"]
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nex -d nex"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.12
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  # S3-compatible object storage for media uploads (presigned URLs).
+  # SeaweedFS instead of MinIO: MinIO's community builds stopped in Oct 2025.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333"]
+    ports: ["8333:8333", "9333:9333"]
+    volumes: [s3data:/data]
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports: ["1025:1025", "8025:8025"] # SMTP, web UI
+
+  nats:
+    image: nats:2.15
+    profiles: ["events"]
+    command: ["-js", "-m", "8222"]
+    ports: ["4222:4222", "8222:8222"]
+
+volumes:
+  pgdata:
+  s3data:

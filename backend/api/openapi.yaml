@@ -1,0 +1,174 @@
+openapi: 3.1.1
+info:
+  title: NEX API
+  version: 0.1.0
+  description: |
+    NEX: your next step. Public REST API for the Career Proof Network.
+    Contract-first: change this file, regenerate server stubs (oapi-codegen)
+    and the frontend client (openapi-typescript), then implement.
+    Conventions: RFC 9457 errors, keyset pagination, Idempotency-Key on every
+    unsafe POST, ETag + If-Match on mutable resources, UUIDv7 ids, UTC times,
+    money as integer piasters + ISO 4217 currency.
+servers:
+  - url: http://localhost:8080
+    description: local
+tags:
+  - name: ops
+  - name: identity
+paths:
+  /healthz:
+    get:
+      tags: [ops]
+      operationId: healthz
+      security: []
+      responses:
+        "200":
+          description: Process is alive.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /readyz:
+    get:
+      tags: [ops]
+      operationId: readyz
+      security: []
+      responses:
+        "200":
+          description: Ready for traffic.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: Draining or a dependency is down.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /v1/me:
+    get:
+      tags: [identity]
+      operationId: getMe
+      summary: Current user bootstrap (roles, flags, entitlements, locale).
+      description: Agreed with the frontend; called once per session by the BFF.
+      responses:
+        "200":
+          description: The signed-in user.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h.
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag from the last read. Stale -> 412 precondition_failed.
+      schema: { type: string }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque keyset cursor from next_cursor. Never offsets.
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+  headers:
+    ETag:
+      description: Weak validator derived from the row version.
+      schema: { type: string }
+    IdempotentReplayed:
+      description: Present (true) when the response is a replay of an earlier request.
+      schema: { type: string, enum: ["true"] }
+    RetryAfter:
+      schema: { type: integer }
+  responses:
+    Problem:
+      description: RFC 9457 problem details.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+        checks:
+          type: object
+          additionalProperties: { type: string }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri-reference, default: about:blank }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: Stable machine code the frontend switches on (e.g. slot_taken, idempotency_key_reuse, precondition_failed, cursor_expired).
+        detail: { type: string }
+        request_id: { type: string }
+        errors:
+          type: array
+          description: Field-level validation errors.
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }
+              message: { type: string }
+    PageMeta:
+      type: object
+      properties:
+        next_cursor:
+          type: [string, "null"]
+          description: Null on the last page.
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: integer, format: int64, description: Minor units (piasters for EGP). }
+        currency: { type: string, pattern: "^[A-Z]{3}$", example: EGP }
+    Locale:
+      type: string
+      enum: [ar, en]
+    Role:
+      type: string
+      enum: [student, mentor, reviewer, employer, admin]
+    Me:
+      type: object
+      required: [id, display_name, locale, roles, flags, entitlements]
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        locale: { $ref: "#/components/schemas/Locale" }
+        roles:
+          type: array
+          items: { $ref: "#/components/schemas/Role" }
+        flags:
+          type: object
+          additionalProperties: { type: boolean }
+          description: Evaluated feature flags for this user.
+        entitlements:
+          type: array
+          items: { type: string }
+security:
+  - bearerAuth: []
