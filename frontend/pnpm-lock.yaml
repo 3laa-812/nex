@@ -185,6 +185,24 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/bricolage-grotesque':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/cairo':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/caveat':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/jetbrains-mono':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/aref-ruqaa':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/lalezar':
+        specifier: 5.3.1
+        version: 5.3.1
       '@hookform/resolvers':
         specifier: 7.0.12
         version: 7.0.12(react-hook-form@7.93.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
@@ -443,6 +461,24 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource-variable/bricolage-grotesque@5.3.1':
+    resolution: {integrity: sha512-fa9c5GsthD47je1Lx62e/n5/fFnVwnpi5pzVgWGeCwhuNuJF6Bcw8Uoocj+QdJwxeER1QyiOF4rMlc4kuEGVhQ==}
+
+  '@fontsource-variable/cairo@5.3.1':
+    resolution: {integrity: sha512-OK1b4jHy0QU2Wuf/+BvO2rMjQjU9cXiiAq1D0tYewk6IS8ryLhbZf4JO8kbOQVu1DY34TcW9M90KTHk2e1DlMA==}
+
+  '@fontsource-variable/caveat@5.3.1':
+    resolution: {integrity: sha512-8fgFbsdZ9haWtTiHyBpojgjfTp+fKiy6zJYS7dLCFS9eY5gm+qbmBk/+u4V0OhfXHR3mokwuyOq5NLqG88rVHA==}
+
+  '@fontsource-variable/jetbrains-mono@5.3.1':
+    resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
+
+  '@fontsource/aref-ruqaa@5.3.1':
+    resolution: {integrity: sha512-TMjomTwydG9iY1dUiU5fIeLC2s0Fp0gHA5bqOw0YFqiamRVF0ehJCfWCb51m3DPx3O1pYtZ22pA5JO7pR80Y6g==}
+
+  '@fontsource/lalezar@5.3.1':
+    resolution: {integrity: sha512-Tlu6oqTWyOfZV4FmSZ28yxSDCv8hHR79liWRIP636Ev95MLHRMiAOXuheL2cN8UAgJfJv2qH8WBVVVPjoXwisA==}
 
   '@formatjs/fast-memoize@3.1.8':
     resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
@@ -3653,6 +3689,18 @@ snapshots:
       levn: 0.4.1
 
   '@exodus/bytes@1.16.0': {}
+
+  '@fontsource-variable/bricolage-grotesque@5.3.1': {}
+
+  '@fontsource-variable/cairo@5.3.1': {}
+
+  '@fontsource-variable/caveat@5.3.1': {}
+
+  '@fontsource-variable/jetbrains-mono@5.3.1': {}
+
+  '@fontsource/aref-ruqaa@5.3.1': {}
+
+  '@fontsource/lalezar@5.3.1': {}
 
   '@formatjs/fast-memoize@3.1.8': {}
 

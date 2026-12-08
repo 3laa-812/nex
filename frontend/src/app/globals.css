@@ -1,71 +1,127 @@
 @import "tailwindcss";
+/* tokens.css goes in the base layer so its :lang(ar) font rules do not
+   outrank component classes (its !important Arabic rules still win). */
+@import "../shared/ui/tokens/tokens.css" layer(base);
+@import "../shared/ui/fonts.css";
+@import "../shared/ui/components.css";
+@import "../shared/motion/motion.css";
 
 /*
- * NEX tokens (Direction C, "Spark"). Placeholder values: replace them with
- * the published NEX Design System tokens. Components use only --nex-* via
- * the Tailwind theme below, never raw hex.
+ * Tailwind v4 theme mapped onto NEX semantic tokens (DESIGN.md §12).
+ * The default palette is removed, so an unapproved color cannot compile.
+ * Theme switching happens inside the tokens; never use `dark:` for colors.
  */
-:root {
-  --nex-bg: #ffffff;
-  --nex-fg: #14121a;
-  --nex-muted: #6b6878;
-  --nex-surface: #f6f5fa;
-  --nex-border: #e4e2ec;
-  --nex-primary: #5b3df5;
-  --nex-primary-fg: #ffffff;
-  --nex-spark: #ff7a1a;
-  --nex-success: #15a46e;
-  --nex-danger: #e5484d;
-  --nex-radius: 0.75rem;
-  --nex-font-sans: system-ui, "Segoe UI", Roboto, sans-serif;
-  --nex-font-arabic: "IBM Plex Sans Arabic", "Noto Sans Arabic", Tahoma, sans-serif;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --nex-bg: #0f0d14;
-    --nex-fg: #f3f2f7;
-    --nex-muted: #a09cb0;
-    --nex-surface: #1a1722;
-    --nex-border: #2c2838;
-  }
-}
-:root[data-theme="dark"] {
-  --nex-bg: #0f0d14;
-  --nex-fg: #f3f2f7;
-  --nex-muted: #a09cb0;
-  --nex-surface: #1a1722;
-  --nex-border: #2c2838;
-}
-
 @theme inline {
-  --color-bg: var(--nex-bg);
-  --color-fg: var(--nex-fg);
-  --color-muted: var(--nex-muted);
-  --color-surface: var(--nex-surface);
-  --color-border: var(--nex-border);
-  --color-primary: var(--nex-primary);
-  --color-primary-fg: var(--nex-primary-fg);
-  --color-spark: var(--nex-spark);
-  --color-success: var(--nex-success);
-  --color-danger: var(--nex-danger);
-  --radius-nex: var(--nex-radius);
+  --color-*: initial;
+  --color-bg: var(--nex-color-bg);
+  --color-surface: var(--nex-color-surface);
+  --color-sunken: var(--nex-color-surface-sunken);
+  --color-ink: var(--nex-color-surface-ink);
+  --color-sun: var(--nex-color-surface-sun);
+  --color-pink: var(--nex-color-surface-pink);
+  --color-pink-soft: var(--nex-color-surface-pink-soft);
+  --color-text: var(--nex-color-text);
+  --color-muted: var(--nex-color-text-muted);
+  --color-on-ink: var(--nex-color-text-on-ink);
+  --color-on-sun: var(--nex-color-text-on-sun);
+  --color-on-pink: var(--nex-color-text-on-pink);
+  --color-accent-text: var(--nex-color-text-accent);
+  --color-line: var(--nex-color-line);
+  --color-line-soft: var(--nex-color-line-soft);
+  --color-focus: var(--nex-color-focus);
+  --color-accent: var(--nex-color-accent);
+  --color-accent-strong: var(--nex-color-accent-strong);
+  --color-highlight: var(--nex-color-highlight);
+  --color-brand: var(--nex-color-brand);
+  --color-success: var(--nex-color-success);
+  --color-success-soft: var(--nex-color-success-soft);
+  --color-warning: var(--nex-color-warning);
+  --color-danger: var(--nex-color-danger);
+  --color-danger-soft: var(--nex-color-danger-soft);
+  --color-info: var(--nex-color-info);
+
+  --font-*: initial;
   --font-sans: var(--nex-font-sans);
+  --font-hand: var(--nex-font-hand);
+  --font-mono: var(--nex-font-mono);
+
+  --text-*: initial;
+  --text-2xs: var(--nex-text-2xs);
+  --text-xs: var(--nex-text-xs);
+  --text-sm: var(--nex-text-sm);
+  --text-md: var(--nex-text-md);
+  --text-lg: var(--nex-text-lg);
+  --text-xl: var(--nex-text-xl);
+  --text-2xl: var(--nex-text-2xl);
+  --text-3xl: var(--nex-text-3xl);
+  --text-4xl: var(--nex-text-4xl);
+
+  --font-weight-*: initial;
+  --font-weight-regular: var(--nex-weight-regular);
+  --font-weight-bold: var(--nex-weight-bold);
+  --font-weight-black: var(--nex-weight-black);
+
+  --leading-tight: var(--nex-leading-tight);
+  --leading-snug: var(--nex-leading-snug);
+  --leading-body: var(--nex-leading-body);
+  --tracking-display: var(--nex-tracking-display);
+  --tracking-tight: var(--nex-tracking-tight);
+  --tracking-label: var(--nex-tracking-label);
+
+  /* 4px base: p-4 = --nex-space-4 = 16px. Stay on the scale (1,2,3,4,5,6,8,10,12,16,20,24). */
+  --spacing: var(--nex-space-1);
+
+  --radius-*: initial;
+  --radius-xs: var(--nex-radius-xs);
+  --radius-sm: var(--nex-radius-sm);
+  --radius-md: var(--nex-radius-md);
+  --radius-lg: var(--nex-radius-lg);
+  --radius-xl: var(--nex-radius-xl);
+  --radius-pill: var(--nex-radius-pill);
+
+  --shadow-*: initial;
+  --shadow-sm: var(--nex-shadow-sm);
+  --shadow-md: var(--nex-shadow-md);
+  --shadow-lg: var(--nex-shadow-lg);
+  --shadow-press: var(--nex-shadow-press);
+  --shadow-blob: var(--nex-shadow-blob);
+
+  --ease-*: initial;
+  --ease-standard: var(--nex-ease-standard);
+  --ease-pop: var(--nex-ease-pop);
+  --ease-rise: var(--nex-ease-rise);
+  --ease-draw: var(--nex-ease-draw);
+  --ease-flip: var(--nex-ease-flip);
+
+  --breakpoint-*: initial;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --container-page: var(--nex-container);
 }
 
-html[lang="ar"] {
-  --nex-font-sans: var(--nex-font-arabic);
-}
-
-body {
-  background: var(--nex-bg);
-  color: var(--nex-fg);
-  font-family: var(--nex-font-sans);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--nex-color-bg);
+    color: var(--nex-color-text);
+    font-family: var(--nex-font-sans);
+    font-size: var(--nex-text-md);
+    font-weight: var(--nex-weight-regular);
+    line-height: var(--nex-leading-body);
+    -webkit-font-smoothing: antialiased;
   }
+  :lang(ar) body, body:lang(ar) { line-height: var(--nex-leading-ar-body); }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :focus-visible {
+    outline: 3px solid var(--nex-color-focus);
+    outline-offset: 3px;
+  }
+  ::selection { background: var(--nex-color-highlight); color: var(--nex-color-text-on-sun); }
+  code, kbd, samp, pre { font-family: var(--nex-font-mono); direction: ltr; unicode-bidi: isolate; }
 }

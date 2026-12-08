@@ -1,0 +1,13 @@
+/*
+ * Font stacks: same order and roles as tokens.css, pointed at the
+ * self-hosted family names. Bricolage first, Cairo second, so mixed
+ * Arabic/Latin text resolves per glyph. Do not reorder (DESIGN.md §4).
+ */
+:root {
+  --nex-font-sans: "Bricolage Grotesque Variable", "Cairo Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --nex-font-hand: "Caveat Variable", "Aref Ruqaa", "Segoe Script", cursive;
+  --nex-font-ar-display: "Bricolage Grotesque Variable", "Lalezar", "Cairo Variable", sans-serif;
+  --nex-font-ar-text: "Bricolage Grotesque Variable", "Cairo Variable", system-ui, sans-serif;
+  --nex-font-ar-hand: "Aref Ruqaa", "Caveat Variable", cursive;
+  --nex-font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+}

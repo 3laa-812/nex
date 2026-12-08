@@ -1,8 +1,43 @@
 {
-  "app": { "name": "NEX", "tagline": "your next step" },
+  "app": { "name": "NEX", "tagline": "Your next step" },
+  "nav": { "home": "NEX home", "skip": "Skip to content" },
+  "theme": { "label": "Theme", "auto": "Auto", "light": "Light", "dark": "Dark" },
   "home": {
-    "title": "Prove your skills with real work",
-    "cta": "Get started"
+    "title": "Turn your potential into proof",
+    "lead": "Take real missions, get verified by mentors and companies, and build evidence employers trust.",
+    "cta": "Start your first mission",
+    "explore": "Explore roadmaps",
+    "note": "that's the proof!"
   },
-  "auth": { "signIn": "Sign in" }
+  "auth": { "signIn": "Sign in" },
+  "status": {
+    "open": "Open",
+    "in_progress": "In progress",
+    "in_review": "In review",
+    "verified": "Verified"
+  },
+  "ds": {
+    "title": "Design system",
+    "buttons": "Buttons",
+    "primary": "Book session",
+    "secondary": "Explore roadmaps",
+    "sun": "Submit work",
+    "loading": "Saving",
+    "disabled": "Unavailable",
+    "link": "Next step",
+    "status": "Status",
+    "cards": "Cards",
+    "skillTitle": "React",
+    "skillBody": "Built from a verified mission, a mentor review and a company review.",
+    "confidence": "High confidence",
+    "processVerified": "Process verified",
+    "missionTitle": "Fix the checkout bug",
+    "missionMeta": "Simulated company · due in 3 days",
+    "fields": "Fields",
+    "name": "Full name",
+    "nameHelp": "As it should appear on your Proof Profile.",
+    "email": "Email",
+    "emailError": "Enter an email like name@example.com",
+    "bidi": "Mixed text"
+  }
 }

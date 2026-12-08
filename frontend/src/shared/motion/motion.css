@@ -1,0 +1,27 @@
+/*
+ * Motion primitives (DESIGN.md §7). Durations collapse to ~0 under
+ * prefers-reduced-motion through the tokens; [data-motion="reduce"] on
+ * <html> is the in-app setting and stops everything.
+ */
+@keyframes nex-rise { from { opacity: 0; translate: 0 28px; } }
+@keyframes nex-pop { 0% { opacity: 0; scale: .4; } 65% { opacity: 1; scale: 1.14; } 100% { opacity: 1; scale: 1; } }
+@keyframes nex-stamp { 0% { opacity: 0; scale: 2.4; } 55% { opacity: 1; scale: .88; } 100% { opacity: 1; scale: 1; } }
+@keyframes nex-bounce { 50% { translate: 0 -5px; } }
+@keyframes nex-float { 50% { translate: 0 -12px; } }
+@keyframes nex-wipe-ltr { from { clip-path: inset(-30% 100% -30% -5%); } to { clip-path: inset(-30% -5% -30% -5%); } }
+@keyframes nex-wipe-rtl { from { clip-path: inset(-30% -5% -30% 100%); } to { clip-path: inset(-30% -5% -30% -5%); } }
+
+@layer utilities {
+  .nex-rise { animation: nex-rise var(--nex-dur-enter) var(--nex-ease-rise) backwards; animation-delay: calc(var(--nex-i, 0) * var(--nex-stagger)); }
+  .nex-pop { animation: nex-pop 700ms var(--nex-ease-pop) backwards; }
+  .nex-float { animation: nex-float var(--nex-dur-ambient-m) ease-in-out infinite; }
+  .nex-wipe { animation: nex-wipe-ltr 900ms var(--nex-ease-draw) backwards; }
+  [dir="rtl"] .nex-wipe { animation-name: nex-wipe-rtl; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+[data-motion="reduce"] *, [data-motion="reduce"] *::before, [data-motion="reduce"] *::after {
+  animation: none !important; transition: none !important;
+}

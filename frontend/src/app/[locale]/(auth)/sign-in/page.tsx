@@ -7,7 +7,7 @@ export default async function SignInPage({
 }: PageProps<"/[locale]/sign-in">) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("auth");
+  const t = await getTranslations({ locale, namespace: "auth" });
   return (
     <main className="mx-auto w-full max-w-sm flex-1 px-4 py-16">
       <h1 className="text-2xl font-bold">{t("signIn")}</h1>

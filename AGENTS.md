@@ -3,7 +3,7 @@
 Read before changing anything:
 - `docs/AGENT_BACKEND_PROMPT.md`: backend conventions and build order.
 - `docs/VERSIONS.md`: pinned versions; never bump casually or add unpinned deps.
-- `frontend/AGENTS.md`: Next.js 16 has breaking changes; read its bundled docs.
+- `frontend/AGENTS.md` and `frontend/DESIGN.md`: Next.js 16 changes and the NEX design system rules.
 
 Repo-wide rules:
 1. The API contract is `backend/api/openapi.yaml`. Change it first, regenerate

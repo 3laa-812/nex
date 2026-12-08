@@ -24,7 +24,17 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Browser code calls only the BFF (`/api/*` via `shared/api/client.ts`).
   Tokens live in HttpOnly cookies, never in JS.
 - API types come from `pnpm api:gen` (`src/shared/api/schema.d.ts`). Do not edit them by hand.
-- Styling uses `--nex-*` tokens through Tailwind theme names (`bg-primary`, `text-muted`).
-  Never use raw hex in components.
+- **Read `frontend/DESIGN.md` before any UI work.** It is the NEX design system
+  (Spark v1.0.0): tokens, Arabic/RTL rules, components, motion, a11y gates.
+- Tokens: `src/shared/ui/tokens/tokens.css` is copied from the design system;
+  never edit it here. Tailwind maps them in `src/app/globals.css` (default palette
+  removed): `bg-surface`, `text-muted`, `border-line`, `shadow-md`, `rounded-pill`…
+  Never raw hex, never `dark:` for colors (tokens switch themselves).
+- Components: import from `@/shared/ui` (Button, Card, StatusChip, Field, Icon, Logo).
+  Their styles are `.nex-*` classes in `src/shared/ui/components.css`, built only
+  from tokens; mirror through `--nex-dir`. Check new UI on `/[locale]/design-system`
+  in LTR/RTL × light/dark.
+- Lint blocks physical classes (`ml-`, `pr-`, `text-left`, `rounded-l`…), raw colors
+  in classes, and ar/en message drift (`scripts/check-messages.mjs`).
 - Locale-aware navigation comes from `@/shared/i18n/navigation`, not `next/link`.
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.

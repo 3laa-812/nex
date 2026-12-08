@@ -1,0 +1,173 @@
+/*
+ * NEX component classes. Ported from the design system's live previews.
+ * Built only from --nex-* tokens and logical properties; RTL mirroring
+ * goes through --nex-dir. React wrappers live next to this file.
+ */
+@layer components {
+  /* ---------- Button ---------- */
+  .nex-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    min-block-size: 52px; padding-inline: 28px;
+    border: 0; border-radius: var(--nex-radius-pill);
+    font: var(--nex-weight-bold) var(--nex-text-md) / 1 var(--nex-font-sans);
+    background: var(--nex-color-surface-ink); color: var(--nex-color-text-on-ink);
+    box-shadow: var(--nex-shadow-md);
+    cursor: pointer; text-decoration: none; white-space: nowrap;
+    transition: translate var(--nex-dur-fast) var(--nex-ease-standard),
+                box-shadow var(--nex-dur-fast) var(--nex-ease-standard),
+                background-color var(--nex-dur-fast);
+  }
+  .nex-btn:hover { translate: calc(-2px * var(--nex-dir)) -2px; box-shadow: var(--nex-shadow-lg); }
+  .nex-btn:active { translate: calc(2px * var(--nex-dir)) 2px; box-shadow: var(--nex-shadow-press); }
+  .nex-btn[data-size="sm"] { min-block-size: 46px; padding-inline: 24px; font-size: var(--nex-text-sm); }
+  .nex-btn[data-variant="secondary"] {
+    background: transparent; color: var(--nex-color-text);
+    border: var(--nex-border) solid var(--nex-color-line); box-shadow: none;
+  }
+  .nex-btn[data-variant="secondary"]:hover { box-shadow: none; background: var(--nex-color-surface); }
+  .nex-btn[data-variant="secondary"][aria-pressed="true"] {
+    background: var(--nex-color-surface-ink); color: var(--nex-color-text-on-ink);
+  }
+  .nex-btn[data-variant="sun"] {
+    background: var(--nex-color-surface-sun); color: var(--nex-color-text-on-sun);
+    box-shadow: calc(4px * var(--nex-dir)) 4px 0 var(--nex-color-line);
+  }
+  .nex-btn[data-variant="sun"]:hover { box-shadow: calc(6px * var(--nex-dir)) 6px 0 var(--nex-color-line); }
+  .nex-btn:disabled, .nex-btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+  .nex-btn[aria-busy="true"] { pointer-events: none; }
+
+  /* Link-style: handwritten label + hand-drawn arrow that mirrors */
+  .nex-link {
+    display: inline-flex; align-items: center; gap: 8px; min-block-size: var(--nex-touch);
+    font-family: var(--nex-font-hand); font-size: 30px; font-weight: var(--nex-weight-bold); line-height: 1;
+    color: var(--nex-color-text); background: none; border: 0; padding: 0; text-decoration: none; cursor: pointer;
+  }
+  :lang(ar) .nex-link { font-family: var(--nex-font-ar-hand); font-size: 28px; }
+  .nex-link svg { transition: translate var(--nex-dur-base) var(--nex-ease-pop); }
+  .nex-link:hover svg { translate: calc(8px * var(--nex-dir)) 0; }
+
+  .nex-dots { display: inline-flex; gap: 4px; }
+  .nex-dots i { inline-size: 7px; block-size: 7px; border-radius: 50%; background: currentColor; animation: nex-bounce 1s ease-in-out infinite; }
+  .nex-dots i:nth-child(2) { animation-delay: .15s; }
+  .nex-dots i:nth-child(3) { animation-delay: .3s; }
+
+  /* ---------- Icon ---------- */
+  .nex-icon {
+    inline-size: 1em; block-size: 1em; flex: none;
+    stroke: currentColor; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+  }
+  [dir="rtl"] .nex-icon[data-mirror="true"] { scale: -1 1; }
+
+  /* ---------- Chip / status ---------- */
+  .nex-chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-pill);
+    padding: 2px 12px; font-weight: var(--nex-weight-bold); font-size: var(--nex-text-xs);
+    rotate: calc(-2deg * var(--nex-dir));
+    background: var(--nex-color-surface); color: var(--nex-color-text);
+  }
+  .nex-chip[data-status="in_review"] { background: var(--nex-color-surface-pink-soft); color: var(--nex-ink-600); }
+  .nex-chip[data-status="verified"] { background: var(--nex-color-surface-ink); color: var(--nex-color-text-on-ink); }
+  .nex-chip[data-stamp="true"] { animation: nex-stamp var(--nex-dur-slow) var(--nex-ease-pop); }
+  .nex-stepdots { display: inline-flex; gap: 6px; }
+  .nex-stepdots i { inline-size: 11px; block-size: 11px; border-radius: 50%; border: 2px solid var(--nex-color-line); }
+  .nex-stepdots i[data-on="true"] { background: var(--nex-color-line); }
+
+  /* ---------- Card (asymmetric, hand-cut corners that mirror) ---------- */
+  .nex-card {
+    position: relative; display: flex; flex-direction: column; gap: 10px; min-inline-size: 0;
+    background: var(--nex-color-surface); color: var(--nex-color-text);
+    border: var(--nex-border) solid var(--nex-color-line);
+    padding: 24px 22px 22px;
+    border-start-start-radius: var(--nex-card-r-ss);
+    border-start-end-radius: var(--nex-card-r-se);
+    border-end-end-radius: var(--nex-card-r-ee);
+    border-end-start-radius: var(--nex-card-r-es);
+  }
+  @media (max-width: 639px) { .nex-card { padding: 20px 16px 18px; } }
+  .nex-card[data-tone="sun"] {
+    background: var(--nex-color-surface-sun); color: var(--nex-color-text-on-sun); border-color: var(--nex-ink-600);
+    border-start-start-radius: var(--nex-card-r-alt-ss);
+    border-start-end-radius: var(--nex-card-r-alt-se);
+    border-end-end-radius: var(--nex-card-r-alt-ee);
+    border-end-start-radius: var(--nex-card-r-alt-es);
+  }
+  .nex-card[data-tilt="start"] { rotate: calc(-1.4deg * var(--nex-dir)); }
+  .nex-card[data-tilt="end"] { rotate: calc(1.2deg * var(--nex-dir)); }
+  .nex-card[data-lift="true"] { transition: translate .3s var(--nex-ease-pop), scale .3s var(--nex-ease-pop); }
+  .nex-card[data-lift="true"]:hover { translate: 0 -6px; scale: 1.012; }
+  .nex-tape {
+    position: absolute; inset-block-start: -14px; inset-inline-start: 44px;
+    inline-size: 92px; block-size: 26px; pointer-events: none;
+    background: color-mix(in srgb, var(--nex-sun-300) 85%, transparent);
+    rotate: calc(-4deg * var(--nex-dir));
+  }
+  .nex-hand-note {
+    position: absolute; inset-block-start: -26px; inset-inline-end: 6px; white-space: nowrap;
+    rotate: calc(5deg * var(--nex-dir));
+    font-family: var(--nex-font-hand); font-size: var(--nex-hand-md); font-weight: var(--nex-weight-bold);
+    color: var(--nex-color-text-accent);
+  }
+  :lang(ar) .nex-hand-note { font-family: var(--nex-font-ar-hand); }
+
+  /* ---------- Field ---------- */
+  .nex-field { display: flex; flex-direction: column; gap: 6px; min-inline-size: 0; }
+  .nex-field label { font-weight: var(--nex-weight-bold); font-size: var(--nex-text-sm); }
+  .nex-input {
+    inline-size: 100%; min-block-size: 52px;
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-md);
+    background: var(--nex-color-surface); color: var(--nex-color-text);
+    padding-inline: 14px; font: var(--nex-weight-regular) var(--nex-text-md) var(--nex-font-sans); /* 16px: no iOS zoom */
+    text-align: start;
+  }
+  .nex-input::placeholder { color: var(--nex-color-text-muted); opacity: .8; }
+  .nex-input[aria-invalid="true"] { border-color: var(--nex-color-danger); border-width: var(--nex-border); }
+  .nex-help { font-size: var(--nex-text-xs); color: var(--nex-color-text-muted); }
+  .nex-error { display: flex; gap: 6px; align-items: center; font-size: var(--nex-text-xs); font-weight: var(--nex-weight-bold); color: var(--nex-color-danger); }
+
+  /* ---------- Segmented control (language / theme switches) ---------- */
+  .nex-seg {
+    display: inline-flex; overflow: hidden;
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-pill);
+    background: var(--nex-color-surface);
+  }
+  .nex-seg > * {
+    display: inline-flex; align-items: center; min-block-size: var(--nex-touch); padding-inline: 14px;
+    border: 0; background: transparent; color: inherit; text-decoration: none;
+    font: var(--nex-weight-bold) var(--nex-text-sm) var(--nex-font-sans); cursor: pointer;
+  }
+  .nex-seg > [aria-pressed="true"], .nex-seg > [aria-current="true"] {
+    background: var(--nex-color-surface-ink); color: var(--nex-color-text-on-ink);
+  }
+
+  /* ---------- Logo ---------- */
+  .nex-logo {
+    display: inline-flex; align-items: center; gap: 8px; direction: ltr; /* the wordmark never mirrors */
+    font-family: var(--nex-font-sans); font-weight: var(--nex-weight-black); line-height: 1;
+    letter-spacing: -0.03em; color: var(--nex-color-brand); text-decoration: none;
+  }
+  .nex-logo b { display: inline-block; font-weight: inherit; color: var(--nex-color-accent-strong); rotate: calc(9deg * var(--nex-dir)); }
+
+  /* ---------- Page grain (background only) ---------- */
+  .nex-grain {
+    position: fixed; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none;
+    z-index: var(--nex-z-grain); mix-blend-mode: var(--nex-grain-blend); opacity: var(--nex-grain-opacity);
+  }
+
+  /* ---------- Skip link ---------- */
+  .nex-skip {
+    position: absolute; inset-inline-start: var(--nex-space-4); inset-block-start: -100px; z-index: var(--nex-z-toast);
+    padding: var(--nex-space-2) var(--nex-space-4); border-radius: var(--nex-radius-pill);
+    background: var(--nex-color-surface-ink); color: var(--nex-color-text-on-ink); font-weight: var(--nex-weight-bold);
+  }
+  .nex-skip:focus { inset-block-start: var(--nex-space-4); }
+
+  /* ---------- Type helpers ---------- */
+  .nex-display {
+    font-weight: var(--nex-weight-black); line-height: var(--nex-leading-tight);
+    letter-spacing: var(--nex-tracking-display);
+  }
+  :lang(ar) .nex-display { font-weight: 400; } /* Lalezar has one weight; never faux-bold */
+  .nex-hand { font-family: var(--nex-font-hand); font-weight: var(--nex-weight-bold); }
+  .nex-num { font-variant-numeric: tabular-nums; }
+}

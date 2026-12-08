@@ -34,6 +34,13 @@ Mailpit inbox: http://localhost:8025. S3 endpoint: http://localhost:8333.
 - FRD: https://claude.ai/code/artifact/f2c93bbb-59d9-4692-8545-d8261d32121d
 - NEX Design System: https://claude.ai/code/artifact/11233ffd-f515-4685-947e-acfebf6a3044
 
+## Design system
+
+NEX Spark v1.0.0 lives in the frontend: `frontend/DESIGN.md` (rules),
+`frontend/src/shared/ui/tokens/` (tokens.css + tokens.json, copied from the
+design system), and `@/shared/ui` (components). Live reference page:
+http://localhost:3000/en/design-system (and `/ar/design-system`).
+
 ## Contract
 
 `backend/api/openapi.yaml` is the single API contract. Backend generates

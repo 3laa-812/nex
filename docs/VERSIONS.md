@@ -62,6 +62,8 @@ Only chi, pgx, goose, env and uuid are in go.mod today. Add the rest with
 | @playwright/test | 1.65.2 |
 | msw | 3.0.9 |
 | eslint / prettier | 10.16.0 / 3.10.2 |
+| @fontsource-variable/bricolage-grotesque, cairo, caveat, jetbrains-mono | 5.3.1 |
+| @fontsource/lalezar, aref-ruqaa | 5.3.1 |
 
 ## Deliberate exceptions
 
@@ -76,3 +78,6 @@ Only chi, pgx, goose, env and uuid are in go.mod today. Add the rest with
 - **eslint 10 peer warnings** from eslint-plugin-import (via eslint-config-next)
   are cosmetic; lint runs clean.
 - **SeaweedFS instead of MinIO** for local S3 (see above).
+- **Self-hosted fonts (Fontsource) instead of `next/font/google`.** Same five
+  families as the design system, served with unicode-range subsets; builds
+  never call Google, and only the script a page uses is downloaded.

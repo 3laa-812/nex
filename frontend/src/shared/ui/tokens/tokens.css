@@ -1,0 +1,300 @@
+/* ==========================================================================
+   NEX design tokens — Spark direction  ·  v1.0.0
+   Source of truth for CSS. tokens.json mirrors this file (W3C DTCG format).
+   Rules: components use SEMANTIC tokens (--nex-color-*, --nex-space-*, ...),
+   never primitives and never raw hex values.
+   ========================================================================== */
+
+:root {
+  /* ---------- 1. Primitives: color ---------- */
+  --nex-ink-50:  #ECEEFB;
+  --nex-ink-100: #D3D8F5;
+  --nex-ink-200: #A9B2EA;
+  --nex-ink-300: #7C89DB;
+  --nex-ink-400: #4F5FC6;
+  --nex-ink-500: #3342AE;
+  --nex-ink-600: #1F2A8A; /* brand ink blue */
+  --nex-ink-700: #18216D;
+  --nex-ink-800: #121852;
+  --nex-ink-900: #0E1240;
+  --nex-ink-950: #0A0D2E;
+
+  --nex-pink-50:  #FFEAF2;
+  --nex-pink-100: #FFD0E2;
+  --nex-pink-200: #FFA6C7;
+  --nex-pink-300: #FF8DBA;
+  --nex-pink-400: #FF5C9E; /* brand pink */
+  --nex-pink-500: #E0357F; /* the X in the wordmark */
+  --nex-pink-600: #B8206A; /* pink used as text on light */
+  --nex-pink-700: #8A1550;
+
+  --nex-sun-50:  #FFF8DB;
+  --nex-sun-100: #FFF0B0;
+  --nex-sun-200: #FFE680;
+  --nex-sun-300: #FFD84D; /* brand sun yellow */
+  --nex-sun-400: #F2C21E;
+  --nex-sun-500: #C99A06;
+  --nex-sun-600: #8F6C00;
+
+  --nex-paper-100: #FFFCF4; /* card */
+  --nex-paper-200: #F6F0E4; /* page */
+  --nex-paper-300: #EBE3D2; /* sunken */
+  --nex-paper-400: #D9CFB8; /* soft line */
+
+  --nex-green-100: #BDEBD3;
+  --nex-green-400: #5FD19A;
+  --nex-green-600: #12724A;
+  --nex-red-100:   #FFD3DA;
+  --nex-red-400:   #FF7A8E;
+  --nex-red-600:   #B3162F;
+
+  /* ---------- 2. Semantic color — LIGHT (default) ---------- */
+  --nex-color-bg:            var(--nex-paper-200);
+  --nex-color-surface:       var(--nex-paper-100);
+  --nex-color-surface-sunken:var(--nex-paper-300);
+  --nex-color-surface-ink:   var(--nex-ink-600);
+  --nex-color-surface-sun:   var(--nex-sun-300);
+  --nex-color-surface-pink:  var(--nex-pink-400);
+  --nex-color-surface-pink-soft: var(--nex-pink-100);
+
+  --nex-color-text:          var(--nex-ink-600);
+  --nex-color-text-muted:    #434C94;
+  --nex-color-text-on-ink:   var(--nex-paper-200);
+  --nex-color-text-on-sun:   var(--nex-ink-600);
+  --nex-color-text-on-pink:  var(--nex-ink-600); /* LARGE or bold text only (4.1:1) */
+  --nex-color-text-accent:   var(--nex-pink-600);
+
+  --nex-color-line:          var(--nex-ink-600);
+  --nex-color-line-soft:     var(--nex-paper-400);
+  --nex-color-focus:         var(--nex-ink-600);
+
+  --nex-color-accent:        var(--nex-pink-400);
+  --nex-color-accent-strong: var(--nex-pink-500);
+  --nex-color-highlight:     var(--nex-sun-300);
+  --nex-color-brand:         var(--nex-ink-600);
+
+  --nex-color-success:       var(--nex-green-600);
+  --nex-color-success-soft:  var(--nex-green-100);
+  --nex-color-warning:       var(--nex-sun-300);
+  --nex-color-warning-text:  var(--nex-ink-600);
+  --nex-color-danger:        var(--nex-red-600);
+  --nex-color-danger-soft:   var(--nex-red-100);
+  --nex-color-info:          var(--nex-ink-600);
+
+  /* confidence levels (skill evidence) */
+  --nex-color-confidence-0:  var(--nex-paper-100);
+  --nex-color-confidence-on: var(--nex-pink-400);
+
+  --nex-grain-opacity: 0.12;
+  --nex-grain-blend: multiply;
+
+  /* ---------- 3. Typography ---------- */
+  --nex-font-sans:    'Bricolage Grotesque', 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --nex-font-hand:    'Caveat', 'Aref Ruqaa', 'Segoe Script', cursive;
+  --nex-font-ar-display: 'Bricolage Grotesque', 'Lalezar', 'Cairo', sans-serif;
+  --nex-font-ar-text: 'Bricolage Grotesque', 'Cairo', system-ui, sans-serif;
+  --nex-font-ar-hand: 'Aref Ruqaa', 'Caveat', cursive;
+  --nex-font-mono:    'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --nex-weight-regular: 500;
+  --nex-weight-bold:    700;
+  --nex-weight-black:   800;
+
+  /* size scale (px) — 1.25 ratio, hand-tuned */
+  --nex-text-2xs: 12px;
+  --nex-text-xs:  13.5px;
+  --nex-text-sm:  14.5px;
+  --nex-text-md:  16px;
+  --nex-text-lg:  18px;
+  --nex-text-xl:  24px;
+  --nex-text-2xl: 36px;
+  --nex-text-3xl: 56px;
+  --nex-text-4xl: 96px;   /* hero */
+  --nex-hand-sm:  22px;
+  --nex-hand-md:  28px;
+  --nex-hand-lg:  34px;
+
+  --nex-leading-tight: 0.96;  /* display, Latin */
+  --nex-leading-snug:  1.2;
+  --nex-leading-body:  1.5;
+  --nex-leading-ar-display: 1.3;
+  --nex-leading-ar-body:    1.8;
+
+  --nex-tracking-display: -0.035em; /* Latin ONLY. Arabic is always 0. */
+  --nex-tracking-tight:   -0.02em;
+  --nex-tracking-label:    0.06em;  /* uppercase Latin labels ONLY */
+
+  /* ---------- 4. Space (4px base) ---------- */
+  --nex-space-0: 0;
+  --nex-space-1: 4px;
+  --nex-space-2: 8px;
+  --nex-space-3: 12px;
+  --nex-space-4: 16px;
+  --nex-space-5: 20px;
+  --nex-space-6: 24px;
+  --nex-space-8: 32px;
+  --nex-space-10: 40px;
+  --nex-space-12: 48px;
+  --nex-space-16: 64px;
+  --nex-space-20: 80px;
+  --nex-space-24: 96px;
+  --nex-gutter: 16px;          /* page side gutter, min */
+  --nex-touch: 44px;           /* min touch target */
+
+  /* ---------- 5. Shape ---------- */
+  --nex-radius-xs: 4px;
+  --nex-radius-sm: 8px;
+  --nex-radius-md: 14px;
+  --nex-radius-lg: 22px;
+  --nex-radius-xl: 34px;
+  --nex-radius-pill: 999px;
+  /* hand-drawn organic shapes (loop steps, blobs). Pair with logical mirroring in RTL. */
+  --nex-radius-blob-1: 58% 42% 54% 46% / 52% 58% 42% 48%;
+  --nex-radius-blob-2: 46% 54% 42% 58% / 56% 44% 56% 44%;
+  --nex-radius-blob-3: 52% 48% 58% 42% / 46% 54% 46% 54%;
+  --nex-radius-blob-4: 44% 56% 48% 52% / 58% 42% 58% 42%;
+  /* asymmetric card corners as logical corners: start-start, start-end, end-end, end-start */
+  --nex-card-r-ss: 14px;
+  --nex-card-r-se: 20px;
+  --nex-card-r-ee: 12px;
+  --nex-card-r-es: 22px;
+  --nex-card-r-alt-ss: 22px;
+  --nex-card-r-alt-se: 14px;
+  --nex-card-r-alt-ee: 20px;
+  --nex-card-r-alt-es: 12px;
+
+  --nex-border-thin: 2px;
+  --nex-border: 2.5px;
+  --nex-border-thick: 3px;
+
+  /* direction multiplier: +1 in LTR, -1 in RTL (set below). Use inside calc(). */
+  --nex-dir: 1;
+
+  /* hard offset "sticker" shadows. x is mirrored through --nex-dir. */
+  --nex-shadow-sm:   calc(3px * var(--nex-dir)) 3px 0 var(--nex-color-line);
+  --nex-shadow-md:   calc(4px * var(--nex-dir)) 4px 0 var(--nex-color-accent);
+  --nex-shadow-lg:   calc(6px * var(--nex-dir)) 6px 0 var(--nex-color-accent);
+  --nex-shadow-press:calc(1px * var(--nex-dir)) 1px 0 var(--nex-color-accent);
+  --nex-shadow-blob: calc(5px * var(--nex-dir)) 6px 0 var(--nex-color-line);
+
+  /* playful tilt, in degrees. Multiply by --nex-dir so tilts mirror in RTL. */
+  --nex-tilt-1: 1.2deg;
+  --nex-tilt-2: 2deg;
+  --nex-tilt-3: 3deg;
+
+  /* z-index */
+  --nex-z-base: 0;
+  --nex-z-raised: 10;
+  --nex-z-sticky: 100;
+  --nex-z-overlay: 500;
+  --nex-z-modal: 600;
+  --nex-z-toast: 700;
+  --nex-z-grain: 9999;
+
+  /* breakpoints (reference values; media queries cannot read vars) */
+  --nex-bp-sm: 640px;
+  --nex-bp-md: 768px;
+  --nex-bp-lg: 1024px;
+  --nex-bp-xl: 1280px;
+  --nex-container: 1200px;
+
+  /* ---------- 6. Motion ---------- */
+  --nex-dur-instant: 80ms;
+  --nex-dur-fast: 150ms;
+  --nex-dur-base: 250ms;
+  --nex-dur-slow: 450ms;
+  --nex-dur-enter: 800ms;
+  --nex-dur-flip: 850ms;
+  --nex-dur-ambient-s: 5s;
+  --nex-dur-ambient-m: 7s;
+  --nex-dur-ambient-l: 60s;
+
+  --nex-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --nex-ease-pop:      cubic-bezier(0.3, 1.6, 0.5, 1);   /* overshoot: hovers, selections */
+  --nex-ease-rise:     cubic-bezier(0.2, 0.9, 0.3, 1.2); /* entrances */
+  --nex-ease-draw:     cubic-bezier(0.6, 0.1, 0.2, 1);   /* wipes, hand-drawn strokes */
+  --nex-ease-flip:     cubic-bezier(0.3, 1.25, 0.4, 1);  /* 3D flips */
+
+  --nex-stagger: 130ms;
+
+  /* 3D */
+  --nex-perspective-card: 1400px;
+  --nex-perspective-tilt: 900px;
+  --nex-perspective-coin: 600px;
+  --nex-tilt-max-x: 7deg;
+  --nex-tilt-max-y: 9deg;
+}
+
+/* ---------- Semantic color — DARK ("night paper") ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --nex-color-bg:            var(--nex-ink-900);
+    --nex-color-surface:       #161C5A;
+    --nex-color-surface-sunken:var(--nex-ink-950);
+    --nex-color-surface-ink:   #232C7C;
+    --nex-color-text:          var(--nex-paper-200);
+    --nex-color-text-muted:    #B4B9E3;
+    --nex-color-text-on-ink:   var(--nex-paper-200);
+    --nex-color-text-accent:   var(--nex-pink-400);
+    --nex-color-line:          var(--nex-paper-200);
+    --nex-color-line-soft:     #2D3680;
+    --nex-color-focus:         var(--nex-sun-300);
+    --nex-color-brand:         var(--nex-paper-200);
+    --nex-color-success:       var(--nex-green-400);
+    --nex-color-success-soft:  #123F36;
+    --nex-color-danger:        var(--nex-red-400);
+    --nex-color-danger-soft:   #4A1730;
+    --nex-color-info:          var(--nex-paper-200);
+    --nex-color-confidence-0:  #161C5A;
+    --nex-grain-opacity: 0.2;
+    --nex-grain-blend: soft-light;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --nex-color-bg:            var(--nex-ink-900);
+  --nex-color-surface:       #161C5A;
+  --nex-color-surface-sunken:var(--nex-ink-950);
+  --nex-color-surface-ink:   #232C7C;
+  --nex-color-text:          var(--nex-paper-200);
+  --nex-color-text-muted:    #B4B9E3;
+  --nex-color-text-on-ink:   var(--nex-paper-200);
+  --nex-color-text-accent:   var(--nex-pink-400);
+  --nex-color-line:          var(--nex-paper-200);
+  --nex-color-line-soft:     #2D3680;
+  --nex-color-focus:         var(--nex-sun-300);
+  --nex-color-brand:         var(--nex-paper-200);
+  --nex-color-success:       var(--nex-green-400);
+  --nex-color-success-soft:  #123F36;
+  --nex-color-danger:        var(--nex-red-400);
+  --nex-color-danger-soft:   #4A1730;
+  --nex-color-info:          var(--nex-paper-200);
+  --nex-color-confidence-0:  #161C5A;
+  --nex-grain-opacity: 0.2;
+  --nex-grain-blend: soft-light;
+}
+
+/* ---------- Direction: RTL flips the multiplier. Everything keyed to --nex-dir mirrors. ---------- */
+:root:lang(ar), [dir="rtl"] { --nex-dir: -1; }
+[dir="ltr"] { --nex-dir: 1; }
+
+/* ---------- Arabic typography overrides (applied by lang, not by guessing) ---------- */
+:lang(ar) {
+  letter-spacing: 0 !important;          /* tracking breaks Arabic letter joining */
+  text-transform: none !important;       /* no case in Arabic */
+  font-style: normal !important;         /* never fake italics */
+  font-family: var(--nex-font-ar-text);
+}
+:lang(ar) .nex-display { font-family: var(--nex-font-ar-display); line-height: var(--nex-leading-ar-display); }
+:lang(ar) .nex-hand    { font-family: var(--nex-font-ar-hand); }
+:lang(ar) .nex-body    { line-height: var(--nex-leading-ar-body); }
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --nex-dur-enter: 1ms; --nex-dur-slow: 1ms; --nex-dur-base: 1ms;
+    --nex-dur-fast: 1ms; --nex-dur-flip: 1ms; --nex-dur-ambient-s: 0s;
+  }
+}
+
