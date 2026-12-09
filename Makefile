@@ -10,6 +10,6 @@ api:
 	$(MAKE) -C backend run-api
 web:
 	cd frontend && pnpm dev
-check: ## what CI runs
-	cd backend && go vet ./... && go test ./...
+check: ## what CI runs for the backend, plus the frontend gates
+	$(MAKE) -C backend check
 	cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build

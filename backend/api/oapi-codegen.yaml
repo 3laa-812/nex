@@ -1,0 +1,9 @@
+# oapi-codegen strict chi server. Output is generated; do not edit it.
+package: api
+output: internal/platform/api/gen/api.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output-options:
+  nullable-type: true

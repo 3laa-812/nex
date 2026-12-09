@@ -7,7 +7,11 @@ GO_TOOLS := \
 	github.com/pressly/goose/v3/cmd/goose@v3.30.2 \
 	github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 
-.PHONY: tools gen sqlc api-gen migrate run-api run-ws run-worker test test-race lint build new-migration
+.PHONY: tools gen sqlc api-gen migrate run-api run-ws run-worker test test-int test-race lint bench build check new-migration
+
+SQLC := github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+GOLANGCI := github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+OAPI := github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 
 tools: ## install pinned codegen + lint tools
 	@for t in $(GO_TOOLS); do go install $$t; done
@@ -15,10 +19,10 @@ tools: ## install pinned codegen + lint tools
 gen: sqlc api-gen ## all code generation
 
 sqlc:
-	sqlc generate
+	go run $(SQLC) generate
 
 api-gen: ## server types from the OpenAPI contract
-	oapi-codegen -generate types,chi-server,strict-server -package api -o internal/platform/api/gen.go api/openapi.yaml
+	go run $(OAPI) -config api/oapi-codegen.yaml api/openapi.yaml
 
 migrate:
 	go run ./cmd/migrate up
@@ -30,13 +34,26 @@ run-ws:
 run-worker:
 	go run ./cmd/worker
 
-test:
-	go test ./...
-test-race: ## includes testcontainers integration tests (needs Docker)
-	go test -race -count=1 ./...
+test: ## unit tests; integration tests are behind the integration build tag
+	go test -race -short ./...
+
+test-int: ## repository tests against real Postgres (needs Docker)
+	go test -race -count=1 -tags=integration ./...
+
+test-race: test-int ## kept for existing scripts
 
 lint:
-	golangci-lint run
+	go run $(GOLANGCI) run
+
+bench: ## hot-path benchmarks with allocation counts
+	go test -run=^$$ -bench=. -benchmem ./internal/... | tee bench.txt
+
+check: ## tidy, sqlc drift, lint, unit tests, integration tests
+	go mod tidy -diff
+	go run $(SQLC) diff
+	$(MAKE) lint
+	$(MAKE) test
+	$(MAKE) test-int
 
 build:
 	@for b in api ws worker migrate; do CGO_ENABLED=0 go build -trimpath -o bin/$$b ./cmd/$$b; done

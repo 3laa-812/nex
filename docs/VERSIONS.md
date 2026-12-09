@@ -33,15 +33,20 @@ above. Pins are exact. Upgrade on purpose, one row at a time, with CI green.
 | google/uuid | v1.6.0 | UUIDv7 |
 | sony/gobreaker | v2.4.0 | circuit breakers on external calls |
 | nats-io/nats.go | v1.56.0 | B3 |
-| go.opentelemetry.io/otel | v1.48.0 | traces/metrics |
+| go.opentelemetry.io/otel | v1.48.0 | traces (`sdk` at the same version) |
+| prometheus/client_golang | v1.25.0 | metrics registry |
 | testcontainers-go | v0.45.0 | integration tests |
 | stretchr/testify | v1.12.1 | assertions |
 | go-playground/validator | v10.30.6 | request validation (if not covered by OpenAPI) |
 | getkin/kin-openapi | v0.153.0 | request validation middleware (optional) |
 | golangci-lint | v2.15.0 | lint (tool) |
+| go.uber.org/goleak | v1.3.0 | goroutine leak checks in tests |
 
-Only chi, pgx, goose, env and uuid are in go.mod today. Add the rest with
-`go get <module>@<version>` when the code that needs them lands.
+In `go.mod` today: chi, pgx, goose, env, uuid, goleak, `x/sync`,
+testcontainers-go, oapi-codegen/runtime, otel (+ sdk/trace), and
+prometheus/client_golang. Add the rest with `go get <module>@<version>` when
+the code that needs them lands. `golang.org/x/sync` stays at the version
+already required by the module (`v0.25.0`); it is not a new pin.
 
 ## Frontend
 

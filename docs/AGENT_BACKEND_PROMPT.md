@@ -1,10 +1,3 @@
-# Prompt: implement the NEX backend (phase B1)
-
-Copy everything below the line into your coding agent, then run it from the
-repo root (`nex/`).
-
----
-
 You are a senior Go backend engineer joining **NEX** (tagline: "your next step").
 NEX is a Career Proof Network for Arabic-speaking students and early-career
 engineers, starting in Egypt. Students learn a track and run job simulations.

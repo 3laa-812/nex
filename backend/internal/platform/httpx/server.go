@@ -39,7 +39,8 @@ func Serve(ctx context.Context, log *slog.Logger, srv *http.Server, ready *Readi
 
 	log.Info("shutting down")
 	ready.MarkNotReady()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
+	// WithoutCancel keeps the shutdown deadline alive after the process context is cancelled.
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
 }

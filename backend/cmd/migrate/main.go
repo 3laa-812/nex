@@ -16,10 +16,10 @@ import (
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/database"
 
-	"github.com/nex-platform/nex/backend/internal/platform/config"
-	"github.com/nex-platform/nex/backend/internal/platform/db"
-	"github.com/nex-platform/nex/backend/internal/platform/obs"
-	"github.com/nex-platform/nex/backend/migrations"
+	"github.com/3laa-812/nex/backend/internal/platform/config"
+	"github.com/3laa-812/nex/backend/internal/platform/db"
+	"github.com/3laa-812/nex/backend/internal/platform/obs"
+	"github.com/3laa-812/nex/backend/migrations"
 )
 
 func main() {
@@ -53,7 +53,11 @@ func run() error {
 	}
 	defer pool.Close()
 	sqlDB := stdlib.OpenDBFromPool(pool)
-	defer sqlDB.Close()
+	defer func() {
+		if err := sqlDB.Close(); err != nil {
+			log.Error("close db", "err", err)
+		}
+	}()
 
 	for _, module := range migrations.Order {
 		p, err := provider(sqlDB, module)

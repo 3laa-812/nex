@@ -43,6 +43,19 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
+  /v1/ping:
+    get:
+      tags: [ops]
+      operationId: ping
+      security: []
+      summary: Contract probe.
+      description: Proves the generated server is mounted. No dependencies.
+      responses:
+        "200":
+          description: The API process is serving /v1.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
   /v1/me:
     get:
       tags: [identity]

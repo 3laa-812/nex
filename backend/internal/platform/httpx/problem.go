@@ -9,16 +9,24 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 )
 
+// FieldError is one entry in a problem's errors array.
+type FieldError struct {
+	Field   string `json:"field"`
+	Code    string `json:"code"`
+	Message string `json:"message,omitempty"`
+}
+
 // Problem is an application/problem+json body (RFC 9457). Code is the
 // stable machine-readable error code the frontend translates; Detail is
 // human text and is never parsed by clients.
 type Problem struct {
-	Type      string `json:"type,omitempty"`
-	Title     string `json:"title"`
-	Status    int    `json:"status"`
-	Code      string `json:"code"`
-	Detail    string `json:"detail,omitempty"`
-	RequestID string `json:"request_id,omitempty"`
+	Type      string       `json:"type,omitempty"`
+	Title     string       `json:"title"`
+	Status    int          `json:"status"`
+	Code      string       `json:"code"`
+	Detail    string       `json:"detail,omitempty"`
+	RequestID string       `json:"request_id,omitempty"`
+	Errors    []FieldError `json:"errors,omitempty"`
 }
 
 // WriteProblem writes p with the right content type and the request id.
@@ -50,5 +58,5 @@ func WriteJSON(w http.ResponseWriter, status int, v any) {
 // idempotency_key_reuse, ...) live with the module that raises them.
 var (
 	ProblemNotFound = Problem{Status: http.StatusNotFound, Code: "not_found"}
-	ProblemInternal = Problem{Status: http.StatusInternalServerError, Code: "internal"}
+	ProblemInternal = Problem{Status: http.StatusInternalServerError, Code: "internal_error"}
 )

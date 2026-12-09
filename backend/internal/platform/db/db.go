@@ -33,6 +33,7 @@ type Options struct {
 	StatementTimeout time.Duration
 	LockTimeout      time.Duration
 	AppName          string
+	Tracer           pgx.QueryTracer
 }
 
 // Open creates a pool and verifies connectivity.
@@ -47,6 +48,9 @@ func Open(ctx context.Context, o Options) (*pgxpool.Pool, error) {
 	rp["statement_timeout"] = strconv.FormatInt(o.StatementTimeout.Milliseconds(), 10)
 	rp["lock_timeout"] = strconv.FormatInt(o.LockTimeout.Milliseconds(), 10)
 	rp["timezone"] = "UTC"
+	if o.Tracer != nil {
+		cfg.ConnConfig.Tracer = o.Tracer
+	}
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
@@ -70,10 +74,12 @@ func WithTx(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) erro
 		if !isRetryable(err) {
 			return err
 		}
+		timer := time.NewTimer(backoff(attempt))
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return ctx.Err()
-		case <-time.After(backoff(attempt)):
+		case <-timer.C:
 		}
 	}
 	return ErrTooManyRetries
@@ -86,7 +92,8 @@ func isRetryable(err error) bool {
 
 func backoff(attempt int) time.Duration {
 	base := time.Duration(20*(1<<attempt)) * time.Millisecond
-	return base + time.Duration(rand.Int64N(int64(base)))
+	// Jitter only. This is not a secret and does not need a cryptographic source.
+	return base + time.Duration(rand.Int64N(int64(base))) //nolint:gosec // G404: retry jitter, not a security boundary
 }
 
 // SQLSTATE codes the domain layer maps to API errors.

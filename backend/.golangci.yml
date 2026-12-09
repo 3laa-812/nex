@@ -17,17 +17,36 @@ linters:
   settings:
     depguard:
       rules:
+        # Cross-module imports (only another module's app package) are enforced
+        # by internal/archtest. depguard cannot express "any module except itself".
         modules-stay-in-their-lane:
           files: ["**/internal/modules/**"]
           deny:
             - pkg: "github.com/jackc/pgx/v5/stdlib"
               desc: use pgx natively via the platform db package
+        platform-is-a-leaf:
+          files: ["**/internal/platform/**"]
+          deny:
+            - pkg: "github.com/3laa-812/nex/backend/internal/modules"
+              desc: platform must not import modules
+        domain-is-pure:
+          files: ["**/internal/modules/*/domain/**"]
+          deny:
+            - pkg: "github.com/jackc/pgx"
+              desc: domain must not import database drivers
+            - pkg: "net/http"
+              desc: domain must not import HTTP
+            - pkg: "github.com/3laa-812/nex/backend/internal/modules"
+              desc: domain must not import modules; cross-module calls go through app ports from app, not domain
   exclusions:
     generated: lax
     paths:
       - internal/.*/gen
+      - third_party$
+      - builtin$
+      - examples$
 formatters:
   enable: [gofumpt, goimports]
   settings:
     goimports:
-      local-prefixes: [github.com/nex-platform/nex/backend]
+      local-prefixes: [github.com/3laa-812/nex/backend]

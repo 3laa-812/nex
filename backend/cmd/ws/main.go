@@ -6,15 +6,14 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/signal"
-	"syscall"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"github.com/nex-platform/nex/backend/internal/platform/config"
-	"github.com/nex-platform/nex/backend/internal/platform/httpx"
-	"github.com/nex-platform/nex/backend/internal/platform/obs"
+	"github.com/3laa-812/nex/backend/internal/platform/config"
+	"github.com/3laa-812/nex/backend/internal/platform/httpx"
+	"github.com/3laa-812/nex/backend/internal/platform/obs"
+	procrun "github.com/3laa-812/nex/backend/internal/platform/run"
 )
 
 func main() {
@@ -30,8 +29,6 @@ func run() error {
 		return err
 	}
 	log := obs.NewLogger(cfg.LogLevel, "ws")
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 
 	ready := &httpx.Readiness{}
 	r := chi.NewRouter()
@@ -44,7 +41,9 @@ func run() error {
 	// Limits: 4KB/msg, 10 msg/s, 5 conns/user. On SIGTERM send a close frame
 	// with code 1012 (service restart) so clients reconnect elsewhere.
 
-	srv := httpx.NewServer(cfg.WSAddr, r)
-	srv.WriteTimeout = 0 // long-lived connections; per-message deadlines instead
-	return httpx.Serve(ctx, log, srv, ready, cfg.ShutdownTimeout)
+	return procrun.Notify(log, ready, cfg.ShutdownTimeout, func(ctx context.Context) error {
+		srv := httpx.NewServer(cfg.WSAddr, r)
+		srv.WriteTimeout = 0 // long-lived connections; per-message deadlines instead
+		return httpx.Serve(ctx, log, srv, ready, cfg.ShutdownTimeout)
+	})
 }

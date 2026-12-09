@@ -24,12 +24,14 @@ CREATE SCHEMA IF NOT EXISTS employer;
 CREATE SCHEMA IF NOT EXISTS media;     -- shared upload registry (media.objects)
 
 -- Shared trigger: keep updated_at honest.
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION platform.touch_updated_at() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   NEW.updated_at := now();
   RETURN NEW;
 END $$;
+-- +goose StatementEnd
 
 -- +goose Down
 -- Forward-only policy: down migrations are not used in any environment.
