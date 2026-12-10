@@ -18,6 +18,7 @@ import (
 
 	"github.com/3laa-812/nex/backend/internal/platform/config"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
+	"github.com/3laa-812/nex/backend/internal/platform/jobs"
 	"github.com/3laa-812/nex/backend/internal/platform/obs"
 	"github.com/3laa-812/nex/backend/migrations"
 )
@@ -84,6 +85,19 @@ func run() error {
 		default:
 			return fmt.Errorf("unknown command %q (want up or status)", cmd)
 		}
+	}
+
+	// River's job tables come after the module migrations.
+	switch cmd {
+	case "up":
+		if err := jobs.Migrate(ctx, pool, log); err != nil {
+			return err
+		}
+	case "status":
+		if err := jobs.Validate(ctx, pool); err != nil {
+			return err
+		}
+		log.Info("river schema is current")
 	}
 	return nil
 }

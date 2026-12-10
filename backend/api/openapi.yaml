@@ -15,6 +15,7 @@ servers:
 tags:
   - name: ops
   - name: identity
+  - name: admin
 paths:
   /healthz:
     get:
@@ -56,12 +57,95 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
+  /.well-known/jwks.json:
+    get:
+      tags: [identity]
+      operationId: getJwks
+      security: []
+      summary: Public keys that verify access tokens (RFC 7517).
+      description: Rotated every 90 days with an overlap, so a token signed with the old key stays verifiable until it expires.
+      responses:
+        "200":
+          description: The current JSON Web Key Set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Jwks" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/auth/exchange:
+    post:
+      tags: [identity]
+      operationId: exchangeToken
+      security: []
+      summary: Exchange a provider proof for NEX tokens.
+      description: |
+        The provider ID token is verified against the provider's published keys.
+        A first sign-in creates the account, grants the student role and emits
+        user.registered. A suspended or deleted account gets 403 account_blocked.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExchangeRequest" }
+      responses:
+        "200":
+          description: A fresh token pair and the signed-in user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/refresh:
+    post:
+      tags: [identity]
+      operationId: refreshToken
+      security: []
+      summary: Rotate a refresh token.
+      description: |
+        Every use rotates the token. A token replayed outside the grace window
+        revokes the whole family and returns 401 token_reused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "200":
+          description: A rotated token pair.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/logout:
+    post:
+      tags: [identity]
+      operationId: logout
+      summary: Revoke the caller's token family.
+      description: |
+        With a refresh token in the body, that family is revoked. Without one,
+        every session of the caller is revoked. Idempotent.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LogoutRequest" }
+      responses:
+        "204":
+          description: Revoked, or already gone.
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /v1/me:
     get:
       tags: [identity]
       operationId: getMe
-      summary: Current user bootstrap (roles, flags, entitlements, locale).
-      description: Agreed with the frontend; called once per session by the BFF.
+      summary: Current user (roles, flags, entitlements, locale).
+      description: Called once per session by the BFF.
       responses:
         "200":
           description: The signed-in user.
@@ -72,6 +156,260 @@ paths:
               schema: { $ref: "#/components/schemas/Me" }
         "401": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [identity]
+      operationId: updateMe
+      summary: Update displayName, locale, timezone or handle.
+      description: |
+        Partial update: an absent field keeps its value. The handle is validated
+        and may change once every 30 days (409 handle_locked, 409 handle_taken,
+        400 handle_reserved).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateMeRequest" }
+      responses:
+        "200":
+          description: The updated user.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/me/bootstrap:
+    get:
+      tags: [identity]
+      operationId: getBootstrap
+      summary: One call for the app shell.
+      description: User, roles, resolved feature flags, unread count, sync cursor and whether onboarding is done.
+      responses:
+        "200":
+          description: The app shell payload.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bootstrap" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/student-profile:
+    get:
+      tags: [identity]
+      operationId: getStudentProfile
+      summary: The caller's student profile.
+      description: |
+        A student who has not started onboarding gets an empty profile at
+        version 0, not a 404, so the client renders the form.
+      responses:
+        "200":
+          description: The student profile.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentProfile" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [identity]
+      operationId: putStudentProfile
+      summary: Replace the caller's student profile.
+      description: |
+        Full replacement. Send the ETag from the last read as If-Match; a new
+        profile is at version 0, so the first write sends `If-Match: "0"`.
+        A stale version is 412 version_conflict.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudentProfileInput" }
+      responses:
+        "200":
+          description: The stored profile at its new version.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentProfile" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "412": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/mentor-profile:
+    get:
+      tags: [identity]
+      operationId: getMentorProfile
+      summary: The caller's mentor profile.
+      description: Only a user holding the mentor role has one; anyone else gets 404.
+      responses:
+        "200":
+          description: The mentor profile.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MentorProfile" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [identity]
+      operationId: putMentorProfile
+      summary: Replace the caller's mentor profile.
+      description: |
+        Full replacement. Status and verification level stay under admin
+        control and are never written from this route.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MentorProfileInput" }
+      responses:
+        "200":
+          description: The stored profile at its new version.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MentorProfile" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "412": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/mentor-applications:
+    post:
+      tags: [identity]
+      operationId: submitMentorApplication
+      summary: Submit a mentor application.
+      description: |
+        One application at a time: a submission already in the queue is a 409
+        invalid_state. A rejection may be followed by a new application.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MentorApplicationInput" }
+      responses:
+        "201":
+          description: The queued application.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MentorApplication" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/me/mentor-application:
+    get:
+      tags: [identity]
+      operationId: getMyMentorApplication
+      summary: The caller's latest mentor application.
+      description: Additive to the inventory in docs/BE/04-api-contract.md §4.1; the client needs it to show a pending state.
+      responses:
+        "200":
+          description: The latest application.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MentorApplication" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/mentor-applications:
+    get:
+      tags: [admin]
+      operationId: listMentorApplications
+      summary: The mentor application review queue.
+      description: Oldest first, keyset paginated. Admin only.
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [submitted, approved, rejected]
+            default: submitted
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of applications.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MentorApplicationPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/admin/mentor-applications/{id}/approve:
+    post:
+      tags: [admin]
+      operationId: approveMentorApplication
+      summary: Approve a mentor application.
+      description: |
+        Grants the mentor role, creates the mentor profile from the application
+        and emits mentor.approved. Audited. A second decision is 409 invalid_state.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The decided application.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MentorApplication" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/admin/mentor-applications/{id}/reject:
+    post:
+      tags: [admin]
+      operationId: rejectMentorApplication
+      summary: Reject a mentor application.
+      description: A rejection always carries a reason. Audited.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RejectRequest" }
+      responses:
+        "200":
+          description: The decided application.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MentorApplication" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -89,13 +427,13 @@ components:
       name: If-Match
       in: header
       required: true
-      description: ETag from the last read. Stale -> 412 precondition_failed.
+      description: ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict.
       schema: { type: string }
     Cursor:
       name: cursor
       in: query
       required: false
-      description: Opaque keyset cursor from next_cursor. Never offsets.
+      description: Opaque keyset cursor from nextCursor. Never offsets.
       schema: { type: string }
     Limit:
       name: limit
@@ -104,7 +442,7 @@ components:
       schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
   headers:
     ETag:
-      description: Weak validator derived from the row version.
+      description: Strong validator derived from the row version, e.g. "3".
       schema: { type: string }
     IdempotentReplayed:
       description: Present (true) when the response is a replay of an earlier request.
@@ -135,9 +473,9 @@ components:
         status: { type: integer }
         code:
           type: string
-          description: Stable machine code the frontend switches on (e.g. slot_taken, idempotency_key_reuse, precondition_failed, cursor_expired).
+          description: Stable machine code the frontend switches on (e.g. slot_taken, idempotency_key_reuse, version_conflict, cursor_expired).
         detail: { type: string }
-        request_id: { type: string }
+        requestId: { type: string }
         errors:
           type: array
           description: Field-level validation errors.
@@ -151,7 +489,7 @@ components:
     PageMeta:
       type: object
       properties:
-        next_cursor:
+        nextCursor:
           type: [string, "null"]
           description: Null on the last page.
     Money:
@@ -166,13 +504,37 @@ components:
     Role:
       type: string
       enum: [student, mentor, reviewer, employer, admin]
+    Jwk:
+      type: object
+      required: [kty, crv, x, kid, use, alg]
+      properties:
+        kty: { type: string, example: OKP }
+        crv: { type: string, example: Ed25519 }
+        x: { type: string, description: Base64url public key. }
+        kid: { type: string }
+        use: { type: string, example: sig }
+        alg: { type: string, example: EdDSA }
+    Jwks:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items: { $ref: "#/components/schemas/Jwk" }
+
     Me:
       type: object
-      required: [id, display_name, locale, roles, flags, entitlements]
+      required: [id, email, displayName, locale, timezone, roles, flags, entitlements, createdAt]
       properties:
         id: { type: string, format: uuid }
-        display_name: { type: string }
+        email: { type: string, format: email }
+        displayName: { type: string }
+        handle:
+          type: [string, "null"]
+          description: Public profile slug. Null until the user picks one.
         locale: { $ref: "#/components/schemas/Locale" }
+        timezone: { type: string, example: Africa/Cairo }
+        avatarMediaId: { type: [string, "null"], format: uuid }
         roles:
           type: array
           items: { $ref: "#/components/schemas/Role" }
@@ -183,5 +545,252 @@ components:
         entitlements:
           type: array
           items: { type: string }
+        handleChangedAt: { type: [string, "null"], format: date-time }
+        handleChangeableAt:
+          type: [string, "null"]
+          format: date-time
+          description: Null when the handle may change now.
+        createdAt: { type: string, format: date-time }
+    Bootstrap:
+      type: object
+      required: [user, unreadCount, syncCursor, onboardingDone]
+      properties:
+        user: { $ref: "#/components/schemas/Me" }
+        unreadCount: { type: integer }
+        syncCursor: { type: integer, format: int64 }
+        onboardingDone: { type: boolean }
+    UpdateMeRequest:
+      type: object
+      minProperties: 1
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 80 }
+        locale: { $ref: "#/components/schemas/Locale" }
+        timezone: { type: string }
+        handle: { type: string, minLength: 3, maxLength: 30 }
+
+    ExchangeRequest:
+      type: object
+      required: [idToken]
+      properties:
+        idToken:
+          type: string
+          description: The provider's ID token.
+        provider:
+          type: string
+          enum: [google]
+          default: google
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    LogoutRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          description: Omit to revoke every session of the caller.
+    TokenPair:
+      type: object
+      required: [accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, user]
+      properties:
+        accessToken: { type: string }
+        accessExpiresAt: { type: string, format: date-time }
+        refreshToken: { type: string }
+        refreshExpiresAt: { type: string, format: date-time }
+        user: { $ref: "#/components/schemas/Me" }
+
+    ProfileLink:
+      type: object
+      required: [label, url]
+      properties:
+        label: { type: string, maxLength: 40 }
+        url: { type: string, format: uri }
+    StudentProfile:
+      type: object
+      required: [userId, links, trackInterest, onboardingDone, version]
+      properties:
+        userId: { type: string, format: uuid }
+        university: { type: [string, "null"] }
+        faculty: { type: [string, "null"] }
+        studyYear: { type: [integer, "null"], minimum: 1, maximum: 7 }
+        goal:
+          oneOf:
+            - { $ref: "#/components/schemas/Goal" }
+            - { type: "null" }
+        weeklyHours: { type: [integer, "null"], minimum: 1, maximum: 80 }
+        bio: { type: [string, "null"], maxLength: 1000 }
+        links:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/ProfileLink" }
+        trackInterest:
+          type: array
+          maxItems: 10
+          items: { type: string, format: uuid }
+        onboardingDone: { type: boolean }
+        version: { type: integer, minimum: 0 }
+        updatedAt: { type: [string, "null"], format: date-time }
+    StudentProfileInput:
+      type: object
+      properties:
+        university: { type: [string, "null"], maxLength: 120 }
+        faculty: { type: [string, "null"], maxLength: 120 }
+        studyYear: { type: [integer, "null"], minimum: 1, maximum: 7 }
+        goal:
+          oneOf:
+            - { $ref: "#/components/schemas/Goal" }
+            - { type: "null" }
+        weeklyHours: { type: [integer, "null"], minimum: 1, maximum: 80 }
+        bio: { type: [string, "null"], maxLength: 1000 }
+        links:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/ProfileLink" }
+        trackInterest:
+          type: array
+          maxItems: 10
+          items: { type: string, format: uuid }
+        onboardingDone: { type: boolean }
+    Goal:
+      type: string
+      enum: [internship, job, freelance, graduation_project, explore]
+
+    MentorKind:
+      type: string
+      enum: [academic_assistant, academic_doctor, academic_top_student, career]
+    MentorLevel:
+      type: string
+      enum: [mid, senior]
+    MentorStatus:
+      type: string
+      enum: [pending, approved, suspended]
+    VerificationLevel:
+      type: string
+      enum: [email, university, professional]
+    MentorProfile:
+      type: object
+      required:
+        [userId, kind, headline, hideCompany, topics, languages, trackIds,
+         verificationLevel, status, maxSessionsPerWeek, version]
+      properties:
+        userId: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/MentorKind" }
+        headline: { type: string, maxLength: 120 }
+        bio: { type: [string, "null"], maxLength: 1000 }
+        level:
+          oneOf:
+            - { $ref: "#/components/schemas/MentorLevel" }
+            - { type: "null" }
+        yearsExperience: { type: [integer, "null"], minimum: 0, maximum: 60 }
+        company: { type: [string, "null"] }
+        hideCompany: { type: boolean }
+        topics:
+          type: array
+          items: { type: string }
+        languages:
+          type: array
+          items: { type: string }
+        trackIds:
+          type: array
+          items: { type: string, format: uuid }
+        verificationLevel: { $ref: "#/components/schemas/VerificationLevel" }
+        status: { $ref: "#/components/schemas/MentorStatus" }
+        maxSessionsPerWeek: { type: integer, minimum: 1, maximum: 40 }
+        version: { type: integer, minimum: 0 }
+        updatedAt: { type: [string, "null"], format: date-time }
+    MentorProfileInput:
+      type: object
+      required: [kind, headline]
+      properties:
+        kind: { $ref: "#/components/schemas/MentorKind" }
+        headline: { type: string, minLength: 1, maxLength: 120 }
+        bio: { type: [string, "null"], maxLength: 1000 }
+        level:
+          oneOf:
+            - { $ref: "#/components/schemas/MentorLevel" }
+            - { type: "null" }
+        yearsExperience: { type: [integer, "null"], minimum: 0, maximum: 60 }
+        company: { type: [string, "null"] }
+        hideCompany: { type: boolean }
+        topics:
+          type: array
+          items: { type: string }
+        languages:
+          type: array
+          items: { type: string }
+        trackIds:
+          type: array
+          items: { type: string, format: uuid }
+        maxSessionsPerWeek: { type: integer, minimum: 1, maximum: 40 }
+
+    ApplicationState:
+      type: string
+      enum: [submitted, approved, rejected]
+    MentorApplication:
+      type: object
+      required:
+        [id, userId, kind, headline, topics, trackIds, proofLinks, state, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/MentorKind" }
+        headline: { type: string }
+        bio: { type: [string, "null"] }
+        level:
+          oneOf:
+            - { $ref: "#/components/schemas/MentorLevel" }
+            - { type: "null" }
+        yearsExperience: { type: [integer, "null"] }
+        company: { type: [string, "null"] }
+        topics:
+          type: array
+          items: { type: string }
+        trackIds:
+          type: array
+          items: { type: string, format: uuid }
+        proofLinks:
+          type: array
+          items: { type: string }
+        state: { $ref: "#/components/schemas/ApplicationState" }
+        reviewedBy: { type: [string, "null"], format: uuid }
+        reviewedAt: { type: [string, "null"], format: date-time }
+        reason: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+    MentorApplicationInput:
+      type: object
+      required: [kind, headline]
+      properties:
+        kind: { $ref: "#/components/schemas/MentorKind" }
+        headline: { type: string, minLength: 1, maxLength: 120 }
+        bio: { type: [string, "null"], maxLength: 1000 }
+        level:
+          oneOf:
+            - { $ref: "#/components/schemas/MentorLevel" }
+            - { type: "null" }
+        yearsExperience: { type: [integer, "null"], minimum: 0, maximum: 60 }
+        company: { type: [string, "null"] }
+        topics:
+          type: array
+          items: { type: string }
+        trackIds:
+          type: array
+          items: { type: string, format: uuid }
+        proofLinks:
+          type: array
+          items: { type: string, format: uri }
+    MentorApplicationPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MentorApplication" }
+        nextCursor: { type: [string, "null"] }
+    RejectRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
 security:
   - bearerAuth: []

@@ -29,6 +29,40 @@ type Config struct {
 	ShutdownTimeout time.Duration `env:"NEX_SHUTDOWN_TIMEOUT" envDefault:"30s"`
 
 	CORSAllowedOrigins []string `env:"NEX_CORS_ALLOWED_ORIGINS" envSeparator:"," envDefault:"http://localhost:3000"`
+
+	// Auth (backend design §16, ADR-0007). Production must set the key file;
+	// local development falls back to an ephemeral key.
+	AuthPrivateKeyFile string        `env:"NEX_AUTH_PRIVATE_KEY_FILE"`
+	AuthKID            string        `env:"NEX_AUTH_KID" envDefault:"local-1"`
+	AuthIssuer         string        `env:"NEX_AUTH_ISSUER" envDefault:"nex"`
+	AuthAudience       string        `env:"NEX_AUTH_AUDIENCE" envDefault:"nex-app"`
+	AuthAccessTTL      time.Duration `env:"NEX_AUTH_ACCESS_TTL" envDefault:"15m"`
+
+	// Rate limiting (api). The coarse IP class protects every route; auth and
+	// payment routes use strict classes when they land.
+	RateLimitEnabled  bool          `env:"NEX_RATE_LIMIT_ENABLED" envDefault:"true"`
+	RateLimitIPLimit  int           `env:"NEX_RATE_LIMIT_IP" envDefault:"600"`
+	RateLimitIPWindow time.Duration `env:"NEX_RATE_LIMIT_IP_WINDOW" envDefault:"1m"`
+
+	// Outbox relay (worker). Batch 500 and poll 500 ms are the documented
+	// defaults; several relays may run at once.
+	OutboxBatch  int32         `env:"NEX_OUTBOX_BATCH" envDefault:"500"`
+	OutboxPoll   time.Duration `env:"NEX_OUTBOX_POLL" envDefault:"500ms"`
+	OutboxRelays int           `env:"NEX_OUTBOX_RELAYS" envDefault:"4"`
+
+	// River workers per queue (worker).
+	QueueCritical int `env:"NEX_WORKER_QUEUE_CRITICAL" envDefault:"10"`
+	QueueDefault  int `env:"NEX_WORKER_QUEUE_DEFAULT" envDefault:"20"`
+	QueueBulk     int `env:"NEX_WORKER_QUEUE_BULK" envDefault:"4"`
+
+	// Object storage for media (SeaweedFS locally, any S3-compatible service in
+	// production). With an empty endpoint, media processing is disabled.
+	S3Endpoint   string        `env:"NEX_S3_ENDPOINT"`
+	S3Region     string        `env:"NEX_S3_REGION" envDefault:"us-east-1"`
+	S3Bucket     string        `env:"NEX_S3_BUCKET" envDefault:"nex-uploads"`
+	S3AccessKey  string        `env:"NEX_S3_ACCESS_KEY"`
+	S3SecretKey  string        `env:"NEX_S3_SECRET_KEY"`
+	S3PresignTTL time.Duration `env:"NEX_S3_PRESIGN_TTL" envDefault:"5m"`
 }
 
 // Load parses the environment and validates the result.
@@ -48,6 +82,35 @@ func (c Config) validate() error {
 	}
 	if c.DBMaxConns < 1 {
 		return errors.New("config: NEX_DB_MAX_CONNS must be at least 1")
+	}
+	if c.OutboxBatch < 1 || c.OutboxBatch > 5000 {
+		return errors.New("config: NEX_OUTBOX_BATCH must be between 1 and 5000")
+	}
+	if c.OutboxRelays < 1 || c.OutboxRelays > 16 {
+		return errors.New("config: NEX_OUTBOX_RELAYS must be between 1 and 16")
+	}
+	if c.QueueCritical < 1 || c.QueueDefault < 1 || c.QueueBulk < 1 {
+		return errors.New("config: every NEX_WORKER_QUEUE_* value must be at least 1")
+	}
+	if c.IsProduction() && c.AuthPrivateKeyFile == "" {
+		return errors.New("config: NEX_AUTH_PRIVATE_KEY_FILE is required in production")
+	}
+	if c.AuthKID == "" || c.AuthIssuer == "" {
+		return errors.New("config: NEX_AUTH_KID and NEX_AUTH_ISSUER are required")
+	}
+	if c.AuthAccessTTL <= 0 || c.AuthAccessTTL > time.Hour {
+		return errors.New("config: NEX_AUTH_ACCESS_TTL must be between 1s and 1h")
+	}
+	if c.RateLimitIPLimit < 1 || c.RateLimitIPWindow <= 0 {
+		return errors.New("config: NEX_RATE_LIMIT_IP and NEX_RATE_LIMIT_IP_WINDOW must be positive")
+	}
+	if c.S3Endpoint != "" {
+		if c.S3Bucket == "" || c.S3AccessKey == "" || c.S3SecretKey == "" {
+			return errors.New("config: NEX_S3_BUCKET, NEX_S3_ACCESS_KEY and NEX_S3_SECRET_KEY are required when NEX_S3_ENDPOINT is set")
+		}
+		if c.S3PresignTTL < time.Second || c.S3PresignTTL > 7*24*time.Hour {
+			return errors.New("config: NEX_S3_PRESIGN_TTL must be between 1s and 168h")
+		}
 	}
 	return nil
 }

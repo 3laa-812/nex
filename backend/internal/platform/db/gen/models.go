@@ -3,3 +3,102 @@
 //   sqlc v1.31.1
 
 package platformdb
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type PlatformAuditLog struct {
+	ID         uuid.UUID       `json:"id"`
+	ActorID    *uuid.UUID      `json:"actor_id"`
+	Action     string          `json:"action"`
+	TargetType *string         `json:"target_type"`
+	TargetID   *uuid.UUID      `json:"target_id"`
+	Meta       json.RawMessage `json:"meta"`
+	CreatedAt  time.Time       `json:"created_at"`
+}
+
+type PlatformAuditLogDefault struct {
+	ID         uuid.UUID       `json:"id"`
+	ActorID    *uuid.UUID      `json:"actor_id"`
+	Action     string          `json:"action"`
+	TargetType *string         `json:"target_type"`
+	TargetID   *uuid.UUID      `json:"target_id"`
+	Meta       json.RawMessage `json:"meta"`
+	CreatedAt  time.Time       `json:"created_at"`
+}
+
+type PlatformFlag struct {
+	Key        string          `json:"key"`
+	Kind       string          `json:"kind"`
+	Enabled    bool            `json:"enabled"`
+	RolloutBps int32           `json:"rollout_bps"`
+	Rules      json.RawMessage `json:"rules"`
+	Owner      string          `json:"owner"`
+	ExpiresAt  pgtype.Date     `json:"expires_at"`
+	Version    int32           `json:"version"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+type PlatformIdempotencyKey struct {
+	UserID         uuid.UUID          `json:"user_id"`
+	Key            string             `json:"key"`
+	Route          string             `json:"route"`
+	RequestHash    []byte             `json:"request_hash"`
+	State          string             `json:"state"`
+	ResponseStatus *int32             `json:"response_status"`
+	ResponseBody   []byte             `json:"response_body"`
+	LockedUntil    pgtype.Timestamptz `json:"locked_until"`
+	CreatedAt      time.Time          `json:"created_at"`
+}
+
+type PlatformMediaObject struct {
+	ID          uuid.UUID          `json:"id"`
+	OwnerID     uuid.UUID          `json:"owner_id"`
+	Kind        string             `json:"kind"`
+	ObjectKey   string             `json:"object_key"`
+	ContentType string             `json:"content_type"`
+	SizeBytes   int64              `json:"size_bytes"`
+	Sha256      []byte             `json:"sha256"`
+	State       string             `json:"state"`
+	CreatedAt   time.Time          `json:"created_at"`
+	AvailableAt pgtype.Timestamptz `json:"available_at"`
+}
+
+type PlatformOutbox struct {
+	ID            int64              `json:"id"`
+	EventID       uuid.UUID          `json:"event_id"`
+	Aggregate     string             `json:"aggregate"`
+	AggregateID   uuid.UUID          `json:"aggregate_id"`
+	AggVersion    int32              `json:"agg_version"`
+	Type          string             `json:"type"`
+	SchemaVersion int16              `json:"schema_version"`
+	Payload       json.RawMessage    `json:"payload"`
+	TraceID       *string            `json:"trace_id"`
+	CreatedAt     time.Time          `json:"created_at"`
+	PublishedAt   pgtype.Timestamptz `json:"published_at"`
+}
+
+type PlatformOutboxDefault struct {
+	ID            int64              `json:"id"`
+	EventID       uuid.UUID          `json:"event_id"`
+	Aggregate     string             `json:"aggregate"`
+	AggregateID   uuid.UUID          `json:"aggregate_id"`
+	AggVersion    int32              `json:"agg_version"`
+	Type          string             `json:"type"`
+	SchemaVersion int16              `json:"schema_version"`
+	Payload       json.RawMessage    `json:"payload"`
+	TraceID       *string            `json:"trace_id"`
+	CreatedAt     time.Time          `json:"created_at"`
+	PublishedAt   pgtype.Timestamptz `json:"published_at"`
+}
+
+type PlatformProcessedEvent struct {
+	Consumer    string    `json:"consumer"`
+	EventID     uuid.UUID `json:"event_id"`
+	ProcessedAt time.Time `json:"processed_at"`
+}

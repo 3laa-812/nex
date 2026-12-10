@@ -20,6 +20,7 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/3laa-812/nex/backend/internal/platform/db"
+	"github.com/3laa-812/nex/backend/internal/platform/jobs"
 	"github.com/3laa-812/nex/backend/migrations"
 )
 
@@ -69,6 +70,10 @@ func NewPostgres(t *testing.T) *pgxpool.Pool {
 
 	if err := migrate(ctx, pool); err != nil {
 		t.Fatalf("migrate: %v", err)
+	}
+	// River's tables are part of the schema every worker test needs.
+	if err := jobs.Migrate(ctx, pool, nil); err != nil {
+		t.Fatalf("river migrate: %v", err)
 	}
 	return pool
 }

@@ -15,7 +15,8 @@ var FS embed.FS
 // Add a module here when you add its folder.
 var Order = []string{
 	"platform",
-	// "identity", "catalog", "learning", "sim", "mission", "verify",
+	"identity",
+	// "catalog", "learning", "sim", "mission", "verify",
 	// "evidence", "mentoring", "rooms", "notify", "payment", "search",
 	// "admin", "employer",
 }

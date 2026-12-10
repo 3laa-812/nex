@@ -17,14 +17,56 @@ import (
 
 // Server implements the generated StrictServerInterface for ops routes.
 type Server struct {
-	log   *slog.Logger
-	ready *httpx.Readiness
-	deps  map[string]httpx.Pinger
+	log      *slog.Logger
+	ready    *httpx.Readiness
+	deps     map[string]httpx.Pinger
+	jwks     *apigen.Jwks
+	identity interface {
+		ExchangeToken(context.Context, apigen.ExchangeTokenRequestObject) (apigen.ExchangeTokenResponseObject, error)
+		RefreshToken(context.Context, apigen.RefreshTokenRequestObject) (apigen.RefreshTokenResponseObject, error)
+		Logout(context.Context, apigen.LogoutRequestObject) (apigen.LogoutResponseObject, error)
+		GetMe(context.Context, apigen.GetMeRequestObject) (apigen.GetMeResponseObject, error)
+		UpdateMe(context.Context, apigen.UpdateMeRequestObject) (apigen.UpdateMeResponseObject, error)
+		GetBootstrap(context.Context, apigen.GetBootstrapRequestObject) (apigen.GetBootstrapResponseObject, error)
+		GetStudentProfile(context.Context, apigen.GetStudentProfileRequestObject) (apigen.GetStudentProfileResponseObject, error)
+		PutStudentProfile(context.Context, apigen.PutStudentProfileRequestObject) (apigen.PutStudentProfileResponseObject, error)
+		GetMentorProfile(context.Context, apigen.GetMentorProfileRequestObject) (apigen.GetMentorProfileResponseObject, error)
+		PutMentorProfile(context.Context, apigen.PutMentorProfileRequestObject) (apigen.PutMentorProfileResponseObject, error)
+		SubmitMentorApplication(context.Context, apigen.SubmitMentorApplicationRequestObject) (apigen.SubmitMentorApplicationResponseObject, error)
+		GetMyMentorApplication(context.Context, apigen.GetMyMentorApplicationRequestObject) (apigen.GetMyMentorApplicationResponseObject, error)
+		ListMentorApplications(context.Context, apigen.ListMentorApplicationsRequestObject) (apigen.ListMentorApplicationsResponseObject, error)
+		ApproveMentorApplication(context.Context, apigen.ApproveMentorApplicationRequestObject) (apigen.ApproveMentorApplicationResponseObject, error)
+		RejectMentorApplication(context.Context, apigen.RejectMentorApplicationRequestObject) (apigen.RejectMentorApplicationResponseObject, error)
+	}
 }
 
-// NewServer builds the platform ops handlers.
-func NewServer(log *slog.Logger, ready *httpx.Readiness, deps map[string]httpx.Pinger) *Server {
-	return &Server{log: log, ready: ready, deps: deps}
+// NewServer builds the platform ops handlers. jwks may be nil until auth keys
+// are configured; the endpoint then answers 503.
+func NewServer(log *slog.Logger, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks) *Server {
+	return &Server{log: log, ready: ready, deps: deps, jwks: jwks}
+}
+
+// SetIdentity mounts the identity HTTP adapter's handler.
+func (s *Server) SetIdentity(h any) {
+	if v, ok := h.(interface {
+		ExchangeToken(context.Context, apigen.ExchangeTokenRequestObject) (apigen.ExchangeTokenResponseObject, error)
+		RefreshToken(context.Context, apigen.RefreshTokenRequestObject) (apigen.RefreshTokenResponseObject, error)
+		Logout(context.Context, apigen.LogoutRequestObject) (apigen.LogoutResponseObject, error)
+		GetMe(context.Context, apigen.GetMeRequestObject) (apigen.GetMeResponseObject, error)
+		UpdateMe(context.Context, apigen.UpdateMeRequestObject) (apigen.UpdateMeResponseObject, error)
+		GetBootstrap(context.Context, apigen.GetBootstrapRequestObject) (apigen.GetBootstrapResponseObject, error)
+		GetStudentProfile(context.Context, apigen.GetStudentProfileRequestObject) (apigen.GetStudentProfileResponseObject, error)
+		PutStudentProfile(context.Context, apigen.PutStudentProfileRequestObject) (apigen.PutStudentProfileResponseObject, error)
+		GetMentorProfile(context.Context, apigen.GetMentorProfileRequestObject) (apigen.GetMentorProfileResponseObject, error)
+		PutMentorProfile(context.Context, apigen.PutMentorProfileRequestObject) (apigen.PutMentorProfileResponseObject, error)
+		SubmitMentorApplication(context.Context, apigen.SubmitMentorApplicationRequestObject) (apigen.SubmitMentorApplicationResponseObject, error)
+		GetMyMentorApplication(context.Context, apigen.GetMyMentorApplicationRequestObject) (apigen.GetMyMentorApplicationResponseObject, error)
+		ListMentorApplications(context.Context, apigen.ListMentorApplicationsRequestObject) (apigen.ListMentorApplicationsResponseObject, error)
+		ApproveMentorApplication(context.Context, apigen.ApproveMentorApplicationRequestObject) (apigen.ApproveMentorApplicationResponseObject, error)
+		RejectMentorApplication(context.Context, apigen.RejectMentorApplicationRequestObject) (apigen.RejectMentorApplicationResponseObject, error)
+	}); ok {
+		s.identity = v
+	}
 }
 
 // Mount registers every OpenAPI operation on r.
@@ -76,17 +118,20 @@ func (s *Server) Ping(context.Context, apigen.PingRequestObject) (apigen.PingRes
 	return apigen.Ping200JSONResponse{Status: "ok"}, nil
 }
 
-// GetMe is a contract placeholder until the identity module lands.
-func (s *Server) GetMe(context.Context, apigen.GetMeRequestObject) (apigen.GetMeResponseObject, error) {
-	detail := "identity module is not mounted yet"
-	return apigen.GetMedefaultApplicationProblemPlusJSONResponse{
-		StatusCode: http.StatusNotImplemented,
-		Body: apigen.Problem{
-			Type:   "about:blank",
-			Title:  http.StatusText(http.StatusNotImplemented),
-			Status: http.StatusNotImplemented,
-			Code:   "not_implemented",
-			Detail: &detail,
-		},
-	}, nil
+// GetJwks publishes the public keys that verify access tokens.
+func (s *Server) GetJwks(context.Context, apigen.GetJwksRequestObject) (apigen.GetJwksResponseObject, error) {
+	if s.jwks == nil {
+		detail := "auth keys are not configured"
+		return apigen.GetJwksdefaultApplicationProblemPlusJSONResponse{
+			StatusCode: http.StatusServiceUnavailable,
+			Body: apigen.Problem{
+				Type:   "about:blank",
+				Title:  http.StatusText(http.StatusServiceUnavailable),
+				Status: http.StatusServiceUnavailable,
+				Code:   "unavailable",
+				Detail: &detail,
+			},
+		}, nil
+	}
+	return apigen.GetJwks200JSONResponse(*s.jwks), nil
 }

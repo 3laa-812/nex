@@ -7,13 +7,21 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/riverqueue/river"
 
 	"github.com/3laa-812/nex/backend/internal/platform/config"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
+	"github.com/3laa-812/nex/backend/internal/platform/events"
 	"github.com/3laa-812/nex/backend/internal/platform/httpx"
+	"github.com/3laa-812/nex/backend/internal/platform/jobs"
+	"github.com/3laa-812/nex/backend/internal/platform/media"
 	"github.com/3laa-812/nex/backend/internal/platform/obs"
+	"github.com/3laa-812/nex/backend/internal/platform/outbox"
+	"github.com/3laa-812/nex/backend/internal/platform/partitions"
+	"github.com/3laa-812/nex/backend/internal/platform/retention"
 	procrun "github.com/3laa-812/nex/backend/internal/platform/run"
 )
 
@@ -30,6 +38,7 @@ func run() error {
 		return err
 	}
 	log := obs.NewLogger(cfg.LogLevel, "worker")
+	plog := log.With("module", "platform")
 
 	tel, err := obs.New("worker")
 	if err != nil {
@@ -53,16 +62,109 @@ func run() error {
 	defer pool.Close()
 	tel.RegisterPool(pool)
 
-	// TODO(B1): start a River client (github.com/riverqueue/river + riverpgxv5)
-	// with workers registered per module, then the outbox relay job.
-	// Every consumer must be idempotent via platform.processed_events.
+	runner := db.NewRunner(pool)
+	registry := events.NewRegistry()
+	// Modules register their consumers here (identity, catalog, ... from M2 on).
+	// A produced event with no consumer is reported at startup below.
+
+	// Media processing and the pending-upload sweep need object storage. Without
+	// an endpoint they stay unregistered, so a worker still starts for the
+	// other queues.
+	var store *media.Store
+	if cfg.S3Endpoint != "" {
+		store, err = media.NewStore(media.StoreConfig{
+			Endpoint:   cfg.S3Endpoint,
+			Region:     cfg.S3Region,
+			Bucket:     cfg.S3Bucket,
+			AccessKey:  cfg.S3AccessKey,
+			SecretKey:  cfg.S3SecretKey,
+			PresignTTL: cfg.S3PresignTTL,
+		})
+		if err != nil {
+			return err
+		}
+	} else {
+		plog.Warn("media: NEX_S3_ENDPOINT is empty, media processing and the sweep are disabled")
+	}
+
+	register := func(w *river.Workers) {
+		river.AddWorker(w, partitions.NewEnsureWorker(pool, plog))
+		river.AddWorker(w, retention.NewIdempotencyCleaner(pool, plog))
+		river.AddWorker(w, retention.NewOutboxCleaner(pool, plog))
+		river.AddWorker(w, retention.NewProcessedCleaner(pool, plog))
+		if store != nil {
+			repo := media.NewRepository(pool)
+			river.AddWorker(w, media.NewProcessor(repo, store, nil, plog))
+			river.AddWorker(w, media.NewSweeper(repo, store, plog))
+		}
+	}
+
+	client, err := jobs.NewClient(pool, registry, runner, log, jobs.Config{
+		Queues: map[string]int{
+			jobs.QueueCritical: cfg.QueueCritical,
+			jobs.QueueDefault:  cfg.QueueDefault,
+			jobs.QueueBulk:     cfg.QueueBulk,
+		},
+		Register: register,
+	})
+	if err != nil {
+		return err
+	}
+
+	if err := jobs.AddPeriodic(client, periodicJobs(store != nil)); err != nil {
+		return err
+	}
 
 	ready := &httpx.Readiness{}
+	services := make([]procrun.Service, 0, cfg.OutboxRelays+2)
+
+	// River works the consumer jobs; it stops when ctx is cancelled.
+	services = append(services, client.Start)
+
+	relayCfg := outbox.RelayConfig{Batch: cfg.OutboxBatch, PollInterval: cfg.OutboxPoll}
+	dispatcher := jobs.NewDispatcher(client)
+	for i := range cfg.OutboxRelays {
+		relay := outbox.NewRelay(pool, registry, dispatcher, plog.With("relay", i), relayCfg)
+		services = append(services, relay.Run)
+	}
+
 	r := chi.NewRouter()
 	r.Get("/healthz", httpx.Healthz)
 	r.Get("/readyz", httpx.Readyz(ready, map[string]httpx.Pinger{"postgres": pool}))
 	r.Handle("/metrics", tel.Handler())
-	return procrun.Notify(log, ready, cfg.ShutdownTimeout, func(ctx context.Context) error {
+	services = append(services, func(ctx context.Context) error {
 		return httpx.Serve(ctx, log, httpx.NewServer(cfg.OpsAddr, r), ready, cfg.ShutdownTimeout)
 	})
+
+	return procrun.Notify(log, ready, cfg.ShutdownTimeout, services...)
+}
+
+// periodicJobs is the documented schedule (docs/BE/06-events-and-jobs.md §8).
+// The daily jobs run on a 24 h interval from the leader's start, not at a fixed
+// hour: River's simple schedule has no wall-clock time, and a fixed hour would
+// need a cron dependency that is not pinned.
+func periodicJobs(withMedia bool) []*river.PeriodicJob {
+	bulk := func() *river.InsertOpts {
+		return &river.InsertOpts{Queue: jobs.QueueBulk}
+	}
+	out := []*river.PeriodicJob{
+		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return partitions.EnsureArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: partitions.EnsureJobKind, RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return retention.IdempotencyArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: retention.IdempotencyJobKind, RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return retention.OutboxArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: retention.OutboxJobKind}),
+		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return retention.ProcessedArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: retention.ProcessedJobKind}),
+	}
+	if withMedia {
+		out = append(out, river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return media.SweepArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: media.SweepJobKind}))
+	}
+	return out
 }

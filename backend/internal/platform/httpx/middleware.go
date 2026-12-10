@@ -34,6 +34,26 @@ func Recoverer(log *slog.Logger) func(http.Handler) http.Handler {
 	}
 }
 
+// SkipPaths applies mw to every path except the listed ones. Health checks and
+// metrics must not consume rate-limit budget, and must keep answering while a
+// limit is exhausted.
+func SkipPaths(mw func(http.Handler) http.Handler, paths ...string) func(http.Handler) http.Handler {
+	skip := make(map[string]struct{}, len(paths))
+	for _, p := range paths {
+		skip[p] = struct{}{}
+	}
+	return func(next http.Handler) http.Handler {
+		handled := mw(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, ok := skip[r.URL.Path]; ok {
+				next.ServeHTTP(w, r)
+				return
+			}
+			handled.ServeHTTP(w, r)
+		})
+	}
+}
+
 // AccessLog logs one structured line per request. It never logs bodies,
 // query strings or headers that could hold tokens or personal data.
 func AccessLog(log *slog.Logger) func(http.Handler) http.Handler {

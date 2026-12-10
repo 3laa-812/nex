@@ -6,13 +6,80 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/oapi-codegen/nullable"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for ApplicationState.
+const (
+	ApplicationStateApproved  ApplicationState = "approved"
+	ApplicationStateRejected  ApplicationState = "rejected"
+	ApplicationStateSubmitted ApplicationState = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationState enum.
+func (e ApplicationState) Valid() bool {
+	switch e {
+	case ApplicationStateApproved:
+		return true
+	case ApplicationStateRejected:
+		return true
+	case ApplicationStateSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExchangeRequestProvider.
+const (
+	Google ExchangeRequestProvider = "google"
+)
+
+// Valid indicates whether the value is a known member of the ExchangeRequestProvider enum.
+func (e ExchangeRequestProvider) Valid() bool {
+	switch e {
+	case Google:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Goal.
+const (
+	Explore           Goal = "explore"
+	Freelance         Goal = "freelance"
+	GraduationProject Goal = "graduation_project"
+	Internship        Goal = "internship"
+	Job               Goal = "job"
+)
+
+// Valid indicates whether the value is a known member of the Goal enum.
+func (e Goal) Valid() bool {
+	switch e {
+	case Explore:
+		return true
+	case Freelance:
+		return true
+	case GraduationProject:
+		return true
+	case Internship:
+		return true
+	case Job:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for Locale.
 const (
@@ -26,6 +93,69 @@ func (e Locale) Valid() bool {
 	case Ar:
 		return true
 	case En:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MentorKind.
+const (
+	AcademicAssistant  MentorKind = "academic_assistant"
+	AcademicDoctor     MentorKind = "academic_doctor"
+	AcademicTopStudent MentorKind = "academic_top_student"
+	Career             MentorKind = "career"
+)
+
+// Valid indicates whether the value is a known member of the MentorKind enum.
+func (e MentorKind) Valid() bool {
+	switch e {
+	case AcademicAssistant:
+		return true
+	case AcademicDoctor:
+		return true
+	case AcademicTopStudent:
+		return true
+	case Career:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MentorLevel.
+const (
+	Mid    MentorLevel = "mid"
+	Senior MentorLevel = "senior"
+)
+
+// Valid indicates whether the value is a known member of the MentorLevel enum.
+func (e MentorLevel) Valid() bool {
+	switch e {
+	case Mid:
+		return true
+	case Senior:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MentorStatus.
+const (
+	MentorStatusApproved  MentorStatus = "approved"
+	MentorStatusPending   MentorStatus = "pending"
+	MentorStatusSuspended MentorStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the MentorStatus enum.
+func (e MentorStatus) Valid() bool {
+	switch e {
+	case MentorStatusApproved:
+		return true
+	case MentorStatusPending:
+		return true
+	case MentorStatusSuspended:
 		return true
 	default:
 		return false
@@ -59,30 +189,222 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for VerificationLevel.
+const (
+	Email        VerificationLevel = "email"
+	Professional VerificationLevel = "professional"
+	University   VerificationLevel = "university"
+)
+
+// Valid indicates whether the value is a known member of the VerificationLevel enum.
+func (e VerificationLevel) Valid() bool {
+	switch e {
+	case Email:
+		return true
+	case Professional:
+		return true
+	case University:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListMentorApplicationsParamsState.
+const (
+	ListMentorApplicationsParamsStateApproved  ListMentorApplicationsParamsState = "approved"
+	ListMentorApplicationsParamsStateRejected  ListMentorApplicationsParamsState = "rejected"
+	ListMentorApplicationsParamsStateSubmitted ListMentorApplicationsParamsState = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the ListMentorApplicationsParamsState enum.
+func (e ListMentorApplicationsParamsState) Valid() bool {
+	switch e {
+	case ListMentorApplicationsParamsStateApproved:
+		return true
+	case ListMentorApplicationsParamsStateRejected:
+		return true
+	case ListMentorApplicationsParamsStateSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// ApplicationState defines model for ApplicationState.
+type ApplicationState string
+
+// Bootstrap defines model for Bootstrap.
+type Bootstrap struct {
+	OnboardingDone bool  `json:"onboardingDone"`
+	SyncCursor     int64 `json:"syncCursor"`
+	UnreadCount    int   `json:"unreadCount"`
+	User           Me    `json:"user"`
+}
+
+// ExchangeRequest defines model for ExchangeRequest.
+type ExchangeRequest struct {
+	// IdToken The provider's ID token.
+	IdToken  string                   `json:"idToken"`
+	Provider *ExchangeRequestProvider `json:"provider,omitempty"`
+}
+
+// ExchangeRequestProvider defines model for ExchangeRequest.Provider.
+type ExchangeRequestProvider string
+
+// Goal defines model for Goal.
+type Goal string
+
 // Health defines model for Health.
 type Health struct {
 	Checks *map[string]string `json:"checks,omitempty"`
 	Status string             `json:"status"`
 }
 
+// Jwk defines model for Jwk.
+type Jwk struct {
+	// Alg Example: EdDSA
+	Alg string `json:"alg"`
+
+	// Crv Example: Ed25519
+	Crv string `json:"crv"`
+	Kid string `json:"kid"`
+
+	// Kty Example: OKP
+	Kty string `json:"kty"`
+
+	// Use Example: sig
+	Use string `json:"use"`
+
+	// X Base64url public key.
+	X string `json:"x"`
+}
+
+// Jwks defines model for Jwks.
+type Jwks struct {
+	Keys []Jwk `json:"keys"`
+}
+
 // Locale defines model for Locale.
 type Locale string
 
+// LogoutRequest defines model for LogoutRequest.
+type LogoutRequest struct {
+	// RefreshToken Omit to revoke every session of the caller.
+	RefreshToken *string `json:"refreshToken,omitempty"`
+}
+
 // Me defines model for Me.
 type Me struct {
-	DisplayName  string   `json:"display_name"`
-	Entitlements []string `json:"entitlements"`
+	AvatarMediaId nullable.Nullable[openapi_types.UUID] `json:"avatarMediaId,omitempty"`
+	CreatedAt     time.Time                             `json:"createdAt"`
+	DisplayName   string                                `json:"displayName"`
+	Email         openapi_types.Email                   `json:"email"`
+	Entitlements  []string                              `json:"entitlements"`
 
 	// Flags Evaluated feature flags for this user.
-	Flags  map[string]bool    `json:"flags"`
-	Id     openapi_types.UUID `json:"id"`
-	Locale Locale             `json:"locale"`
-	Roles  []Role             `json:"roles"`
+	Flags map[string]bool `json:"flags"`
+
+	// Handle Public profile slug. Null until the user picks one.
+	Handle nullable.Nullable[string] `json:"handle,omitempty"`
+
+	// HandleChangeableAt Null when the handle may change now.
+	HandleChangeableAt nullable.Nullable[time.Time] `json:"handleChangeableAt,omitempty"`
+	HandleChangedAt    nullable.Nullable[time.Time] `json:"handleChangedAt,omitempty"`
+	Id                 openapi_types.UUID           `json:"id"`
+	Locale             Locale                       `json:"locale"`
+	Roles              []Role                       `json:"roles"`
+
+	// Timezone Example: Africa/Cairo
+	Timezone string `json:"timezone"`
 }
+
+// MentorApplication defines model for MentorApplication.
+type MentorApplication struct {
+	Bio             nullable.Nullable[string]             `json:"bio,omitempty"`
+	Company         nullable.Nullable[string]             `json:"company,omitempty"`
+	CreatedAt       time.Time                             `json:"createdAt"`
+	Headline        string                                `json:"headline"`
+	Id              openapi_types.UUID                    `json:"id"`
+	Kind            MentorKind                            `json:"kind"`
+	Level           nullable.Nullable[MentorLevel]        `json:"level,omitempty"`
+	ProofLinks      []string                              `json:"proofLinks"`
+	Reason          nullable.Nullable[string]             `json:"reason,omitempty"`
+	ReviewedAt      nullable.Nullable[time.Time]          `json:"reviewedAt,omitempty"`
+	ReviewedBy      nullable.Nullable[openapi_types.UUID] `json:"reviewedBy,omitempty"`
+	State           ApplicationState                      `json:"state"`
+	Topics          []string                              `json:"topics"`
+	TrackIds        []openapi_types.UUID                  `json:"trackIds"`
+	UserId          openapi_types.UUID                    `json:"userId"`
+	YearsExperience nullable.Nullable[int]                `json:"yearsExperience,omitempty"`
+}
+
+// MentorApplicationInput defines model for MentorApplicationInput.
+type MentorApplicationInput struct {
+	Bio             nullable.Nullable[string]      `json:"bio,omitempty"`
+	Company         nullable.Nullable[string]      `json:"company,omitempty"`
+	Headline        string                         `json:"headline"`
+	Kind            MentorKind                     `json:"kind"`
+	Level           nullable.Nullable[MentorLevel] `json:"level,omitempty"`
+	ProofLinks      *[]string                      `json:"proofLinks,omitempty"`
+	Topics          *[]string                      `json:"topics,omitempty"`
+	TrackIds        *[]openapi_types.UUID          `json:"trackIds,omitempty"`
+	YearsExperience nullable.Nullable[int]         `json:"yearsExperience,omitempty"`
+}
+
+// MentorApplicationPage defines model for MentorApplicationPage.
+type MentorApplicationPage struct {
+	Items      []MentorApplication       `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+}
+
+// MentorKind defines model for MentorKind.
+type MentorKind string
+
+// MentorLevel defines model for MentorLevel.
+type MentorLevel string
+
+// MentorProfile defines model for MentorProfile.
+type MentorProfile struct {
+	Bio                nullable.Nullable[string]      `json:"bio,omitempty"`
+	Company            nullable.Nullable[string]      `json:"company,omitempty"`
+	Headline           string                         `json:"headline"`
+	HideCompany        bool                           `json:"hideCompany"`
+	Kind               MentorKind                     `json:"kind"`
+	Languages          []string                       `json:"languages"`
+	Level              nullable.Nullable[MentorLevel] `json:"level,omitempty"`
+	MaxSessionsPerWeek int                            `json:"maxSessionsPerWeek"`
+	Status             MentorStatus                   `json:"status"`
+	Topics             []string                       `json:"topics"`
+	TrackIds           []openapi_types.UUID           `json:"trackIds"`
+	UpdatedAt          nullable.Nullable[time.Time]   `json:"updatedAt,omitempty"`
+	UserId             openapi_types.UUID             `json:"userId"`
+	VerificationLevel  VerificationLevel              `json:"verificationLevel"`
+	Version            int                            `json:"version"`
+	YearsExperience    nullable.Nullable[int]         `json:"yearsExperience,omitempty"`
+}
+
+// MentorProfileInput defines model for MentorProfileInput.
+type MentorProfileInput struct {
+	Bio                nullable.Nullable[string]      `json:"bio,omitempty"`
+	Company            nullable.Nullable[string]      `json:"company,omitempty"`
+	Headline           string                         `json:"headline"`
+	HideCompany        *bool                          `json:"hideCompany,omitempty"`
+	Kind               MentorKind                     `json:"kind"`
+	Languages          *[]string                      `json:"languages,omitempty"`
+	Level              nullable.Nullable[MentorLevel] `json:"level,omitempty"`
+	MaxSessionsPerWeek *int                           `json:"maxSessionsPerWeek,omitempty"`
+	Topics             *[]string                      `json:"topics,omitempty"`
+	TrackIds           *[]openapi_types.UUID          `json:"trackIds,omitempty"`
+	YearsExperience    nullable.Nullable[int]         `json:"yearsExperience,omitempty"`
+}
+
+// MentorStatus defines model for MentorStatus.
+type MentorStatus string
 
 // Problem defines model for Problem.
 type Problem struct {
-	// Code Stable machine code the frontend switches on (e.g. slot_taken, idempotency_key_reuse, precondition_failed, cursor_expired).
+	// Code Stable machine code the frontend switches on (e.g. slot_taken, idempotency_key_reuse, version_conflict, cursor_expired).
 	Code   string  `json:"code"`
 	Detail *string `json:"detail,omitempty"`
 
@@ -92,26 +414,202 @@ type Problem struct {
 		Field   string  `json:"field"`
 		Message *string `json:"message,omitempty"`
 	} `json:"errors,omitempty"`
-	RequestId *string `json:"request_id,omitempty"`
+	RequestId *string `json:"requestId,omitempty"`
 	Status    int     `json:"status"`
 	Title     string  `json:"title"`
 	Type      string  `json:"type"`
 }
 
+// ProfileLink defines model for ProfileLink.
+type ProfileLink struct {
+	Label string `json:"label"`
+	Url   string `json:"url"`
+}
+
+// RefreshRequest defines model for RefreshRequest.
+type RefreshRequest struct {
+	RefreshToken string `json:"refreshToken"`
+}
+
+// RejectRequest defines model for RejectRequest.
+type RejectRequest struct {
+	Reason string `json:"reason"`
+}
+
 // Role defines model for Role.
 type Role string
 
+// StudentProfile defines model for StudentProfile.
+type StudentProfile struct {
+	Bio            nullable.Nullable[string]    `json:"bio,omitempty"`
+	Faculty        nullable.Nullable[string]    `json:"faculty,omitempty"`
+	Goal           nullable.Nullable[Goal]      `json:"goal,omitempty"`
+	Links          []ProfileLink                `json:"links"`
+	OnboardingDone bool                         `json:"onboardingDone"`
+	StudyYear      nullable.Nullable[int]       `json:"studyYear,omitempty"`
+	TrackInterest  []openapi_types.UUID         `json:"trackInterest"`
+	University     nullable.Nullable[string]    `json:"university,omitempty"`
+	UpdatedAt      nullable.Nullable[time.Time] `json:"updatedAt,omitempty"`
+	UserId         openapi_types.UUID           `json:"userId"`
+	Version        int                          `json:"version"`
+	WeeklyHours    nullable.Nullable[int]       `json:"weeklyHours,omitempty"`
+}
+
+// StudentProfileInput defines model for StudentProfileInput.
+type StudentProfileInput struct {
+	Bio            nullable.Nullable[string] `json:"bio,omitempty"`
+	Faculty        nullable.Nullable[string] `json:"faculty,omitempty"`
+	Goal           nullable.Nullable[Goal]   `json:"goal,omitempty"`
+	Links          *[]ProfileLink            `json:"links,omitempty"`
+	OnboardingDone *bool                     `json:"onboardingDone,omitempty"`
+	StudyYear      nullable.Nullable[int]    `json:"studyYear,omitempty"`
+	TrackInterest  *[]openapi_types.UUID     `json:"trackInterest,omitempty"`
+	University     nullable.Nullable[string] `json:"university,omitempty"`
+	WeeklyHours    nullable.Nullable[int]    `json:"weeklyHours,omitempty"`
+}
+
+// TokenPair defines model for TokenPair.
+type TokenPair struct {
+	AccessExpiresAt  time.Time `json:"accessExpiresAt"`
+	AccessToken      string    `json:"accessToken"`
+	RefreshExpiresAt time.Time `json:"refreshExpiresAt"`
+	RefreshToken     string    `json:"refreshToken"`
+	User             Me        `json:"user"`
+}
+
+// UpdateMeRequest defines model for UpdateMeRequest.
+type UpdateMeRequest struct {
+	DisplayName *string `json:"displayName,omitempty"`
+	Handle      *string `json:"handle,omitempty"`
+	Locale      *Locale `json:"locale,omitempty"`
+	Timezone    *string `json:"timezone,omitempty"`
+}
+
+// VerificationLevel defines model for VerificationLevel.
+type VerificationLevel string
+
+// Cursor defines model for Cursor.
+type Cursor = string
+
+// IdempotencyKey defines model for IdempotencyKey.
+type IdempotencyKey = openapi_types.UUID
+
+// IfMatch defines model for IfMatch.
+type IfMatch = string
+
+// Limit defines model for Limit.
+type Limit = int
+
+// ListMentorApplicationsParams defines parameters for ListMentorApplications.
+type ListMentorApplicationsParams struct {
+	State *ListMentorApplicationsParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Cursor Opaque keyset cursor from nextCursor. Never offsets.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListMentorApplicationsParamsState defines parameters for ListMentorApplications.
+type ListMentorApplicationsParamsState string
+
+// PutMentorProfileParams defines parameters for PutMentorProfile.
+type PutMentorProfileParams struct {
+	// IfMatch ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// PutStudentProfileParams defines parameters for PutStudentProfile.
+type PutStudentProfileParams struct {
+	// IfMatch ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// SubmitMentorApplicationParams defines parameters for SubmitMentorApplication.
+type SubmitMentorApplicationParams struct {
+	// IdempotencyKey Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// RejectMentorApplicationJSONRequestBody defines body for RejectMentorApplication for application/json ContentType.
+type RejectMentorApplicationJSONRequestBody = RejectRequest
+
+// ExchangeTokenJSONRequestBody defines body for ExchangeToken for application/json ContentType.
+type ExchangeTokenJSONRequestBody = ExchangeRequest
+
+// LogoutJSONRequestBody defines body for Logout for application/json ContentType.
+type LogoutJSONRequestBody = LogoutRequest
+
+// RefreshTokenJSONRequestBody defines body for RefreshToken for application/json ContentType.
+type RefreshTokenJSONRequestBody = RefreshRequest
+
+// UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
+type UpdateMeJSONRequestBody = UpdateMeRequest
+
+// PutMentorProfileJSONRequestBody defines body for PutMentorProfile for application/json ContentType.
+type PutMentorProfileJSONRequestBody = MentorProfileInput
+
+// PutStudentProfileJSONRequestBody defines body for PutStudentProfile for application/json ContentType.
+type PutStudentProfileJSONRequestBody = StudentProfileInput
+
+// SubmitMentorApplicationJSONRequestBody defines body for SubmitMentorApplication for application/json ContentType.
+type SubmitMentorApplicationJSONRequestBody = MentorApplicationInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetJwks Public keys that verify access tokens (RFC 7517).
+	// (GET /.well-known/jwks.json)
+	GetJwks(w http.ResponseWriter, r *http.Request)
 
 	// (GET /healthz)
 	Healthz(w http.ResponseWriter, r *http.Request)
 
 	// (GET /readyz)
 	Readyz(w http.ResponseWriter, r *http.Request)
-	// GetMe Current user bootstrap (roles, flags, entitlements, locale).
+	// ListMentorApplications The mentor application review queue.
+	// (GET /v1/admin/mentor-applications)
+	ListMentorApplications(w http.ResponseWriter, r *http.Request, params ListMentorApplicationsParams)
+	// ApproveMentorApplication Approve a mentor application.
+	// (POST /v1/admin/mentor-applications/{id}/approve)
+	ApproveMentorApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RejectMentorApplication Reject a mentor application.
+	// (POST /v1/admin/mentor-applications/{id}/reject)
+	RejectMentorApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ExchangeToken Exchange a provider proof for NEX tokens.
+	// (POST /v1/auth/exchange)
+	ExchangeToken(w http.ResponseWriter, r *http.Request)
+	// Logout Revoke the caller's token family.
+	// (POST /v1/auth/logout)
+	Logout(w http.ResponseWriter, r *http.Request)
+	// RefreshToken Rotate a refresh token.
+	// (POST /v1/auth/refresh)
+	RefreshToken(w http.ResponseWriter, r *http.Request)
+	// GetMe Current user (roles, flags, entitlements, locale).
 	// (GET /v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// UpdateMe Update displayName, locale, timezone or handle.
+	// (PATCH /v1/me)
+	UpdateMe(w http.ResponseWriter, r *http.Request)
+	// GetBootstrap One call for the app shell.
+	// (GET /v1/me/bootstrap)
+	GetBootstrap(w http.ResponseWriter, r *http.Request)
+	// GetMyMentorApplication The caller's latest mentor application.
+	// (GET /v1/me/mentor-application)
+	GetMyMentorApplication(w http.ResponseWriter, r *http.Request)
+	// GetMentorProfile The caller's mentor profile.
+	// (GET /v1/me/mentor-profile)
+	GetMentorProfile(w http.ResponseWriter, r *http.Request)
+	// PutMentorProfile Replace the caller's mentor profile.
+	// (PUT /v1/me/mentor-profile)
+	PutMentorProfile(w http.ResponseWriter, r *http.Request, params PutMentorProfileParams)
+	// GetStudentProfile The caller's student profile.
+	// (GET /v1/me/student-profile)
+	GetStudentProfile(w http.ResponseWriter, r *http.Request)
+	// PutStudentProfile Replace the caller's student profile.
+	// (PUT /v1/me/student-profile)
+	PutStudentProfile(w http.ResponseWriter, r *http.Request, params PutStudentProfileParams)
+	// SubmitMentorApplication Submit a mentor application.
+	// (POST /v1/mentor-applications)
+	SubmitMentorApplication(w http.ResponseWriter, r *http.Request, params SubmitMentorApplicationParams)
 	// Ping Contract probe.
 	// (GET /v1/ping)
 	Ping(w http.ResponseWriter, r *http.Request)
@@ -119,6 +617,12 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// GetJwks Public keys that verify access tokens (RFC 7517).
+// (GET /.well-known/jwks.json)
+func (_ Unimplemented) GetJwks(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // (GET /healthz)
 func (_ Unimplemented) Healthz(w http.ResponseWriter, r *http.Request) {
@@ -130,9 +634,93 @@ func (_ Unimplemented) Readyz(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetMe Current user bootstrap (roles, flags, entitlements, locale).
+// ListMentorApplications The mentor application review queue.
+// (GET /v1/admin/mentor-applications)
+func (_ Unimplemented) ListMentorApplications(w http.ResponseWriter, r *http.Request, params ListMentorApplicationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveMentorApplication Approve a mentor application.
+// (POST /v1/admin/mentor-applications/{id}/approve)
+func (_ Unimplemented) ApproveMentorApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RejectMentorApplication Reject a mentor application.
+// (POST /v1/admin/mentor-applications/{id}/reject)
+func (_ Unimplemented) RejectMentorApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExchangeToken Exchange a provider proof for NEX tokens.
+// (POST /v1/auth/exchange)
+func (_ Unimplemented) ExchangeToken(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Logout Revoke the caller's token family.
+// (POST /v1/auth/logout)
+func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RefreshToken Rotate a refresh token.
+// (POST /v1/auth/refresh)
+func (_ Unimplemented) RefreshToken(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMe Current user (roles, flags, entitlements, locale).
 // (GET /v1/me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMe Update displayName, locale, timezone or handle.
+// (PATCH /v1/me)
+func (_ Unimplemented) UpdateMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetBootstrap One call for the app shell.
+// (GET /v1/me/bootstrap)
+func (_ Unimplemented) GetBootstrap(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyMentorApplication The caller's latest mentor application.
+// (GET /v1/me/mentor-application)
+func (_ Unimplemented) GetMyMentorApplication(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMentorProfile The caller's mentor profile.
+// (GET /v1/me/mentor-profile)
+func (_ Unimplemented) GetMentorProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutMentorProfile Replace the caller's mentor profile.
+// (PUT /v1/me/mentor-profile)
+func (_ Unimplemented) PutMentorProfile(w http.ResponseWriter, r *http.Request, params PutMentorProfileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetStudentProfile The caller's student profile.
+// (GET /v1/me/student-profile)
+func (_ Unimplemented) GetStudentProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutStudentProfile Replace the caller's student profile.
+// (PUT /v1/me/student-profile)
+func (_ Unimplemented) PutStudentProfile(w http.ResponseWriter, r *http.Request, params PutStudentProfileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitMentorApplication Submit a mentor application.
+// (POST /v1/mentor-applications)
+func (_ Unimplemented) SubmitMentorApplication(w http.ResponseWriter, r *http.Request, params SubmitMentorApplicationParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -150,6 +738,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetJwks operation middleware
+func (siw *ServerInterfaceWrapper) GetJwks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetJwks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // Healthz operation middleware
 func (siw *ServerInterfaceWrapper) Healthz(w http.ResponseWriter, r *http.Request) {
@@ -179,11 +781,369 @@ func (siw *ServerInterfaceWrapper) Readyz(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// ListMentorApplications operation middleware
+func (siw *ServerInterfaceWrapper) ListMentorApplications(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMentorApplicationsParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMentorApplications(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveMentorApplication operation middleware
+func (siw *ServerInterfaceWrapper) ApproveMentorApplication(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveMentorApplication(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectMentorApplication operation middleware
+func (siw *ServerInterfaceWrapper) RejectMentorApplication(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectMentorApplication(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExchangeToken operation middleware
+func (siw *ServerInterfaceWrapper) ExchangeToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExchangeToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Logout operation middleware
+func (siw *ServerInterfaceWrapper) Logout(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Logout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshToken operation middleware
+func (siw *ServerInterfaceWrapper) RefreshToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMe operation middleware
 func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMe operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBootstrap operation middleware
+func (siw *ServerInterfaceWrapper) GetBootstrap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBootstrap(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyMentorApplication operation middleware
+func (siw *ServerInterfaceWrapper) GetMyMentorApplication(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyMentorApplication(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMentorProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetMentorProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMentorProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutMentorProfile operation middleware
+func (siw *ServerInterfaceWrapper) PutMentorProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutMentorProfileParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMentorProfile(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStudentProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetStudentProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStudentProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutStudentProfile operation middleware
+func (siw *ServerInterfaceWrapper) PutStudentProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutStudentProfileParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutStudentProfile(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitMentorApplication operation middleware
+func (siw *ServerInterfaceWrapper) SubmitMentorApplication(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SubmitMentorApplicationParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitMentorApplication(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -331,13 +1291,96 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/ping", wrapper.Ping)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/.well-known/jwks.json", wrapper.GetJwks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/auth/exchange", wrapper.ExchangeToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/auth/refresh", wrapper.RefreshToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/auth/logout", wrapper.Logout)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/me", wrapper.GetMe)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/v1/me", wrapper.UpdateMe)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/bootstrap", wrapper.GetBootstrap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/student-profile", wrapper.GetStudentProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/me/student-profile", wrapper.PutStudentProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/mentor-profile", wrapper.GetMentorProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/me/mentor-profile", wrapper.PutMentorProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/mentor-applications", wrapper.SubmitMentorApplication)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/mentor-application", wrapper.GetMyMentorApplication)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/admin/mentor-applications", wrapper.ListMentorApplications)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/mentor-applications/{id}/approve", wrapper.ApproveMentorApplication)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/mentor-applications/{id}/reject", wrapper.RejectMentorApplication)
 	})
 
 	return r
 }
 
 type ProblemApplicationProblemPlusJSONResponse Problem
+
+type GetJwksRequestObject struct {
+}
+
+type GetJwksResponseObject interface {
+	VisitGetJwksResponse(w http.ResponseWriter) error
+}
+
+type GetJwks200JSONResponse Jwks
+
+func (response GetJwks200JSONResponse) VisitGetJwksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJwksdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetJwksdefaultApplicationProblemPlusJSONResponse) VisitGetJwksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type HealthzRequestObject struct {
 }
@@ -391,6 +1434,513 @@ func (response Readyz503JSONResponse) VisitReadyzResponse(w http.ResponseWriter)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMentorApplicationsRequestObject struct {
+	Params ListMentorApplicationsParams
+}
+
+type ListMentorApplicationsResponseObject interface {
+	VisitListMentorApplicationsResponse(w http.ResponseWriter) error
+}
+
+type ListMentorApplications200JSONResponse MentorApplicationPage
+
+func (response ListMentorApplications200JSONResponse) VisitListMentorApplicationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMentorApplications400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListMentorApplications400ApplicationProblemPlusJSONResponse) VisitListMentorApplicationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMentorApplications401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListMentorApplications401ApplicationProblemPlusJSONResponse) VisitListMentorApplicationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMentorApplications403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListMentorApplications403ApplicationProblemPlusJSONResponse) VisitListMentorApplicationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMentorApplicationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListMentorApplicationsdefaultApplicationProblemPlusJSONResponse) VisitListMentorApplicationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMentorApplicationRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ApproveMentorApplicationResponseObject interface {
+	VisitApproveMentorApplicationResponse(w http.ResponseWriter) error
+}
+
+type ApproveMentorApplication200JSONResponse MentorApplication
+
+func (response ApproveMentorApplication200JSONResponse) VisitApproveMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMentorApplication401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveMentorApplication401ApplicationProblemPlusJSONResponse) VisitApproveMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMentorApplication403ApplicationProblemPlusJSONResponse Problem
+
+func (response ApproveMentorApplication403ApplicationProblemPlusJSONResponse) VisitApproveMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMentorApplication404ApplicationProblemPlusJSONResponse Problem
+
+func (response ApproveMentorApplication404ApplicationProblemPlusJSONResponse) VisitApproveMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMentorApplication409ApplicationProblemPlusJSONResponse Problem
+
+func (response ApproveMentorApplication409ApplicationProblemPlusJSONResponse) VisitApproveMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMentorApplicationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApproveMentorApplicationdefaultApplicationProblemPlusJSONResponse) VisitApproveMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectMentorApplicationRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *RejectMentorApplicationJSONRequestBody
+}
+
+type RejectMentorApplicationResponseObject interface {
+	VisitRejectMentorApplicationResponse(w http.ResponseWriter) error
+}
+
+type RejectMentorApplication200JSONResponse MentorApplication
+
+func (response RejectMentorApplication200JSONResponse) VisitRejectMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectMentorApplication400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RejectMentorApplication400ApplicationProblemPlusJSONResponse) VisitRejectMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectMentorApplication401ApplicationProblemPlusJSONResponse Problem
+
+func (response RejectMentorApplication401ApplicationProblemPlusJSONResponse) VisitRejectMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectMentorApplication403ApplicationProblemPlusJSONResponse Problem
+
+func (response RejectMentorApplication403ApplicationProblemPlusJSONResponse) VisitRejectMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectMentorApplication404ApplicationProblemPlusJSONResponse Problem
+
+func (response RejectMentorApplication404ApplicationProblemPlusJSONResponse) VisitRejectMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectMentorApplication409ApplicationProblemPlusJSONResponse Problem
+
+func (response RejectMentorApplication409ApplicationProblemPlusJSONResponse) VisitRejectMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectMentorApplicationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RejectMentorApplicationdefaultApplicationProblemPlusJSONResponse) VisitRejectMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExchangeTokenRequestObject struct {
+	Body *ExchangeTokenJSONRequestBody
+}
+
+type ExchangeTokenResponseObject interface {
+	VisitExchangeTokenResponse(w http.ResponseWriter) error
+}
+
+type ExchangeToken200JSONResponse TokenPair
+
+func (response ExchangeToken200JSONResponse) VisitExchangeTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExchangeToken400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ExchangeToken400ApplicationProblemPlusJSONResponse) VisitExchangeTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExchangeToken401ApplicationProblemPlusJSONResponse Problem
+
+func (response ExchangeToken401ApplicationProblemPlusJSONResponse) VisitExchangeTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExchangeToken403ApplicationProblemPlusJSONResponse Problem
+
+func (response ExchangeToken403ApplicationProblemPlusJSONResponse) VisitExchangeTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExchangeTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ExchangeTokendefaultApplicationProblemPlusJSONResponse) VisitExchangeTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LogoutRequestObject struct {
+	Body *LogoutJSONRequestBody
+}
+
+type LogoutResponseObject interface {
+	VisitLogoutResponse(w http.ResponseWriter) error
+}
+
+type Logout204Response struct {
+}
+
+func (response Logout204Response) VisitLogoutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type Logout401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response Logout401ApplicationProblemPlusJSONResponse) VisitLogoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LogoutdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response LogoutdefaultApplicationProblemPlusJSONResponse) VisitLogoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshTokenRequestObject struct {
+	Body *RefreshTokenJSONRequestBody
+}
+
+type RefreshTokenResponseObject interface {
+	VisitRefreshTokenResponse(w http.ResponseWriter) error
+}
+
+type RefreshToken200JSONResponse TokenPair
+
+func (response RefreshToken200JSONResponse) VisitRefreshTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshToken400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RefreshToken400ApplicationProblemPlusJSONResponse) VisitRefreshTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshToken401ApplicationProblemPlusJSONResponse Problem
+
+func (response RefreshToken401ApplicationProblemPlusJSONResponse) VisitRefreshTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshToken403ApplicationProblemPlusJSONResponse Problem
+
+func (response RefreshToken403ApplicationProblemPlusJSONResponse) VisitRefreshTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RefreshTokendefaultApplicationProblemPlusJSONResponse) VisitRefreshTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -465,6 +2015,721 @@ func (response GetMedefaultApplicationProblemPlusJSONResponse) VisitGetMeRespons
 	return err
 }
 
+type UpdateMeRequestObject struct {
+	Body *UpdateMeJSONRequestBody
+}
+
+type UpdateMeResponseObject interface {
+	VisitUpdateMeResponse(w http.ResponseWriter) error
+}
+
+type UpdateMe200ResponseHeaders struct {
+	ETag *string
+}
+
+type UpdateMe200JSONResponse struct {
+	Body    Me
+	Headers UpdateMe200ResponseHeaders
+}
+
+func (response UpdateMe200JSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMe400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMe400ApplicationProblemPlusJSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMe401ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateMe401ApplicationProblemPlusJSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMe403ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateMe403ApplicationProblemPlusJSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMe409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateMe409ApplicationProblemPlusJSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateMedefaultApplicationProblemPlusJSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBootstrapRequestObject struct {
+}
+
+type GetBootstrapResponseObject interface {
+	VisitGetBootstrapResponse(w http.ResponseWriter) error
+}
+
+type GetBootstrap200JSONResponse Bootstrap
+
+func (response GetBootstrap200JSONResponse) VisitGetBootstrapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBootstrap401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetBootstrap401ApplicationProblemPlusJSONResponse) VisitGetBootstrapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBootstrapdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetBootstrapdefaultApplicationProblemPlusJSONResponse) VisitGetBootstrapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyMentorApplicationRequestObject struct {
+}
+
+type GetMyMentorApplicationResponseObject interface {
+	VisitGetMyMentorApplicationResponse(w http.ResponseWriter) error
+}
+
+type GetMyMentorApplication200JSONResponse MentorApplication
+
+func (response GetMyMentorApplication200JSONResponse) VisitGetMyMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyMentorApplication401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyMentorApplication401ApplicationProblemPlusJSONResponse) VisitGetMyMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyMentorApplication404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetMyMentorApplication404ApplicationProblemPlusJSONResponse) VisitGetMyMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyMentorApplicationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetMyMentorApplicationdefaultApplicationProblemPlusJSONResponse) VisitGetMyMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMentorProfileRequestObject struct {
+}
+
+type GetMentorProfileResponseObject interface {
+	VisitGetMentorProfileResponse(w http.ResponseWriter) error
+}
+
+type GetMentorProfile200ResponseHeaders struct {
+	ETag *string
+}
+
+type GetMentorProfile200JSONResponse struct {
+	Body    MentorProfile
+	Headers GetMentorProfile200ResponseHeaders
+}
+
+func (response GetMentorProfile200JSONResponse) VisitGetMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMentorProfile401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetMentorProfile401ApplicationProblemPlusJSONResponse) VisitGetMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMentorProfile404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetMentorProfile404ApplicationProblemPlusJSONResponse) VisitGetMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMentorProfiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetMentorProfiledefaultApplicationProblemPlusJSONResponse) VisitGetMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutMentorProfileRequestObject struct {
+	Params PutMentorProfileParams
+	Body   *PutMentorProfileJSONRequestBody
+}
+
+type PutMentorProfileResponseObject interface {
+	VisitPutMentorProfileResponse(w http.ResponseWriter) error
+}
+
+type PutMentorProfile200ResponseHeaders struct {
+	ETag *string
+}
+
+type PutMentorProfile200JSONResponse struct {
+	Body    MentorProfile
+	Headers PutMentorProfile200ResponseHeaders
+}
+
+func (response PutMentorProfile200JSONResponse) VisitPutMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutMentorProfile400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PutMentorProfile400ApplicationProblemPlusJSONResponse) VisitPutMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutMentorProfile401ApplicationProblemPlusJSONResponse Problem
+
+func (response PutMentorProfile401ApplicationProblemPlusJSONResponse) VisitPutMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutMentorProfile404ApplicationProblemPlusJSONResponse Problem
+
+func (response PutMentorProfile404ApplicationProblemPlusJSONResponse) VisitPutMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutMentorProfile412ApplicationProblemPlusJSONResponse Problem
+
+func (response PutMentorProfile412ApplicationProblemPlusJSONResponse) VisitPutMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutMentorProfiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PutMentorProfiledefaultApplicationProblemPlusJSONResponse) VisitPutMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStudentProfileRequestObject struct {
+}
+
+type GetStudentProfileResponseObject interface {
+	VisitGetStudentProfileResponse(w http.ResponseWriter) error
+}
+
+type GetStudentProfile200ResponseHeaders struct {
+	ETag *string
+}
+
+type GetStudentProfile200JSONResponse struct {
+	Body    StudentProfile
+	Headers GetStudentProfile200ResponseHeaders
+}
+
+func (response GetStudentProfile200JSONResponse) VisitGetStudentProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStudentProfile401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetStudentProfile401ApplicationProblemPlusJSONResponse) VisitGetStudentProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStudentProfiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetStudentProfiledefaultApplicationProblemPlusJSONResponse) VisitGetStudentProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutStudentProfileRequestObject struct {
+	Params PutStudentProfileParams
+	Body   *PutStudentProfileJSONRequestBody
+}
+
+type PutStudentProfileResponseObject interface {
+	VisitPutStudentProfileResponse(w http.ResponseWriter) error
+}
+
+type PutStudentProfile200ResponseHeaders struct {
+	ETag *string
+}
+
+type PutStudentProfile200JSONResponse struct {
+	Body    StudentProfile
+	Headers PutStudentProfile200ResponseHeaders
+}
+
+func (response PutStudentProfile200JSONResponse) VisitPutStudentProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutStudentProfile400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PutStudentProfile400ApplicationProblemPlusJSONResponse) VisitPutStudentProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutStudentProfile401ApplicationProblemPlusJSONResponse Problem
+
+func (response PutStudentProfile401ApplicationProblemPlusJSONResponse) VisitPutStudentProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutStudentProfile403ApplicationProblemPlusJSONResponse Problem
+
+func (response PutStudentProfile403ApplicationProblemPlusJSONResponse) VisitPutStudentProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutStudentProfile412ApplicationProblemPlusJSONResponse Problem
+
+func (response PutStudentProfile412ApplicationProblemPlusJSONResponse) VisitPutStudentProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutStudentProfiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PutStudentProfiledefaultApplicationProblemPlusJSONResponse) VisitPutStudentProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitMentorApplicationRequestObject struct {
+	Params SubmitMentorApplicationParams
+	Body   *SubmitMentorApplicationJSONRequestBody
+}
+
+type SubmitMentorApplicationResponseObject interface {
+	VisitSubmitMentorApplicationResponse(w http.ResponseWriter) error
+}
+
+type SubmitMentorApplication201JSONResponse MentorApplication
+
+func (response SubmitMentorApplication201JSONResponse) VisitSubmitMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitMentorApplication400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitMentorApplication400ApplicationProblemPlusJSONResponse) VisitSubmitMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitMentorApplication401ApplicationProblemPlusJSONResponse Problem
+
+func (response SubmitMentorApplication401ApplicationProblemPlusJSONResponse) VisitSubmitMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitMentorApplication403ApplicationProblemPlusJSONResponse Problem
+
+func (response SubmitMentorApplication403ApplicationProblemPlusJSONResponse) VisitSubmitMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitMentorApplication409ApplicationProblemPlusJSONResponse Problem
+
+func (response SubmitMentorApplication409ApplicationProblemPlusJSONResponse) VisitSubmitMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitMentorApplicationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SubmitMentorApplicationdefaultApplicationProblemPlusJSONResponse) VisitSubmitMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PingRequestObject struct {
 }
 
@@ -488,15 +2753,60 @@ func (response Ping200JSONResponse) VisitPingResponse(w http.ResponseWriter) err
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetJwks Public keys that verify access tokens (RFC 7517).
+	// (GET /.well-known/jwks.json)
+	GetJwks(ctx context.Context, request GetJwksRequestObject) (GetJwksResponseObject, error)
 
 	// (GET /healthz)
 	Healthz(ctx context.Context, request HealthzRequestObject) (HealthzResponseObject, error)
 
 	// (GET /readyz)
 	Readyz(ctx context.Context, request ReadyzRequestObject) (ReadyzResponseObject, error)
-	// GetMe Current user bootstrap (roles, flags, entitlements, locale).
+	// ListMentorApplications The mentor application review queue.
+	// (GET /v1/admin/mentor-applications)
+	ListMentorApplications(ctx context.Context, request ListMentorApplicationsRequestObject) (ListMentorApplicationsResponseObject, error)
+	// ApproveMentorApplication Approve a mentor application.
+	// (POST /v1/admin/mentor-applications/{id}/approve)
+	ApproveMentorApplication(ctx context.Context, request ApproveMentorApplicationRequestObject) (ApproveMentorApplicationResponseObject, error)
+	// RejectMentorApplication Reject a mentor application.
+	// (POST /v1/admin/mentor-applications/{id}/reject)
+	RejectMentorApplication(ctx context.Context, request RejectMentorApplicationRequestObject) (RejectMentorApplicationResponseObject, error)
+	// ExchangeToken Exchange a provider proof for NEX tokens.
+	// (POST /v1/auth/exchange)
+	ExchangeToken(ctx context.Context, request ExchangeTokenRequestObject) (ExchangeTokenResponseObject, error)
+	// Logout Revoke the caller's token family.
+	// (POST /v1/auth/logout)
+	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
+	// RefreshToken Rotate a refresh token.
+	// (POST /v1/auth/refresh)
+	RefreshToken(ctx context.Context, request RefreshTokenRequestObject) (RefreshTokenResponseObject, error)
+	// GetMe Current user (roles, flags, entitlements, locale).
 	// (GET /v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// UpdateMe Update displayName, locale, timezone or handle.
+	// (PATCH /v1/me)
+	UpdateMe(ctx context.Context, request UpdateMeRequestObject) (UpdateMeResponseObject, error)
+	// GetBootstrap One call for the app shell.
+	// (GET /v1/me/bootstrap)
+	GetBootstrap(ctx context.Context, request GetBootstrapRequestObject) (GetBootstrapResponseObject, error)
+	// GetMyMentorApplication The caller's latest mentor application.
+	// (GET /v1/me/mentor-application)
+	GetMyMentorApplication(ctx context.Context, request GetMyMentorApplicationRequestObject) (GetMyMentorApplicationResponseObject, error)
+	// GetMentorProfile The caller's mentor profile.
+	// (GET /v1/me/mentor-profile)
+	GetMentorProfile(ctx context.Context, request GetMentorProfileRequestObject) (GetMentorProfileResponseObject, error)
+	// PutMentorProfile Replace the caller's mentor profile.
+	// (PUT /v1/me/mentor-profile)
+	PutMentorProfile(ctx context.Context, request PutMentorProfileRequestObject) (PutMentorProfileResponseObject, error)
+	// GetStudentProfile The caller's student profile.
+	// (GET /v1/me/student-profile)
+	GetStudentProfile(ctx context.Context, request GetStudentProfileRequestObject) (GetStudentProfileResponseObject, error)
+	// PutStudentProfile Replace the caller's student profile.
+	// (PUT /v1/me/student-profile)
+	PutStudentProfile(ctx context.Context, request PutStudentProfileRequestObject) (PutStudentProfileResponseObject, error)
+	// SubmitMentorApplication Submit a mentor application.
+	// (POST /v1/mentor-applications)
+	SubmitMentorApplication(ctx context.Context, request SubmitMentorApplicationRequestObject) (SubmitMentorApplicationResponseObject, error)
 	// Ping Contract probe.
 	// (GET /v1/ping)
 	Ping(ctx context.Context, request PingRequestObject) (PingResponseObject, error)
@@ -542,6 +2852,30 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetJwks operation middleware
+func (sh *strictHandler) GetJwks(w http.ResponseWriter, r *http.Request) {
+	var request GetJwksRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetJwks(ctx, request.(GetJwksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetJwks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetJwksResponseObject); ok {
+		if err := validResponse.VisitGetJwksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // Healthz operation middleware
@@ -592,6 +2926,187 @@ func (sh *strictHandler) Readyz(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListMentorApplications operation middleware
+func (sh *strictHandler) ListMentorApplications(w http.ResponseWriter, r *http.Request, params ListMentorApplicationsParams) {
+	var request ListMentorApplicationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMentorApplications(ctx, request.(ListMentorApplicationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMentorApplications")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMentorApplicationsResponseObject); ok {
+		if err := validResponse.VisitListMentorApplicationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveMentorApplication operation middleware
+func (sh *strictHandler) ApproveMentorApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ApproveMentorApplicationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveMentorApplication(ctx, request.(ApproveMentorApplicationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveMentorApplication")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveMentorApplicationResponseObject); ok {
+		if err := validResponse.VisitApproveMentorApplicationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectMentorApplication operation middleware
+func (sh *strictHandler) RejectMentorApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RejectMentorApplicationRequestObject
+
+	request.Id = id
+
+	var body RejectMentorApplicationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RejectMentorApplication(ctx, request.(RejectMentorApplicationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectMentorApplication")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectMentorApplicationResponseObject); ok {
+		if err := validResponse.VisitRejectMentorApplicationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExchangeToken operation middleware
+func (sh *strictHandler) ExchangeToken(w http.ResponseWriter, r *http.Request) {
+	var request ExchangeTokenRequestObject
+
+	var body ExchangeTokenJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExchangeToken(ctx, request.(ExchangeTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExchangeToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExchangeTokenResponseObject); ok {
+		if err := validResponse.VisitExchangeTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Logout operation middleware
+func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	var request LogoutRequestObject
+
+	var body LogoutJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Logout(ctx, request.(LogoutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Logout")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LogoutResponseObject); ok {
+		if err := validResponse.VisitLogoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RefreshToken operation middleware
+func (sh *strictHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
+	var request RefreshTokenRequestObject
+
+	var body RefreshTokenJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RefreshToken(ctx, request.(RefreshTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RefreshToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RefreshTokenResponseObject); ok {
+		if err := validResponse.VisitRefreshTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -609,6 +3124,232 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateMe operation middleware
+func (sh *strictHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
+	var request UpdateMeRequestObject
+
+	var body UpdateMeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateMe(ctx, request.(UpdateMeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateMeResponseObject); ok {
+		if err := validResponse.VisitUpdateMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBootstrap operation middleware
+func (sh *strictHandler) GetBootstrap(w http.ResponseWriter, r *http.Request) {
+	var request GetBootstrapRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBootstrap(ctx, request.(GetBootstrapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBootstrap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBootstrapResponseObject); ok {
+		if err := validResponse.VisitGetBootstrapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyMentorApplication operation middleware
+func (sh *strictHandler) GetMyMentorApplication(w http.ResponseWriter, r *http.Request) {
+	var request GetMyMentorApplicationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyMentorApplication(ctx, request.(GetMyMentorApplicationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyMentorApplication")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyMentorApplicationResponseObject); ok {
+		if err := validResponse.VisitGetMyMentorApplicationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMentorProfile operation middleware
+func (sh *strictHandler) GetMentorProfile(w http.ResponseWriter, r *http.Request) {
+	var request GetMentorProfileRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMentorProfile(ctx, request.(GetMentorProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMentorProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMentorProfileResponseObject); ok {
+		if err := validResponse.VisitGetMentorProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutMentorProfile operation middleware
+func (sh *strictHandler) PutMentorProfile(w http.ResponseWriter, r *http.Request, params PutMentorProfileParams) {
+	var request PutMentorProfileRequestObject
+
+	request.Params = params
+
+	var body PutMentorProfileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutMentorProfile(ctx, request.(PutMentorProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutMentorProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutMentorProfileResponseObject); ok {
+		if err := validResponse.VisitPutMentorProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStudentProfile operation middleware
+func (sh *strictHandler) GetStudentProfile(w http.ResponseWriter, r *http.Request) {
+	var request GetStudentProfileRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStudentProfile(ctx, request.(GetStudentProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStudentProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStudentProfileResponseObject); ok {
+		if err := validResponse.VisitGetStudentProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutStudentProfile operation middleware
+func (sh *strictHandler) PutStudentProfile(w http.ResponseWriter, r *http.Request, params PutStudentProfileParams) {
+	var request PutStudentProfileRequestObject
+
+	request.Params = params
+
+	var body PutStudentProfileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutStudentProfile(ctx, request.(PutStudentProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutStudentProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutStudentProfileResponseObject); ok {
+		if err := validResponse.VisitPutStudentProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitMentorApplication operation middleware
+func (sh *strictHandler) SubmitMentorApplication(w http.ResponseWriter, r *http.Request, params SubmitMentorApplicationParams) {
+	var request SubmitMentorApplicationRequestObject
+
+	request.Params = params
+
+	var body SubmitMentorApplicationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitMentorApplication(ctx, request.(SubmitMentorApplicationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitMentorApplication")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitMentorApplicationResponseObject); ok {
+		if err := validResponse.VisitSubmitMentorApplicationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

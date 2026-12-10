@@ -104,3 +104,25 @@ func BenchmarkEncodeCursor(b *testing.B) {
 		}
 	}
 }
+
+func TestSkipPaths(t *testing.T) {
+	var limited int
+	mw := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			limited++
+			next.ServeHTTP(w, r)
+		})
+	}
+	handler := SkipPaths(mw, "/readyz")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/readyz", nil))
+	if limited != 0 {
+		t.Fatalf("readyz was limited %d times", limited)
+	}
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/ping", nil))
+	if limited != 1 {
+		t.Fatalf("ping limited %d times, want 1", limited)
+	}
+}
