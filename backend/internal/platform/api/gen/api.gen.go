@@ -441,6 +441,20 @@ type ExchangeRequest struct {
 // ExchangeRequestProvider defines model for ExchangeRequest.Provider.
 type ExchangeRequestProvider string
 
+// GapItem defines model for GapItem.
+type GapItem struct {
+	CurrentLevel  int                `json:"currentLevel"`
+	Gap           int                `json:"gap"`
+	RequiredLevel int                `json:"requiredLevel"`
+	SkillId       openapi_types.UUID `json:"skillId"`
+}
+
+// GapReport defines model for GapReport.
+type GapReport struct {
+	Items  []GapItem          `json:"items"`
+	RoleId openapi_types.UUID `json:"roleId"`
+}
+
 // Goal defines model for Goal.
 type Goal string
 
@@ -901,6 +915,19 @@ type SkillPage struct {
 	NextCursor nullable.Nullable[string] `json:"nextCursor"`
 }
 
+// SkillState defines model for SkillState.
+type SkillState struct {
+	Confidence *float32           `json:"confidence,omitempty"`
+	Level      int                `json:"level"`
+	SkillId    openapi_types.UUID `json:"skillId"`
+	UpdatedAt  time.Time          `json:"updatedAt"`
+}
+
+// SkillStateList defines model for SkillStateList.
+type SkillStateList struct {
+	Items []SkillState `json:"items"`
+}
+
 // StudentProfile defines model for StudentProfile.
 type StudentProfile struct {
 	Bio            nullable.Nullable[string]    `json:"bio,omitempty"`
@@ -1091,6 +1118,11 @@ type GetActivityParams struct {
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
 }
 
+// GetGapReportParams defines parameters for GetGapReport.
+type GetGapReportParams struct {
+	Role openapi_types.UUID `form:"role" json:"role"`
+}
+
 // PutMentorProfileParams defines parameters for PutMentorProfile.
 type PutMentorProfileParams struct {
 	// IfMatch ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict.
@@ -1262,6 +1294,9 @@ type ServerInterface interface {
 	// GetBootstrap One call for the app shell.
 	// (GET /v1/me/bootstrap)
 	GetBootstrap(w http.ResponseWriter, r *http.Request)
+	// GetGapReport Gap between the caller's skills and a target role.
+	// (GET /v1/me/gap-report)
+	GetGapReport(w http.ResponseWriter, r *http.Request, params GetGapReportParams)
 	// GetMyMentorApplication The caller's latest mentor application.
 	// (GET /v1/me/mentor-application)
 	GetMyMentorApplication(w http.ResponseWriter, r *http.Request)
@@ -1271,6 +1306,9 @@ type ServerInterface interface {
 	// PutMentorProfile Replace the caller's mentor profile.
 	// (PUT /v1/me/mentor-profile)
 	PutMentorProfile(w http.ResponseWriter, r *http.Request, params PutMentorProfileParams)
+	// GetSkillState The caller's per-skill state.
+	// (GET /v1/me/skill-state)
+	GetSkillState(w http.ResponseWriter, r *http.Request)
 	// GetStudentProfile The caller's student profile.
 	// (GET /v1/me/student-profile)
 	GetStudentProfile(w http.ResponseWriter, r *http.Request)
@@ -1460,6 +1498,12 @@ func (_ Unimplemented) GetBootstrap(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetGapReport Gap between the caller's skills and a target role.
+// (GET /v1/me/gap-report)
+func (_ Unimplemented) GetGapReport(w http.ResponseWriter, r *http.Request, params GetGapReportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetMyMentorApplication The caller's latest mentor application.
 // (GET /v1/me/mentor-application)
 func (_ Unimplemented) GetMyMentorApplication(w http.ResponseWriter, r *http.Request) {
@@ -1475,6 +1519,12 @@ func (_ Unimplemented) GetMentorProfile(w http.ResponseWriter, r *http.Request) 
 // PutMentorProfile Replace the caller's mentor profile.
 // (PUT /v1/me/mentor-profile)
 func (_ Unimplemented) PutMentorProfile(w http.ResponseWriter, r *http.Request, params PutMentorProfileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSkillState The caller's per-skill state.
+// (GET /v1/me/skill-state)
+func (_ Unimplemented) GetSkillState(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2334,6 +2384,39 @@ func (siw *ServerInterfaceWrapper) GetBootstrap(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetGapReport operation middleware
+func (siw *ServerInterfaceWrapper) GetGapReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGapReportParams
+
+	// ------------- Required query parameter "role" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "role", r.URL.Query(), &params.Role, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "role"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGapReport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyMentorApplication operation middleware
 func (siw *ServerInterfaceWrapper) GetMyMentorApplication(w http.ResponseWriter, r *http.Request) {
 
@@ -2398,6 +2481,20 @@ func (siw *ServerInterfaceWrapper) PutMentorProfile(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutMentorProfile(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSkillState operation middleware
+func (siw *ServerInterfaceWrapper) GetSkillState(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSkillState(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3061,6 +3158,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/roadmap-advisor/recommendations", wrapper.GetAdvisorRecommendations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/skill-state", wrapper.GetSkillState)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/gap-report", wrapper.GetGapReport)
 	})
 
 	return r
@@ -5216,6 +5319,89 @@ func (response GetBootstrapdefaultApplicationProblemPlusJSONResponse) VisitGetBo
 	return err
 }
 
+type GetGapReportRequestObject struct {
+	Params GetGapReportParams
+}
+
+type GetGapReportResponseObject interface {
+	VisitGetGapReportResponse(w http.ResponseWriter) error
+}
+
+type GetGapReport200JSONResponse GapReport
+
+func (response GetGapReport200JSONResponse) VisitGetGapReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGapReport400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetGapReport400ApplicationProblemPlusJSONResponse) VisitGetGapReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGapReport401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetGapReport401ApplicationProblemPlusJSONResponse) VisitGetGapReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGapReport404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetGapReport404ApplicationProblemPlusJSONResponse) VisitGetGapReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGapReportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetGapReportdefaultApplicationProblemPlusJSONResponse) VisitGetGapReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyMentorApplicationRequestObject struct {
 }
 
@@ -5471,6 +5657,60 @@ type PutMentorProfiledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response PutMentorProfiledefaultApplicationProblemPlusJSONResponse) VisitPutMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSkillStateRequestObject struct {
+}
+
+type GetSkillStateResponseObject interface {
+	VisitGetSkillStateResponse(w http.ResponseWriter) error
+}
+
+type GetSkillState200JSONResponse SkillStateList
+
+func (response GetSkillState200JSONResponse) VisitGetSkillStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSkillState401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetSkillState401ApplicationProblemPlusJSONResponse) VisitGetSkillStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSkillStatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSkillStatedefaultApplicationProblemPlusJSONResponse) VisitGetSkillStateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6467,6 +6707,9 @@ type StrictServerInterface interface {
 	// GetBootstrap One call for the app shell.
 	// (GET /v1/me/bootstrap)
 	GetBootstrap(ctx context.Context, request GetBootstrapRequestObject) (GetBootstrapResponseObject, error)
+	// GetGapReport Gap between the caller's skills and a target role.
+	// (GET /v1/me/gap-report)
+	GetGapReport(ctx context.Context, request GetGapReportRequestObject) (GetGapReportResponseObject, error)
 	// GetMyMentorApplication The caller's latest mentor application.
 	// (GET /v1/me/mentor-application)
 	GetMyMentorApplication(ctx context.Context, request GetMyMentorApplicationRequestObject) (GetMyMentorApplicationResponseObject, error)
@@ -6476,6 +6719,9 @@ type StrictServerInterface interface {
 	// PutMentorProfile Replace the caller's mentor profile.
 	// (PUT /v1/me/mentor-profile)
 	PutMentorProfile(ctx context.Context, request PutMentorProfileRequestObject) (PutMentorProfileResponseObject, error)
+	// GetSkillState The caller's per-skill state.
+	// (GET /v1/me/skill-state)
+	GetSkillState(ctx context.Context, request GetSkillStateRequestObject) (GetSkillStateResponseObject, error)
 	// GetStudentProfile The caller's student profile.
 	// (GET /v1/me/student-profile)
 	GetStudentProfile(ctx context.Context, request GetStudentProfileRequestObject) (GetStudentProfileResponseObject, error)
@@ -7263,6 +7509,32 @@ func (sh *strictHandler) GetBootstrap(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetGapReport operation middleware
+func (sh *strictHandler) GetGapReport(w http.ResponseWriter, r *http.Request, params GetGapReportParams) {
+	var request GetGapReportRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGapReport(ctx, request.(GetGapReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGapReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGapReportResponseObject); ok {
+		if err := validResponse.VisitGetGapReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMyMentorApplication operation middleware
 func (sh *strictHandler) GetMyMentorApplication(w http.ResponseWriter, r *http.Request) {
 	var request GetMyMentorApplicationRequestObject
@@ -7337,6 +7609,30 @@ func (sh *strictHandler) PutMentorProfile(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutMentorProfileResponseObject); ok {
 		if err := validResponse.VisitPutMentorProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSkillState operation middleware
+func (sh *strictHandler) GetSkillState(w http.ResponseWriter, r *http.Request) {
+	var request GetSkillStateRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSkillState(ctx, request.(GetSkillStateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSkillState")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSkillStateResponseObject); ok {
+		if err := validResponse.VisitGetSkillStateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

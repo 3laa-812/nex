@@ -239,3 +239,13 @@ func streaks(days []domain.ActivityDay) (int, int) {
 	current = cur
 	return current, longest
 }
+
+// GetSkillState is not implemented yet.
+func (h *Handler) GetSkillState(_ context.Context, _ apigen.GetSkillStateRequestObject) (apigen.GetSkillStateResponseObject, error) {
+	return nil, apperr.NotImplemented("skill state is not implemented yet")
+}
+
+// GetGapReport is not implemented yet.
+func (h *Handler) GetGapReport(_ context.Context, _ apigen.GetGapReportRequestObject) (apigen.GetGapReportResponseObject, error) {
+	return nil, apperr.NotImplemented("gap report is not implemented yet")
+}

@@ -946,6 +946,42 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+
+  /v1/me/skill-state:
+    get:
+      tags: [learning]
+      operationId: getSkillState
+      summary: The caller's per-skill state.
+      responses:
+        "200":
+          description: Skill state list.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SkillStateList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/gap-report:
+    get:
+      tags: [learning]
+      operationId: getGapReport
+      summary: Gap between the caller's skills and a target role.
+      parameters:
+        - name: role
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Gap report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GapReport" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -996,6 +1032,37 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    SkillStateList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SkillState" }
+    SkillState:
+      type: object
+      required: [skillId, level, updatedAt]
+      properties:
+        skillId: { type: string, format: uuid }
+        level: { type: integer, minimum: 0, maximum: 4 }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        updatedAt: { type: string, format: date-time }
+    GapReport:
+      type: object
+      required: [roleId, items]
+      properties:
+        roleId: { type: string, format: uuid }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/GapItem" }
+    GapItem:
+      type: object
+      required: [skillId, requiredLevel, currentLevel, gap]
+      properties:
+        skillId: { type: string, format: uuid }
+        requiredLevel: { type: integer, minimum: 1, maximum: 4 }
+        currentLevel: { type: integer, minimum: 0, maximum: 4 }
+        gap: { type: integer }
     RoadmapProgress:
       type: object
       required: [roadmapId, topics]

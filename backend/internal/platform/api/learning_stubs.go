@@ -57,3 +57,21 @@ func (s *Server) GetAdvisorRecommendations(ctx context.Context, r apigen.GetAdvi
 	}
 	return s.learning.GetAdvisorRecommendations(ctx, r)
 }
+
+// GetSkillState delegates to the learning module.
+func (s *Server) GetSkillState(ctx context.Context, r apigen.GetSkillStateRequestObject) (apigen.GetSkillStateResponseObject, error) {
+	if !s.delegLearning() {
+		code, body := learningNotMounted()
+		return apigen.GetSkillStatedefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.learning.GetSkillState(ctx, r)
+}
+
+// GetGapReport delegates to the learning module.
+func (s *Server) GetGapReport(ctx context.Context, r apigen.GetGapReportRequestObject) (apigen.GetGapReportResponseObject, error) {
+	if !s.delegLearning() {
+		code, body := learningNotMounted()
+		return apigen.GetGapReportdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.learning.GetGapReport(ctx, r)
+}

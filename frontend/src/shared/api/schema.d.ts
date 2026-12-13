@@ -682,10 +682,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/skill-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's per-skill state. */
+        get: operations["getSkillState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/gap-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gap between the caller's skills and a target role. */
+        get: operations["getGapReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SkillStateList: {
+            items: components["schemas"]["SkillState"][];
+        };
+        SkillState: {
+            /** Format: uuid */
+            skillId: string;
+            level: number;
+            confidence?: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        GapReport: {
+            /** Format: uuid */
+            roleId: string;
+            items: components["schemas"]["GapItem"][];
+        };
+        GapItem: {
+            /** Format: uuid */
+            skillId: string;
+            requiredLevel: number;
+            currentLevel: number;
+            gap: number;
+        };
         RoadmapProgress: {
             /** Format: uuid */
             roadmapId: string;
@@ -2366,6 +2423,54 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSkillState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Skill state list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillStateList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getGapReport: {
+        parameters: {
+            query: {
+                role: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gap report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapReport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
