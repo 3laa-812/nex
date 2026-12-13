@@ -11,6 +11,25 @@ import (
 	"github.com/google/uuid"
 )
 
+const getJobRole = `-- name: GetJobRole :one
+SELECT id, track_id, slug, name, level
+FROM catalog.job_roles
+WHERE id = $1
+`
+
+func (q *Queries) GetJobRole(ctx context.Context, id uuid.UUID) (CatalogJobRole, error) {
+	row := q.db.QueryRow(ctx, getJobRole, id)
+	var i CatalogJobRole
+	err := row.Scan(
+		&i.ID,
+		&i.TrackID,
+		&i.Slug,
+		&i.Name,
+		&i.Level,
+	)
+	return i, err
+}
+
 const listJobRoles = `-- name: ListJobRoles :many
 SELECT id, track_id, slug, name, level
 FROM catalog.job_roles

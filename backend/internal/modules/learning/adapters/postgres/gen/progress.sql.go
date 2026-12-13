@@ -106,6 +106,39 @@ func (q *Queries) ListActivityDays(ctx context.Context, arg ListActivityDaysPara
 	return items, nil
 }
 
+const listSkillState = `-- name: ListSkillState :many
+SELECT user_id, skill_id, level, confidence, updated_at
+FROM learning.skill_state
+WHERE user_id = $1
+ORDER BY skill_id
+`
+
+func (q *Queries) ListSkillState(ctx context.Context, userID uuid.UUID) ([]LearningSkillState, error) {
+	rows, err := q.db.Query(ctx, listSkillState, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LearningSkillState{}
+	for rows.Next() {
+		var i LearningSkillState
+		if err := rows.Scan(
+			&i.UserID,
+			&i.SkillID,
+			&i.Level,
+			&i.Confidence,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTopicProgressByRoadmap = `-- name: ListTopicProgressByRoadmap :many
 SELECT user_id, roadmap_id, topic_id, status, note, version, updated_at
 FROM learning.topic_progress
@@ -119,6 +152,40 @@ type ListTopicProgressByRoadmapParams struct {
 
 func (q *Queries) ListTopicProgressByRoadmap(ctx context.Context, arg ListTopicProgressByRoadmapParams) ([]LearningTopicProgress, error) {
 	rows, err := q.db.Query(ctx, listTopicProgressByRoadmap, arg.UserID, arg.RoadmapID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LearningTopicProgress{}
+	for rows.Next() {
+		var i LearningTopicProgress
+		if err := rows.Scan(
+			&i.UserID,
+			&i.RoadmapID,
+			&i.TopicID,
+			&i.Status,
+			&i.Note,
+			&i.Version,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTopicProgressByUser = `-- name: ListTopicProgressByUser :many
+SELECT user_id, roadmap_id, topic_id, status, note, version, updated_at
+FROM learning.topic_progress
+WHERE user_id = $1
+`
+
+func (q *Queries) ListTopicProgressByUser(ctx context.Context, userID uuid.UUID) ([]LearningTopicProgress, error) {
+	rows, err := q.db.Query(ctx, listTopicProgressByUser, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -198,4 +265,30 @@ func (q *Queries) UpdateTopicProgress(ctx context.Context, arg UpdateTopicProgre
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const upsertSkillState = `-- name: UpsertSkillState :exec
+INSERT INTO learning.skill_state (user_id, skill_id, level, confidence, updated_at)
+VALUES ($1, $2, $3, $4, now())
+ON CONFLICT (user_id, skill_id) DO UPDATE
+SET level = EXCLUDED.level,
+    confidence = EXCLUDED.confidence,
+    updated_at = now()
+`
+
+type UpsertSkillStateParams struct {
+	UserID     uuid.UUID `json:"user_id"`
+	SkillID    uuid.UUID `json:"skill_id"`
+	Level      int16     `json:"level"`
+	Confidence float64   `json:"confidence"`
+}
+
+func (q *Queries) UpsertSkillState(ctx context.Context, arg UpsertSkillStateParams) error {
+	_, err := q.db.Exec(ctx, upsertSkillState,
+		arg.UserID,
+		arg.SkillID,
+		arg.Level,
+		arg.Confidence,
+	)
+	return err
 }

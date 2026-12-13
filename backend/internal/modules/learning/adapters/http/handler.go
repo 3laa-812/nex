@@ -240,12 +240,49 @@ func streaks(days []domain.ActivityDay) (int, int) {
 	return current, longest
 }
 
-// GetSkillState is not implemented yet.
-func (h *Handler) GetSkillState(_ context.Context, _ apigen.GetSkillStateRequestObject) (apigen.GetSkillStateResponseObject, error) {
-	return nil, apperr.NotImplemented("skill state is not implemented yet")
+// GetSkillState returns the caller's per-skill state.
+func (h *Handler) GetSkillState(ctx context.Context, _ apigen.GetSkillStateRequestObject) (apigen.GetSkillStateResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	userID := uid
+	states, err := h.svc.GetSkillState(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]apigen.SkillState, 0, len(states))
+	for _, st := range states {
+		conf := float32(st.Confidence)
+		items = append(items, apigen.SkillState{
+			SkillId:    st.SkillID,
+			Level:      st.Level,
+			Confidence: &conf,
+			UpdatedAt:  st.UpdatedAt,
+		})
+	}
+	return apigen.GetSkillState200JSONResponse{Items: items}, nil
 }
 
-// GetGapReport is not implemented yet.
-func (h *Handler) GetGapReport(_ context.Context, _ apigen.GetGapReportRequestObject) (apigen.GetGapReportResponseObject, error) {
-	return nil, apperr.NotImplemented("gap report is not implemented yet")
+// GetGapReport returns the gap between the caller's skills and a target role.
+func (h *Handler) GetGapReport(ctx context.Context, r apigen.GetGapReportRequestObject) (apigen.GetGapReportResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	userID := uid
+	report, err := h.svc.GetGapReport(ctx, userID, r.Params.Role)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]apigen.GapItem, 0, len(report.Items))
+	for _, it := range report.Items {
+		items = append(items, apigen.GapItem{
+			SkillId:       it.SkillID,
+			RequiredLevel: it.RequiredLevel,
+			CurrentLevel:  it.CurrentLevel,
+			Gap:           it.Gap,
+		})
+	}
+	return apigen.GetGapReport200JSONResponse{RoleId: report.RoleID, Items: items}, nil
 }

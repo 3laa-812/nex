@@ -2,6 +2,7 @@
 package domain
 
 import (
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -58,4 +59,30 @@ type AdvisorRecommendation struct {
 	Slug      string
 	Title     string
 	Reason    string
+}
+
+// SkillState is one learner's derived level for one skill.
+type SkillState struct {
+	UserID     uuid.UUID
+	SkillID    uuid.UUID
+	Level      int
+	Confidence float64
+	UpdatedAt  time.Time
+}
+
+// ErrRoleNotFound is returned when a job role cannot be found.
+var ErrRoleNotFound = errors.New("learning: role not found")
+
+// GapItem is one skill's gap for a target role.
+type GapItem struct {
+	SkillID       uuid.UUID
+	RequiredLevel int
+	CurrentLevel  int
+	Gap           int
+}
+
+// GapReport is the gap between a learner's skills and a target role.
+type GapReport struct {
+	RoleID uuid.UUID
+	Items  []GapItem
 }

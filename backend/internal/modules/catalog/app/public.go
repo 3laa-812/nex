@@ -150,6 +150,23 @@ func (s *Service) JobRoles(ctx context.Context, q PageQuery) (Page[domain.JobRol
 	return readPage(ctx, s.rolesCache, "roles", q, s.tx, s.roles.List, func(it domain.JobRole) string { return it.Slug })
 }
 
+// JobRole returns one job role with its skills.
+func (s *Service) JobRole(ctx context.Context, id uuid.UUID) (domain.JobRole, error) {
+	var out domain.JobRole
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		r, e := s.roles.Get(ctx, tx, id)
+		if e != nil {
+			return e
+		}
+		out = r
+		return nil
+	})
+	if err != nil {
+		return domain.JobRole{}, err
+	}
+	return out, nil
+}
+
 // Roadmaps returns one page of published roadmap summaries.
 func (s *Service) Roadmaps(ctx context.Context, q PageQuery) (Page[domain.PublishedSummary], error) {
 	prefix := fmt.Sprintf("roadmaps:%d", s.summariesEpoch.Load())

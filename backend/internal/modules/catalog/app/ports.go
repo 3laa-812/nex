@@ -26,6 +26,7 @@ type SkillsReader interface {
 // RolesReader reads job roles with their role skills.
 type RolesReader interface {
 	List(ctx context.Context, tx db.Tx, trackID *uuid.UUID, afterSlug *string, limit int32) ([]domain.JobRole, error)
+	Get(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.JobRole, error)
 }
 
 // RoadmapsReader reads published roadmap summaries and immutable snapshots.

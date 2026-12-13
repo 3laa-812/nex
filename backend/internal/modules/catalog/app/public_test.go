@@ -47,6 +47,18 @@ func (f *fakeRoles) List(context.Context, db.Tx, *uuid.UUID, *string, int32) ([]
 	return f.rows, nil
 }
 
+func (f *fakeRoles) Get(_ context.Context, _ db.Tx, id uuid.UUID) (domain.JobRole, error) {
+	for _, r := range f.rows {
+		if r.ID == id {
+			return r, nil
+		}
+	}
+	if len(f.rows) > 0 {
+		return f.rows[0], nil
+	}
+	return domain.JobRole{}, errors.New("not found")
+}
+
 type fakeRoadmaps struct {
 	calls int
 	snap  domain.Published

@@ -169,9 +169,11 @@ func run() error {
 
 	learningStore := learningpg.New()
 	learningSvc := learningapp.New(learningapp.Deps{
-		Tx:    txRunner,
-		Store: learningStore.Progress,
-		Clock: clock.System{},
+		Tx:       txRunner,
+		Store:    learningStore.Progress,
+		Clock:    clock.System{},
+		Roadmaps: catalogSvc,
+		Roles:    catalogSvc,
 	})
 	learningHandler := learninghttp.New(log, learningSvc)
 

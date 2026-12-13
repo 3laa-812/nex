@@ -13,3 +13,8 @@ SELECT role_id, skill_id, required_level, weight
 FROM catalog.role_skills
 WHERE role_id = ANY(sqlc.arg('role_ids')::uuid[])
 ORDER BY role_id, skill_id;
+
+-- name: GetJobRole :one
+SELECT id, track_id, slug, name, level
+FROM catalog.job_roles
+WHERE id = $1;

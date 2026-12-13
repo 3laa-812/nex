@@ -13,21 +13,25 @@ import (
 
 // Deps holds the learning dependencies.
 type Deps struct {
-	Tx    db.TxRunner
-	Store LearningStore
-	Clock Clock
+	Tx       db.TxRunner
+	Store    LearningStore
+	Clock    Clock
+	Roadmaps RoadmapReader
+	Roles    RoleReader
 }
 
 // Service holds the learning use cases.
 type Service struct {
-	tx    db.TxRunner
-	store LearningStore
-	clock Clock
+	tx       db.TxRunner
+	store    LearningStore
+	clock    Clock
+	roadmaps RoadmapReader
+	roles    RoleReader
 }
 
 // New returns a Service.
 func New(deps Deps) *Service {
-	return &Service{tx: deps.Tx, store: deps.Store, clock: deps.Clock}
+	return &Service{tx: deps.Tx, store: deps.Store, clock: deps.Clock, roadmaps: deps.Roadmaps, roles: deps.Roles}
 }
 
 // GetRoadmapProgress implements the use case.
@@ -133,4 +137,125 @@ func (s *Service) AdvisorRecommendations(_ context.Context, _ domain.AdvisorRequ
 	// Rules-based placeholder: returns no recommendations until catalog
 	// integration lands. Keeps the endpoint stable.
 	return []domain.AdvisorRecommendation{}, nil
+}
+
+// computeSkillState computes and persists the caller's per-skill state inside tx.
+func (s *Service) computeSkillState(ctx context.Context, tx db.Tx, userID uuid.UUID) ([]domain.SkillState, error) {
+	rows, err := s.store.ListTopicProgressByUser(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	roadmapCache := map[uuid.UUID]map[uuid.UUID][]uuid.UUID{}
+	getTopicSkills := func(roadmapID, topicID uuid.UUID) []uuid.UUID {
+		if _, ok := roadmapCache[roadmapID]; !ok {
+			snap, err := s.roadmaps.Roadmap(ctx, roadmapID)
+			if err != nil {
+				roadmapCache[roadmapID] = map[uuid.UUID][]uuid.UUID{}
+				return nil
+			}
+			m := map[uuid.UUID][]uuid.UUID{}
+			for _, st := range snap.Stages {
+				for _, t := range st.Topics {
+					m[t.ID] = t.SkillIDs
+				}
+			}
+			roadmapCache[roadmapID] = m
+		}
+		return roadmapCache[roadmapID][topicID]
+	}
+
+	type agg struct {
+		level int
+		conf  float64
+	}
+	aggregated := map[uuid.UUID]agg{}
+	for _, r := range rows {
+		skills := getTopicSkills(r.RoadmapID, r.TopicID)
+		level, conf := 0, 0.0
+		switch r.Status {
+		case domain.TopicDone:
+			level, conf = 4, 1.0
+		case domain.TopicInProgress:
+			level, conf = 2, 0.5
+		}
+		for _, sid := range skills {
+			cur := aggregated[sid]
+			if level > cur.level {
+				cur.level = level
+			}
+			if conf > cur.conf {
+				cur.conf = conf
+			}
+			aggregated[sid] = cur
+		}
+	}
+	now := s.clock.Now()
+	for sid, v := range aggregated {
+		if err := s.store.UpsertSkillState(ctx, tx, domain.SkillState{
+			UserID:     userID,
+			SkillID:    sid,
+			Level:      v.level,
+			Confidence: v.conf,
+			UpdatedAt:  now,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return s.store.ListSkillState(ctx, tx, userID)
+}
+
+// GetSkillState computes and returns the caller's per-skill state.
+func (s *Service) GetSkillState(ctx context.Context, userID uuid.UUID) ([]domain.SkillState, error) {
+	var out []domain.SkillState
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		states, err := s.computeSkillState(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		out = states
+		return nil
+	})
+	if err != nil {
+		return nil, Translate(err)
+	}
+	return out, nil
+}
+
+// GetGapReport computes the gap between the caller's skills and a target role.
+func (s *Service) GetGapReport(ctx context.Context, userID, roleID uuid.UUID) (domain.GapReport, error) {
+	var out domain.GapReport
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		role, err := s.roles.JobRole(ctx, roleID)
+		if err != nil {
+			return err
+		}
+		states, err := s.computeSkillState(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		levelMap := map[uuid.UUID]int{}
+		for _, st := range states {
+			levelMap[st.SkillID] = st.Level
+		}
+		items := make([]domain.GapItem, 0, len(role.Skills))
+		for _, rs := range role.Skills {
+			cur := levelMap[rs.SkillID]
+			gap := rs.RequiredLevel - cur
+			if gap < 0 {
+				gap = 0
+			}
+			items = append(items, domain.GapItem{
+				SkillID:       rs.SkillID,
+				RequiredLevel: rs.RequiredLevel,
+				CurrentLevel:  cur,
+				Gap:           gap,
+			})
+		}
+		out = domain.GapReport{RoleID: roleID, Items: items}
+		return nil
+	})
+	if err != nil {
+		return domain.GapReport{}, Translate(err)
+	}
+	return out, nil
 }

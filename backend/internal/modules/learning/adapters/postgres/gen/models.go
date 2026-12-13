@@ -16,6 +16,14 @@ type LearningActivityDay struct {
 	Count  int32     `json:"count"`
 }
 
+type LearningSkillState struct {
+	UserID     uuid.UUID `json:"user_id"`
+	SkillID    uuid.UUID `json:"skill_id"`
+	Level      int16     `json:"level"`
+	Confidence float64   `json:"confidence"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
 type LearningTopicProgress struct {
 	UserID    uuid.UUID `json:"user_id"`
 	RoadmapID uuid.UUID `json:"roadmap_id"`

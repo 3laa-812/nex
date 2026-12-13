@@ -143,3 +143,53 @@ func (Progress) ListActivityDays(ctx context.Context, tx db.Tx, userID uuid.UUID
 	}
 	return out, nil
 }
+
+// ListTopicProgressByUser implements the learning store.
+func (Progress) ListTopicProgressByUser(ctx context.Context, tx db.Tx, userID uuid.UUID) ([]domain.TopicProgress, error) {
+	rows, err := learningdb.New(tx).ListTopicProgressByUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.TopicProgress, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, domain.TopicProgress{
+			UserID:    row.UserID,
+			RoadmapID: row.RoadmapID,
+			TopicID:   row.TopicID,
+			Status:    domain.TopicStatus(row.Status),
+			Note:      row.Note,
+			Version:   int(row.Version),
+			UpdatedAt: row.UpdatedAt,
+		})
+	}
+	return out, nil
+}
+
+// UpsertSkillState implements the learning store.
+func (Progress) UpsertSkillState(ctx context.Context, tx db.Tx, s domain.SkillState) error {
+	return learningdb.New(tx).UpsertSkillState(ctx, learningdb.UpsertSkillStateParams{
+		UserID:     s.UserID,
+		SkillID:    s.SkillID,
+		Level:      int16(s.Level), // #nosec G115 -- level small
+		Confidence: s.Confidence,
+	})
+}
+
+// ListSkillState implements the learning store.
+func (Progress) ListSkillState(ctx context.Context, tx db.Tx, userID uuid.UUID) ([]domain.SkillState, error) {
+	rows, err := learningdb.New(tx).ListSkillState(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.SkillState, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, domain.SkillState{
+			UserID:     row.UserID,
+			SkillID:    row.SkillID,
+			Level:      int(row.Level),
+			Confidence: row.Confidence,
+			UpdatedAt:  row.UpdatedAt,
+		})
+	}
+	return out, nil
+}

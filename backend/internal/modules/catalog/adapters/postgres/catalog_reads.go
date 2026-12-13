@@ -108,3 +108,35 @@ func (r *Roles) List(ctx context.Context, tx db.Tx, trackID *uuid.UUID, afterSlu
 	}
 	return out, nil
 }
+
+// Get returns one job role with its skills.
+func (r *Roles) Get(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.JobRole, error) {
+	row, err := q(tx).GetJobRole(ctx, id)
+	if err != nil {
+		return domain.JobRole{}, fmt.Errorf("catalog: get job role: %w", err)
+	}
+	name, err := decodeText(row.Name)
+	if err != nil {
+		return domain.JobRole{}, err
+	}
+	out := domain.JobRole{
+		ID:      row.ID,
+		TrackID: row.TrackID,
+		Slug:    row.Slug,
+		Name:    name,
+		Level:   domain.RoleLevel(row.Level),
+		Skills:  []domain.RoleSkill{},
+	}
+	links, err := q(tx).ListRoleSkills(ctx, []uuid.UUID{id})
+	if err != nil {
+		return domain.JobRole{}, fmt.Errorf("catalog: list role skills: %w", err)
+	}
+	for _, link := range links {
+		out.Skills = append(out.Skills, domain.RoleSkill{
+			SkillID:       link.SkillID,
+			RequiredLevel: int(link.RequiredLevel),
+			Weight:        int(link.Weight),
+		})
+	}
+	return out, nil
+}
