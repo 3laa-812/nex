@@ -431,6 +431,22 @@ type Bootstrap struct {
 	User           Me    `json:"user"`
 }
 
+// CareerFit defines model for CareerFit.
+type CareerFit struct {
+	Items []CareerFitItem `json:"items"`
+}
+
+// CareerFitItem defines model for CareerFitItem.
+type CareerFitItem struct {
+	Score   float32            `json:"score"`
+	SkillId openapi_types.UUID `json:"skillId"`
+}
+
+// CreateRunRequest defines model for CreateRunRequest.
+type CreateRunRequest struct {
+	SimulationId openapi_types.UUID `json:"simulationId"`
+}
+
 // Dashboard defines model for Dashboard.
 type Dashboard struct {
 	Activity        ActivitySummary           `json:"activity"`
@@ -904,6 +920,68 @@ type RubricPage struct {
 // RubricStatus defines model for RubricStatus.
 type RubricStatus string
 
+// Simulation defines model for Simulation.
+type Simulation struct {
+	Id      openapi_types.UUID  `json:"id"`
+	Slug    string              `json:"slug"`
+	Steps   []SimulationStep    `json:"steps"`
+	Summary *string             `json:"summary,omitempty"`
+	Title   string              `json:"title"`
+	TrackId *openapi_types.UUID `json:"trackId,omitempty"`
+}
+
+// SimulationList defines model for SimulationList.
+type SimulationList struct {
+	Items []SimulationSummary `json:"items"`
+}
+
+// SimulationOption defines model for SimulationOption.
+type SimulationOption struct {
+	Id    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// SimulationRun defines model for SimulationRun.
+type SimulationRun struct {
+	CompletedAt  *time.Time         `json:"completedAt,omitempty"`
+	Id           openapi_types.UUID `json:"id"`
+	Score        *int               `json:"score,omitempty"`
+	SimulationId openapi_types.UUID `json:"simulationId"`
+	StartedAt    time.Time          `json:"startedAt"`
+	Status       string             `json:"status"`
+}
+
+// SimulationRunDetail defines model for SimulationRunDetail.
+type SimulationRunDetail struct {
+	Run   SimulationRun       `json:"run"`
+	Steps []SimulationRunStep `json:"steps"`
+}
+
+// SimulationRunStep defines model for SimulationRunStep.
+type SimulationRunStep struct {
+	Choice       *string            `json:"choice,omitempty"`
+	ClientStepId string             `json:"clientStepId"`
+	CreatedAt    time.Time          `json:"createdAt"`
+	Id           openapi_types.UUID `json:"id"`
+	StepId       openapi_types.UUID `json:"stepId"`
+}
+
+// SimulationStep defines model for SimulationStep.
+type SimulationStep struct {
+	Id       openapi_types.UUID `json:"id"`
+	Options  []SimulationOption `json:"options"`
+	Position int                `json:"position"`
+	Prompt   string             `json:"prompt"`
+}
+
+// SimulationSummary defines model for SimulationSummary.
+type SimulationSummary struct {
+	Id      openapi_types.UUID  `json:"id"`
+	Slug    string              `json:"slug"`
+	Title   string              `json:"title"`
+	TrackId *openapi_types.UUID `json:"trackId,omitempty"`
+}
+
 // Skill defines model for Skill.
 type Skill struct {
 	// Description Authored content in both supported languages.
@@ -968,6 +1046,12 @@ type StudentProfileInput struct {
 type SubmitReviewRequest struct {
 	// ReviewedBy A user with the mentor role and a published mentor profile.
 	ReviewedBy openapi_types.UUID `json:"reviewedBy"`
+}
+
+// SubmitStepRequest defines model for SubmitStepRequest.
+type SubmitStepRequest struct {
+	Choice       *string `json:"choice,omitempty"`
+	ClientStepId string  `json:"clientStepId"`
 }
 
 // TokenPair defines model for TokenPair.
@@ -1224,6 +1308,12 @@ type GetAdvisorRecommendationsJSONRequestBody = AdvisorRequest
 // UpdateTopicProgressJSONRequestBody defines body for UpdateTopicProgress for application/json ContentType.
 type UpdateTopicProgressJSONRequestBody = TopicProgressUpdate
 
+// CreateSimulationRunJSONRequestBody defines body for CreateSimulationRun for application/json ContentType.
+type CreateSimulationRunJSONRequestBody = CreateRunRequest
+
+// SubmitSimulationStepJSONRequestBody defines body for SubmitSimulationStep for application/json ContentType.
+type SubmitSimulationStepJSONRequestBody = SubmitStepRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetJwks Public keys that verify access tokens (RFC 7517).
@@ -1301,6 +1391,9 @@ type ServerInterface interface {
 	// GetBootstrap One call for the app shell.
 	// (GET /v1/me/bootstrap)
 	GetBootstrap(w http.ResponseWriter, r *http.Request)
+	// GetCareerFit Career fit projection from simulation results.
+	// (GET /v1/me/career-fit)
+	GetCareerFit(w http.ResponseWriter, r *http.Request)
 	// GetDashboard Composed learning dashboard for the caller.
 	// (GET /v1/me/dashboard)
 	GetDashboard(w http.ResponseWriter, r *http.Request)
@@ -1346,6 +1439,21 @@ type ServerInterface interface {
 	// UpdateTopicProgress Update one topic's status and note.
 	// (PATCH /v1/roadmaps/{id}/progress)
 	UpdateTopicProgress(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params UpdateTopicProgressParams)
+	// CreateSimulationRun Start a simulation run.
+	// (POST /v1/simulation-runs)
+	CreateSimulationRun(w http.ResponseWriter, r *http.Request)
+	// GetSimulationRun Read a simulation run.
+	// (GET /v1/simulation-runs/{id})
+	GetSimulationRun(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SubmitSimulationStep Submit one step choice (idempotent by clientStepId).
+	// (POST /v1/simulation-runs/{id}/steps)
+	SubmitSimulationStep(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListSimulations List published simulations.
+	// (GET /v1/simulations)
+	ListSimulations(w http.ResponseWriter, r *http.Request)
+	// GetSimulation Read one simulation with its steps.
+	// (GET /v1/simulations/{id})
+	GetSimulation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListSkills Skills, optionally filtered by track.
 	// (GET /v1/skills)
 	ListSkills(w http.ResponseWriter, r *http.Request, params ListSkillsParams)
@@ -1508,6 +1616,12 @@ func (_ Unimplemented) GetBootstrap(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetCareerFit Career fit projection from simulation results.
+// (GET /v1/me/career-fit)
+func (_ Unimplemented) GetCareerFit(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetDashboard Composed learning dashboard for the caller.
 // (GET /v1/me/dashboard)
 func (_ Unimplemented) GetDashboard(w http.ResponseWriter, r *http.Request) {
@@ -1595,6 +1709,36 @@ func (_ Unimplemented) GetRoadmapProgress(w http.ResponseWriter, r *http.Request
 // UpdateTopicProgress Update one topic's status and note.
 // (PATCH /v1/roadmaps/{id}/progress)
 func (_ Unimplemented) UpdateTopicProgress(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params UpdateTopicProgressParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateSimulationRun Start a simulation run.
+// (POST /v1/simulation-runs)
+func (_ Unimplemented) CreateSimulationRun(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSimulationRun Read a simulation run.
+// (GET /v1/simulation-runs/{id})
+func (_ Unimplemented) GetSimulationRun(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitSimulationStep Submit one step choice (idempotent by clientStepId).
+// (POST /v1/simulation-runs/{id}/steps)
+func (_ Unimplemented) SubmitSimulationStep(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListSimulations List published simulations.
+// (GET /v1/simulations)
+func (_ Unimplemented) ListSimulations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSimulation Read one simulation with its steps.
+// (GET /v1/simulations/{id})
+func (_ Unimplemented) GetSimulation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2400,6 +2544,20 @@ func (siw *ServerInterfaceWrapper) GetBootstrap(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetCareerFit operation middleware
+func (siw *ServerInterfaceWrapper) GetCareerFit(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCareerFit(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDashboard operation middleware
 func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.Request) {
 
@@ -2868,6 +3026,112 @@ func (siw *ServerInterfaceWrapper) UpdateTopicProgress(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// CreateSimulationRun operation middleware
+func (siw *ServerInterfaceWrapper) CreateSimulationRun(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSimulationRun(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSimulationRun operation middleware
+func (siw *ServerInterfaceWrapper) GetSimulationRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSimulationRun(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitSimulationStep operation middleware
+func (siw *ServerInterfaceWrapper) SubmitSimulationStep(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitSimulationStep(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSimulations operation middleware
+func (siw *ServerInterfaceWrapper) ListSimulations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSimulations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSimulation operation middleware
+func (siw *ServerInterfaceWrapper) GetSimulation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSimulation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSkills operation middleware
 func (siw *ServerInterfaceWrapper) ListSkills(w http.ResponseWriter, r *http.Request) {
 
@@ -3197,6 +3461,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/me/gap-report", wrapper.GetGapReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/simulations", wrapper.ListSimulations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/simulations/{id}", wrapper.GetSimulation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/simulation-runs", wrapper.CreateSimulationRun)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/simulation-runs/{id}", wrapper.GetSimulationRun)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/simulation-runs/{id}/steps", wrapper.SubmitSimulationStep)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/career-fit", wrapper.GetCareerFit)
 	})
 
 	return r
@@ -5352,6 +5634,60 @@ func (response GetBootstrapdefaultApplicationProblemPlusJSONResponse) VisitGetBo
 	return err
 }
 
+type GetCareerFitRequestObject struct {
+}
+
+type GetCareerFitResponseObject interface {
+	VisitGetCareerFitResponse(w http.ResponseWriter) error
+}
+
+type GetCareerFit200JSONResponse CareerFit
+
+func (response GetCareerFit200JSONResponse) VisitGetCareerFitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCareerFit401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetCareerFit401ApplicationProblemPlusJSONResponse) VisitGetCareerFitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCareerFitdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetCareerFitdefaultApplicationProblemPlusJSONResponse) VisitGetCareerFitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDashboardRequestObject struct {
 }
 
@@ -6524,6 +6860,309 @@ func (response UpdateTopicProgressdefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type CreateSimulationRunRequestObject struct {
+	Body *CreateSimulationRunJSONRequestBody
+}
+
+type CreateSimulationRunResponseObject interface {
+	VisitCreateSimulationRunResponse(w http.ResponseWriter) error
+}
+
+type CreateSimulationRun201JSONResponse SimulationRun
+
+func (response CreateSimulationRun201JSONResponse) VisitCreateSimulationRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSimulationRun400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSimulationRun400ApplicationProblemPlusJSONResponse) VisitCreateSimulationRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSimulationRun401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateSimulationRun401ApplicationProblemPlusJSONResponse) VisitCreateSimulationRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSimulationRundefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateSimulationRundefaultApplicationProblemPlusJSONResponse) VisitCreateSimulationRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSimulationRunRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetSimulationRunResponseObject interface {
+	VisitGetSimulationRunResponse(w http.ResponseWriter) error
+}
+
+type GetSimulationRun200JSONResponse SimulationRunDetail
+
+func (response GetSimulationRun200JSONResponse) VisitGetSimulationRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSimulationRun404ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetSimulationRun404ApplicationProblemPlusJSONResponse) VisitGetSimulationRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSimulationRundefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSimulationRundefaultApplicationProblemPlusJSONResponse) VisitGetSimulationRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitSimulationStepRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SubmitSimulationStepJSONRequestBody
+}
+
+type SubmitSimulationStepResponseObject interface {
+	VisitSubmitSimulationStepResponse(w http.ResponseWriter) error
+}
+
+type SubmitSimulationStep200JSONResponse SimulationRunStep
+
+func (response SubmitSimulationStep200JSONResponse) VisitSubmitSimulationStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitSimulationStep400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitSimulationStep400ApplicationProblemPlusJSONResponse) VisitSubmitSimulationStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitSimulationStep404ApplicationProblemPlusJSONResponse Problem
+
+func (response SubmitSimulationStep404ApplicationProblemPlusJSONResponse) VisitSubmitSimulationStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitSimulationStepdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SubmitSimulationStepdefaultApplicationProblemPlusJSONResponse) VisitSubmitSimulationStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSimulationsRequestObject struct {
+}
+
+type ListSimulationsResponseObject interface {
+	VisitListSimulationsResponse(w http.ResponseWriter) error
+}
+
+type ListSimulations200JSONResponse SimulationList
+
+func (response ListSimulations200JSONResponse) VisitListSimulationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSimulations401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListSimulations401ApplicationProblemPlusJSONResponse) VisitListSimulationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSimulationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListSimulationsdefaultApplicationProblemPlusJSONResponse) VisitListSimulationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSimulationRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetSimulationResponseObject interface {
+	VisitGetSimulationResponse(w http.ResponseWriter) error
+}
+
+type GetSimulation200JSONResponse Simulation
+
+func (response GetSimulation200JSONResponse) VisitGetSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSimulation404ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetSimulation404ApplicationProblemPlusJSONResponse) VisitGetSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSimulationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSimulationdefaultApplicationProblemPlusJSONResponse) VisitGetSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSkillsRequestObject struct {
 	Params ListSkillsParams
 }
@@ -6794,6 +7433,9 @@ type StrictServerInterface interface {
 	// GetBootstrap One call for the app shell.
 	// (GET /v1/me/bootstrap)
 	GetBootstrap(ctx context.Context, request GetBootstrapRequestObject) (GetBootstrapResponseObject, error)
+	// GetCareerFit Career fit projection from simulation results.
+	// (GET /v1/me/career-fit)
+	GetCareerFit(ctx context.Context, request GetCareerFitRequestObject) (GetCareerFitResponseObject, error)
 	// GetDashboard Composed learning dashboard for the caller.
 	// (GET /v1/me/dashboard)
 	GetDashboard(ctx context.Context, request GetDashboardRequestObject) (GetDashboardResponseObject, error)
@@ -6839,6 +7481,21 @@ type StrictServerInterface interface {
 	// UpdateTopicProgress Update one topic's status and note.
 	// (PATCH /v1/roadmaps/{id}/progress)
 	UpdateTopicProgress(ctx context.Context, request UpdateTopicProgressRequestObject) (UpdateTopicProgressResponseObject, error)
+	// CreateSimulationRun Start a simulation run.
+	// (POST /v1/simulation-runs)
+	CreateSimulationRun(ctx context.Context, request CreateSimulationRunRequestObject) (CreateSimulationRunResponseObject, error)
+	// GetSimulationRun Read a simulation run.
+	// (GET /v1/simulation-runs/{id})
+	GetSimulationRun(ctx context.Context, request GetSimulationRunRequestObject) (GetSimulationRunResponseObject, error)
+	// SubmitSimulationStep Submit one step choice (idempotent by clientStepId).
+	// (POST /v1/simulation-runs/{id}/steps)
+	SubmitSimulationStep(ctx context.Context, request SubmitSimulationStepRequestObject) (SubmitSimulationStepResponseObject, error)
+	// ListSimulations List published simulations.
+	// (GET /v1/simulations)
+	ListSimulations(ctx context.Context, request ListSimulationsRequestObject) (ListSimulationsResponseObject, error)
+	// GetSimulation Read one simulation with its steps.
+	// (GET /v1/simulations/{id})
+	GetSimulation(ctx context.Context, request GetSimulationRequestObject) (GetSimulationResponseObject, error)
 	// ListSkills Skills, optionally filtered by track.
 	// (GET /v1/skills)
 	ListSkills(ctx context.Context, request ListSkillsRequestObject) (ListSkillsResponseObject, error)
@@ -7599,6 +8256,30 @@ func (sh *strictHandler) GetBootstrap(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetCareerFit operation middleware
+func (sh *strictHandler) GetCareerFit(w http.ResponseWriter, r *http.Request) {
+	var request GetCareerFitRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCareerFit(ctx, request.(GetCareerFitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCareerFit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCareerFitResponseObject); ok {
+		if err := validResponse.VisitGetCareerFitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDashboard operation middleware
 func (sh *strictHandler) GetDashboard(w http.ResponseWriter, r *http.Request) {
 	var request GetDashboardRequestObject
@@ -8005,6 +8686,146 @@ func (sh *strictHandler) UpdateTopicProgress(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateTopicProgressResponseObject); ok {
 		if err := validResponse.VisitUpdateTopicProgressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSimulationRun operation middleware
+func (sh *strictHandler) CreateSimulationRun(w http.ResponseWriter, r *http.Request) {
+	var request CreateSimulationRunRequestObject
+
+	var body CreateSimulationRunJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSimulationRun(ctx, request.(CreateSimulationRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSimulationRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSimulationRunResponseObject); ok {
+		if err := validResponse.VisitCreateSimulationRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSimulationRun operation middleware
+func (sh *strictHandler) GetSimulationRun(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetSimulationRunRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSimulationRun(ctx, request.(GetSimulationRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSimulationRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSimulationRunResponseObject); ok {
+		if err := validResponse.VisitGetSimulationRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitSimulationStep operation middleware
+func (sh *strictHandler) SubmitSimulationStep(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SubmitSimulationStepRequestObject
+
+	request.Id = id
+
+	var body SubmitSimulationStepJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitSimulationStep(ctx, request.(SubmitSimulationStepRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitSimulationStep")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitSimulationStepResponseObject); ok {
+		if err := validResponse.VisitSubmitSimulationStepResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSimulations operation middleware
+func (sh *strictHandler) ListSimulations(w http.ResponseWriter, r *http.Request) {
+	var request ListSimulationsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSimulations(ctx, request.(ListSimulationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSimulations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSimulationsResponseObject); ok {
+		if err := validResponse.VisitListSimulationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSimulation operation middleware
+func (sh *strictHandler) GetSimulation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetSimulationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSimulation(ctx, request.(GetSimulationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSimulation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSimulationResponseObject); ok {
+		if err := validResponse.VisitGetSimulationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -996,6 +996,118 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+
+  /v1/simulations:
+    get:
+      tags: [sim]
+      operationId: listSimulations
+      summary: List published simulations.
+      responses:
+        "200":
+          description: Simulation list.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SimulationList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/simulations/{id}:
+    get:
+      tags: [sim]
+      operationId: getSimulation
+      summary: Read one simulation with its steps.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Simulation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Simulation" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/simulation-runs:
+    post:
+      tags: [sim]
+      operationId: createSimulationRun
+      summary: Start a simulation run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateRunRequest" }
+      responses:
+        "201":
+          description: Created run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SimulationRun" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/simulation-runs/{id}:
+    get:
+      tags: [sim]
+      operationId: getSimulationRun
+      summary: Read a simulation run.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SimulationRunDetail" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/simulation-runs/{id}/steps:
+    post:
+      tags: [sim]
+      operationId: submitSimulationStep
+      summary: Submit one step choice (idempotent by clientStepId).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubmitStepRequest" }
+      responses:
+        "200":
+          description: Step result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SimulationRunStep" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/career-fit:
+    get:
+      tags: [sim]
+      operationId: getCareerFit
+      summary: Career fit projection from simulation results.
+      responses:
+        "200":
+          description: Career fit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerFit" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1146,6 +1258,101 @@ components:
         activity: { $ref: "#/components/schemas/ActivitySummary" }
         skills: { $ref: "#/components/schemas/SkillStateList" }
         recommendations: { $ref: "#/components/schemas/AdvisorRecommendationList" }
+
+    SimulationList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SimulationSummary" }
+    SimulationSummary:
+      type: object
+      required: [id, slug, title]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        title: { type: string }
+        trackId: { type: string, format: uuid }
+    Simulation:
+      type: object
+      required: [id, slug, title, steps]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        trackId: { type: string, format: uuid }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/SimulationStep" }
+    SimulationStep:
+      type: object
+      required: [id, position, prompt, options]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer }
+        prompt: { type: string }
+        options:
+          type: array
+          items: { $ref: "#/components/schemas/SimulationOption" }
+    SimulationOption:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string }
+        label: { type: string }
+    CreateRunRequest:
+      type: object
+      required: [simulationId]
+      properties:
+        simulationId: { type: string, format: uuid }
+    SimulationRun:
+      type: object
+      required: [id, simulationId, status, startedAt]
+      properties:
+        id: { type: string, format: uuid }
+        simulationId: { type: string, format: uuid }
+        status: { type: string }
+        score: { type: integer }
+        startedAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+    SimulationRunDetail:
+      type: object
+      required: [run, steps]
+      properties:
+        run: { $ref: "#/components/schemas/SimulationRun" }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/SimulationRunStep" }
+    SimulationRunStep:
+      type: object
+      required: [id, stepId, clientStepId, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        stepId: { type: string, format: uuid }
+        clientStepId: { type: string }
+        choice: { type: string }
+        createdAt: { type: string, format: date-time }
+    SubmitStepRequest:
+      type: object
+      required: [clientStepId]
+      properties:
+        clientStepId: { type: string }
+        choice: { type: string }
+    CareerFit:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CareerFitItem" }
+    CareerFitItem:
+      type: object
+      required: [skillId, score]
+      properties:
+        skillId: { type: string, format: uuid }
+        score: { type: number }
 
     Health:
       type: object
