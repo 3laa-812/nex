@@ -86,3 +86,9 @@ type GapReport struct {
 	RoleID uuid.UUID
 	Items  []GapItem
 }
+
+// RoleSkillRequirement is one skill required by a target role.
+type RoleSkillRequirement struct {
+	SkillID       uuid.UUID
+	RequiredLevel int
+}

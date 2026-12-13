@@ -28,6 +28,7 @@ import (
 	learninghttp "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/http"
 	learningpg "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/postgres"
 	learningapp "github.com/3laa-812/nex/backend/internal/modules/learning/app"
+	learningdomain "github.com/3laa-812/nex/backend/internal/modules/learning/domain"
 	"github.com/3laa-812/nex/backend/internal/platform/api"
 	apigen "github.com/3laa-812/nex/backend/internal/platform/api/gen"
 	"github.com/3laa-812/nex/backend/internal/platform/apperr"
@@ -172,8 +173,8 @@ func run() error {
 		Tx:       txRunner,
 		Store:    learningStore.Progress,
 		Clock:    clock.System{},
-		Roadmaps: catalogSvc,
-		Roles:    catalogSvc,
+		Roadmaps: learningRoadmapReader{svc: catalogSvc},
+		Roles:    learningRoleReader{svc: catalogSvc},
 	})
 	learningHandler := learninghttp.New(log, learningSvc)
 
@@ -407,4 +408,41 @@ func isPublicPath(p string) bool {
 		return true
 	}
 	return false
+}
+
+// learningRoadmapReader adapts catalog published snapshots to learning's port.
+type learningRoadmapReader struct {
+	svc *catalogapp.Service
+}
+
+func (r learningRoadmapReader) TopicSkillIDs(ctx context.Context, roadmapID, topicID uuid.UUID) ([]uuid.UUID, error) {
+	snap, err := r.svc.Roadmap(ctx, roadmapID)
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range snap.Stages {
+		for _, t := range st.Topics {
+			if t.ID == topicID {
+				return t.SkillIDs, nil
+			}
+		}
+	}
+	return nil, nil
+}
+
+// learningRoleReader adapts catalog job roles to learning's port.
+type learningRoleReader struct {
+	svc *catalogapp.Service
+}
+
+func (r learningRoleReader) RequiredSkills(ctx context.Context, roleID uuid.UUID) ([]learningdomain.RoleSkillRequirement, error) {
+	role, err := r.svc.JobRole(ctx, roleID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]learningdomain.RoleSkillRequirement, 0, len(role.Skills))
+	for _, rs := range role.Skills {
+		out = append(out, learningdomain.RoleSkillRequirement{SkillID: rs.SkillID, RequiredLevel: rs.RequiredLevel})
+	}
+	return out, nil
 }

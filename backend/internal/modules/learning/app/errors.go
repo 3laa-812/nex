@@ -18,7 +18,7 @@ func Translate(err error) error {
 		return err
 	}
 	switch {
-	case errors.Is(err, domain.ErrProgressNotFound):
+	case errors.Is(err, domain.ErrProgressNotFound), errors.Is(err, domain.ErrRoleNotFound):
 		return apperr.NotFound("the resource does not exist")
 	case errors.Is(err, domain.ErrVersionConflict):
 		return apperr.Wrap(apperr.KindPreconditionFailed, "version_conflict", "the resource changed since the last read", nil)

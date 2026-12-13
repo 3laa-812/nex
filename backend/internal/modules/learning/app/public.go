@@ -2,9 +2,12 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/3laa-812/nex/backend/internal/modules/learning/domain"
 	"github.com/3laa-812/nex/backend/internal/platform/apperr"
@@ -145,23 +148,12 @@ func (s *Service) computeSkillState(ctx context.Context, tx db.Tx, userID uuid.U
 	if err != nil {
 		return nil, err
 	}
-	roadmapCache := map[uuid.UUID]map[uuid.UUID][]uuid.UUID{}
 	getTopicSkills := func(roadmapID, topicID uuid.UUID) []uuid.UUID {
-		if _, ok := roadmapCache[roadmapID]; !ok {
-			snap, err := s.roadmaps.Roadmap(ctx, roadmapID)
-			if err != nil {
-				roadmapCache[roadmapID] = map[uuid.UUID][]uuid.UUID{}
-				return nil
-			}
-			m := map[uuid.UUID][]uuid.UUID{}
-			for _, st := range snap.Stages {
-				for _, t := range st.Topics {
-					m[t.ID] = t.SkillIDs
-				}
-			}
-			roadmapCache[roadmapID] = m
+		skills, err := s.roadmaps.TopicSkillIDs(ctx, roadmapID, topicID)
+		if err != nil {
+			return nil
 		}
-		return roadmapCache[roadmapID][topicID]
+		return skills
 	}
 
 	type agg struct {
@@ -225,8 +217,11 @@ func (s *Service) GetSkillState(ctx context.Context, userID uuid.UUID) ([]domain
 func (s *Service) GetGapReport(ctx context.Context, userID, roleID uuid.UUID) (domain.GapReport, error) {
 	var out domain.GapReport
 	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
-		role, err := s.roles.JobRole(ctx, roleID)
+		reqs, err := s.roles.RequiredSkills(ctx, roleID)
 		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return domain.ErrRoleNotFound
+			}
 			return err
 		}
 		states, err := s.computeSkillState(ctx, tx, userID)
@@ -237,8 +232,8 @@ func (s *Service) GetGapReport(ctx context.Context, userID, roleID uuid.UUID) (d
 		for _, st := range states {
 			levelMap[st.SkillID] = st.Level
 		}
-		items := make([]domain.GapItem, 0, len(role.Skills))
-		for _, rs := range role.Skills {
+		items := make([]domain.GapItem, 0, len(reqs))
+		for _, rs := range reqs {
 			cur := levelMap[rs.SkillID]
 			gap := rs.RequiredLevel - cur
 			if gap < 0 {
