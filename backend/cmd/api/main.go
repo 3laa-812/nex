@@ -138,7 +138,7 @@ func run() error {
 		Apps:      store.Applications,
 		Events:    identitypg.NewEventAppender(),
 		Signer:    signer,
-		Provider:  identityprovider.Noop{},
+		Provider:  newIdentityProvider(cfg),
 		Audit:     identitypg.NewAuditor(),
 		Flags:     flagResolver{manager: flagManager},
 		WSTickets: ticketAdapter{issuer: ticketIssuer},
@@ -401,6 +401,16 @@ func jwksDocument(keys map[string]ed25519.PublicKey) (*apigen.Jwks, error) {
 		})
 	}
 	return out, nil
+}
+
+// newIdentityProvider selects the configured sign-in provider. Google is used
+// when NEX_GOOGLE_CLIENT_ID is set; otherwise the API stays runnable with
+// the no-op provider (local development and tests).
+func newIdentityProvider(cfg config.Config) identityapp.IdentityProvider {
+	if cfg.GoogleClientID != "" {
+		return &identityprovider.Google{ClientID: cfg.GoogleClientID}
+	}
+	return identityprovider.Noop{}
 }
 
 func isPublicPath(p string) bool {

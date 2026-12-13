@@ -30,6 +30,9 @@ type Config struct {
 
 	CORSAllowedOrigins []string `env:"NEX_CORS_ALLOWED_ORIGINS" envSeparator:"," envDefault:"http://localhost:3000"`
 
+	// Google sign-in. When empty, Google exchange is disabled (Noop provider).
+	GoogleClientID string `env:"NEX_GOOGLE_CLIENT_ID"`
+
 	// Auth (backend design §16, ADR-0007). Production must set the key file;
 	// local development falls back to an ephemeral key.
 	AuthPrivateKeyFile string        `env:"NEX_AUTH_PRIVATE_KEY_FILE"`
