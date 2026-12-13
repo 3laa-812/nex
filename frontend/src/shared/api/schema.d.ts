@@ -630,10 +630,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/roadmaps/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's progress on a published roadmap. */
+        get: operations["getRoadmapProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update one topic's status and note. */
+        patch: operations["updateTopicProgress"];
+        trace?: never;
+    };
+    "/v1/me/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activity days and streaks for the caller. */
+        get: operations["getActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roadmap-advisor/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rules-based roadmap recommendations. */
+        post: operations["getAdvisorRecommendations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        RoadmapProgress: {
+            /** Format: uuid */
+            roadmapId: string;
+            topics: components["schemas"]["TopicProgress"][];
+        };
+        TopicProgress: {
+            /** Format: uuid */
+            topicId: string;
+            /** @enum {string} */
+            status: "not_started" | "in_progress" | "done";
+            note?: string;
+            version: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TopicProgressUpdate: {
+            /** @enum {string} */
+            status?: "not_started" | "in_progress" | "done";
+            note?: string;
+        };
+        ActivitySummary: {
+            currentStreak: number;
+            longestStreak: number;
+            days: components["schemas"]["ActivityDay"][];
+        };
+        ActivityDay: {
+            /** Format: date */
+            day: string;
+            count: number;
+        };
+        AdvisorRequest: {
+            /** Format: uuid */
+            trackId?: string;
+            level?: string;
+            goals?: string[];
+            weeklyHours?: number;
+        };
+        AdvisorRecommendationList: {
+            items: components["schemas"]["AdvisorRecommendation"][];
+        };
+        AdvisorRecommendation: {
+            /** Format: uuid */
+            roadmapId: string;
+            slug: string;
+            title: string;
+            reason: string;
+        };
         Health: {
             status: string;
             checks?: {
@@ -2155,6 +2254,118 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getRoadmapProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Progress for every topic the caller has touched. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapProgress"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateTopicProgress: {
+        parameters: {
+            query: {
+                topicId: string;
+            };
+            header: {
+                /** @description ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopicProgressUpdate"];
+            };
+        };
+        responses: {
+            /** @description The updated topic progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicProgress"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getActivity: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySummary"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAdvisorRecommendations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvisorRequest"];
+            };
+        };
+        responses: {
+            /** @description Recommended roadmaps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorRecommendationList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

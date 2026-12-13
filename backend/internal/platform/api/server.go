@@ -57,6 +57,12 @@ type Server struct {
 		PutAdminRubric(context.Context, apigen.PutAdminRubricRequestObject) (apigen.PutAdminRubricResponseObject, error)
 		PublishRubric(context.Context, apigen.PublishRubricRequestObject) (apigen.PublishRubricResponseObject, error)
 	}
+	learning interface {
+		GetRoadmapProgress(context.Context, apigen.GetRoadmapProgressRequestObject) (apigen.GetRoadmapProgressResponseObject, error)
+		UpdateTopicProgress(context.Context, apigen.UpdateTopicProgressRequestObject) (apigen.UpdateTopicProgressResponseObject, error)
+		GetActivity(context.Context, apigen.GetActivityRequestObject) (apigen.GetActivityResponseObject, error)
+		GetAdvisorRecommendations(context.Context, apigen.GetAdvisorRecommendationsRequestObject) (apigen.GetAdvisorRecommendationsResponseObject, error)
+	}
 }
 
 // NewServer builds the platform ops handlers. jwks may be nil until auth keys
@@ -111,6 +117,18 @@ func (s *Server) SetCatalog(h any) {
 		PublishRubric(context.Context, apigen.PublishRubricRequestObject) (apigen.PublishRubricResponseObject, error)
 	}); ok {
 		s.catalog = v
+	}
+}
+
+// SetLearning mounts the learning HTTP adapter.
+func (s *Server) SetLearning(h any) {
+	if v, ok := h.(interface {
+		GetRoadmapProgress(context.Context, apigen.GetRoadmapProgressRequestObject) (apigen.GetRoadmapProgressResponseObject, error)
+		UpdateTopicProgress(context.Context, apigen.UpdateTopicProgressRequestObject) (apigen.UpdateTopicProgressResponseObject, error)
+		GetActivity(context.Context, apigen.GetActivityRequestObject) (apigen.GetActivityResponseObject, error)
+		GetAdvisorRecommendations(context.Context, apigen.GetAdvisorRecommendationsRequestObject) (apigen.GetAdvisorRecommendationsResponseObject, error)
+	}); ok {
+		s.learning = v
 	}
 }
 

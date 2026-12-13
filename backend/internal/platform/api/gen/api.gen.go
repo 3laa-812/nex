@@ -273,6 +273,48 @@ func (e RubricStatus) Valid() bool {
 	}
 }
 
+// Defines values for TopicProgressStatus.
+const (
+	TopicProgressStatusDone       TopicProgressStatus = "done"
+	TopicProgressStatusInProgress TopicProgressStatus = "in_progress"
+	TopicProgressStatusNotStarted TopicProgressStatus = "not_started"
+)
+
+// Valid indicates whether the value is a known member of the TopicProgressStatus enum.
+func (e TopicProgressStatus) Valid() bool {
+	switch e {
+	case TopicProgressStatusDone:
+		return true
+	case TopicProgressStatusInProgress:
+		return true
+	case TopicProgressStatusNotStarted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TopicProgressUpdateStatus.
+const (
+	TopicProgressUpdateStatusDone       TopicProgressUpdateStatus = "done"
+	TopicProgressUpdateStatusInProgress TopicProgressUpdateStatus = "in_progress"
+	TopicProgressUpdateStatusNotStarted TopicProgressUpdateStatus = "not_started"
+)
+
+// Valid indicates whether the value is a known member of the TopicProgressUpdateStatus enum.
+func (e TopicProgressUpdateStatus) Valid() bool {
+	switch e {
+	case TopicProgressUpdateStatusDone:
+		return true
+	case TopicProgressUpdateStatusInProgress:
+		return true
+	case TopicProgressUpdateStatusNotStarted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TrackFamily.
 const (
 	EngineeringOther TrackFamily = "engineering_other"
@@ -333,6 +375,19 @@ func (e ListMentorApplicationsParamsState) Valid() bool {
 	}
 }
 
+// ActivityDay defines model for ActivityDay.
+type ActivityDay struct {
+	Count int                `json:"count"`
+	Day   openapi_types.Date `json:"day"`
+}
+
+// ActivitySummary defines model for ActivitySummary.
+type ActivitySummary struct {
+	CurrentStreak int           `json:"currentStreak"`
+	Days          []ActivityDay `json:"days"`
+	LongestStreak int           `json:"longestStreak"`
+}
+
 // AdvisorLevel defines model for AdvisorLevel.
 type AdvisorLevel string
 
@@ -342,6 +397,27 @@ type AdvisorMeta struct {
 	Levels           *[]AdvisorLevel `json:"levels,omitempty"`
 	WeeklyHoursIdeal *int            `json:"weeklyHoursIdeal,omitempty"`
 	WeeklyHoursMin   *int            `json:"weeklyHoursMin,omitempty"`
+}
+
+// AdvisorRecommendation defines model for AdvisorRecommendation.
+type AdvisorRecommendation struct {
+	Reason    string             `json:"reason"`
+	RoadmapId openapi_types.UUID `json:"roadmapId"`
+	Slug      string             `json:"slug"`
+	Title     string             `json:"title"`
+}
+
+// AdvisorRecommendationList defines model for AdvisorRecommendationList.
+type AdvisorRecommendationList struct {
+	Items []AdvisorRecommendation `json:"items"`
+}
+
+// AdvisorRequest defines model for AdvisorRequest.
+type AdvisorRequest struct {
+	Goals       *[]string           `json:"goals,omitempty"`
+	Level       *string             `json:"level,omitempty"`
+	TrackId     *openapi_types.UUID `json:"trackId,omitempty"`
+	WeeklyHours *int                `json:"weeklyHours,omitempty"`
 }
 
 // ApplicationState defines model for ApplicationState.
@@ -655,6 +731,12 @@ type RoadmapInput struct {
 	TrackId openapi_types.UUID `json:"trackId"`
 }
 
+// RoadmapProgress defines model for RoadmapProgress.
+type RoadmapProgress struct {
+	RoadmapId openapi_types.UUID `json:"roadmapId"`
+	Topics    []TopicProgress    `json:"topics"`
+}
+
 // RoadmapStage defines model for RoadmapStage.
 type RoadmapStage struct {
 	Id       openapi_types.UUID `json:"id"`
@@ -863,6 +945,27 @@ type TokenPair struct {
 	User             Me        `json:"user"`
 }
 
+// TopicProgress defines model for TopicProgress.
+type TopicProgress struct {
+	Note      *string             `json:"note,omitempty"`
+	Status    TopicProgressStatus `json:"status"`
+	TopicId   openapi_types.UUID  `json:"topicId"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+	Version   int                 `json:"version"`
+}
+
+// TopicProgressStatus defines model for TopicProgress.Status.
+type TopicProgressStatus string
+
+// TopicProgressUpdate defines model for TopicProgressUpdate.
+type TopicProgressUpdate struct {
+	Note   *string                    `json:"note,omitempty"`
+	Status *TopicProgressUpdateStatus `json:"status,omitempty"`
+}
+
+// TopicProgressUpdateStatus defines model for TopicProgressUpdate.Status.
+type TopicProgressUpdateStatus string
+
 // TopicResource defines model for TopicResource.
 type TopicResource struct {
 	// Title Authored content in both supported languages.
@@ -983,6 +1086,11 @@ type ListJobRolesParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetActivityParams defines parameters for GetActivity.
+type GetActivityParams struct {
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
 // PutMentorProfileParams defines parameters for PutMentorProfile.
 type PutMentorProfileParams struct {
 	// IfMatch ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict.
@@ -1013,6 +1121,14 @@ type ListRoadmapsParams struct {
 // GetRoadmapParams defines parameters for GetRoadmap.
 type GetRoadmapParams struct {
 	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
+// UpdateTopicProgressParams defines parameters for UpdateTopicProgress.
+type UpdateTopicProgressParams struct {
+	TopicId openapi_types.UUID `form:"topicId" json:"topicId"`
+
+	// IfMatch ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict.
+	IfMatch IfMatch `json:"If-Match"`
 }
 
 // ListSkillsParams defines parameters for ListSkills.
@@ -1062,6 +1178,12 @@ type PutStudentProfileJSONRequestBody = StudentProfileInput
 
 // SubmitMentorApplicationJSONRequestBody defines body for SubmitMentorApplication for application/json ContentType.
 type SubmitMentorApplicationJSONRequestBody = MentorApplicationInput
+
+// GetAdvisorRecommendationsJSONRequestBody defines body for GetAdvisorRecommendations for application/json ContentType.
+type GetAdvisorRecommendationsJSONRequestBody = AdvisorRequest
+
+// UpdateTopicProgressJSONRequestBody defines body for UpdateTopicProgress for application/json ContentType.
+type UpdateTopicProgressJSONRequestBody = TopicProgressUpdate
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -1134,6 +1256,9 @@ type ServerInterface interface {
 	// UpdateMe Update displayName, locale, timezone or handle.
 	// (PATCH /v1/me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
+	// GetActivity Activity days and streaks for the caller.
+	// (GET /v1/me/activity)
+	GetActivity(w http.ResponseWriter, r *http.Request, params GetActivityParams)
 	// GetBootstrap One call for the app shell.
 	// (GET /v1/me/bootstrap)
 	GetBootstrap(w http.ResponseWriter, r *http.Request)
@@ -1158,12 +1283,21 @@ type ServerInterface interface {
 	// Ping Contract probe.
 	// (GET /v1/ping)
 	Ping(w http.ResponseWriter, r *http.Request)
+	// GetAdvisorRecommendations Rules-based roadmap recommendations.
+	// (POST /v1/roadmap-advisor/recommendations)
+	GetAdvisorRecommendations(w http.ResponseWriter, r *http.Request)
 	// ListRoadmaps Published roadmaps.
 	// (GET /v1/roadmaps)
 	ListRoadmaps(w http.ResponseWriter, r *http.Request, params ListRoadmapsParams)
 	// GetRoadmap One published roadmap snapshot.
 	// (GET /v1/roadmaps/{id})
 	GetRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetRoadmapParams)
+	// GetRoadmapProgress The caller's progress on a published roadmap.
+	// (GET /v1/roadmaps/{id}/progress)
+	GetRoadmapProgress(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateTopicProgress Update one topic's status and note.
+	// (PATCH /v1/roadmaps/{id}/progress)
+	UpdateTopicProgress(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params UpdateTopicProgressParams)
 	// ListSkills Skills, optionally filtered by track.
 	// (GET /v1/skills)
 	ListSkills(w http.ResponseWriter, r *http.Request, params ListSkillsParams)
@@ -1314,6 +1448,12 @@ func (_ Unimplemented) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetActivity Activity days and streaks for the caller.
+// (GET /v1/me/activity)
+func (_ Unimplemented) GetActivity(w http.ResponseWriter, r *http.Request, params GetActivityParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetBootstrap One call for the app shell.
 // (GET /v1/me/bootstrap)
 func (_ Unimplemented) GetBootstrap(w http.ResponseWriter, r *http.Request) {
@@ -1362,6 +1502,12 @@ func (_ Unimplemented) Ping(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetAdvisorRecommendations Rules-based roadmap recommendations.
+// (POST /v1/roadmap-advisor/recommendations)
+func (_ Unimplemented) GetAdvisorRecommendations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListRoadmaps Published roadmaps.
 // (GET /v1/roadmaps)
 func (_ Unimplemented) ListRoadmaps(w http.ResponseWriter, r *http.Request, params ListRoadmapsParams) {
@@ -1371,6 +1517,18 @@ func (_ Unimplemented) ListRoadmaps(w http.ResponseWriter, r *http.Request, para
 // GetRoadmap One published roadmap snapshot.
 // (GET /v1/roadmaps/{id})
 func (_ Unimplemented) GetRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetRoadmapParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetRoadmapProgress The caller's progress on a published roadmap.
+// (GET /v1/roadmaps/{id}/progress)
+func (_ Unimplemented) GetRoadmapProgress(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateTopicProgress Update one topic's status and note.
+// (PATCH /v1/roadmaps/{id}/progress)
+func (_ Unimplemented) UpdateTopicProgress(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params UpdateTopicProgressParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2129,6 +2287,39 @@ func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetActivity operation middleware
+func (siw *ServerInterfaceWrapper) GetActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetActivityParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetActivity(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetBootstrap operation middleware
 func (siw *ServerInterfaceWrapper) GetBootstrap(w http.ResponseWriter, r *http.Request) {
 
@@ -2334,6 +2525,20 @@ func (siw *ServerInterfaceWrapper) Ping(w http.ResponseWriter, r *http.Request) 
 	handler.ServeHTTP(w, r)
 }
 
+// GetAdvisorRecommendations operation middleware
+func (siw *ServerInterfaceWrapper) GetAdvisorRecommendations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdvisorRecommendations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRoadmaps operation middleware
 func (siw *ServerInterfaceWrapper) ListRoadmaps(w http.ResponseWriter, r *http.Request) {
 
@@ -2434,6 +2639,99 @@ func (siw *ServerInterfaceWrapper) GetRoadmap(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRoadmap(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRoadmapProgress operation middleware
+func (siw *ServerInterfaceWrapper) GetRoadmapProgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRoadmapProgress(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateTopicProgress operation middleware
+func (siw *ServerInterfaceWrapper) UpdateTopicProgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateTopicProgressParams
+
+	// ------------- Required query parameter "topicId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "topicId", r.URL.Query(), &params.TopicId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "topicId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "topicId", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateTopicProgress(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2751,6 +3049,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/admin/rubrics/{id}/publish", wrapper.PublishRubric)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/roadmaps/{id}/progress", wrapper.GetRoadmapProgress)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/v1/roadmaps/{id}/progress", wrapper.UpdateTopicProgress)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/activity", wrapper.GetActivity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/roadmap-advisor/recommendations", wrapper.GetAdvisorRecommendations)
 	})
 
 	return r
@@ -4797,6 +5107,61 @@ func (response UpdateMedefaultApplicationProblemPlusJSONResponse) VisitUpdateMeR
 	return err
 }
 
+type GetActivityRequestObject struct {
+	Params GetActivityParams
+}
+
+type GetActivityResponseObject interface {
+	VisitGetActivityResponse(w http.ResponseWriter) error
+}
+
+type GetActivity200JSONResponse ActivitySummary
+
+func (response GetActivity200JSONResponse) VisitGetActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetActivity401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetActivity401ApplicationProblemPlusJSONResponse) VisitGetActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetActivitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetActivitydefaultApplicationProblemPlusJSONResponse) VisitGetActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetBootstrapRequestObject struct {
 }
 
@@ -5420,6 +5785,75 @@ func (response Ping200JSONResponse) VisitPingResponse(w http.ResponseWriter) err
 	return err
 }
 
+type GetAdvisorRecommendationsRequestObject struct {
+	Body *GetAdvisorRecommendationsJSONRequestBody
+}
+
+type GetAdvisorRecommendationsResponseObject interface {
+	VisitGetAdvisorRecommendationsResponse(w http.ResponseWriter) error
+}
+
+type GetAdvisorRecommendations200JSONResponse AdvisorRecommendationList
+
+func (response GetAdvisorRecommendations200JSONResponse) VisitGetAdvisorRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdvisorRecommendations400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetAdvisorRecommendations400ApplicationProblemPlusJSONResponse) VisitGetAdvisorRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdvisorRecommendations401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAdvisorRecommendations401ApplicationProblemPlusJSONResponse) VisitGetAdvisorRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdvisorRecommendationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAdvisorRecommendationsdefaultApplicationProblemPlusJSONResponse) VisitGetAdvisorRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRoadmapsRequestObject struct {
 	Params ListRoadmapsParams
 }
@@ -5584,6 +6018,174 @@ type GetRoadmapdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetRoadmapdefaultApplicationProblemPlusJSONResponse) VisitGetRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoadmapProgressRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetRoadmapProgressResponseObject interface {
+	VisitGetRoadmapProgressResponse(w http.ResponseWriter) error
+}
+
+type GetRoadmapProgress200JSONResponse RoadmapProgress
+
+func (response GetRoadmapProgress200JSONResponse) VisitGetRoadmapProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoadmapProgress401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetRoadmapProgress401ApplicationProblemPlusJSONResponse) VisitGetRoadmapProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoadmapProgress404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetRoadmapProgress404ApplicationProblemPlusJSONResponse) VisitGetRoadmapProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoadmapProgressdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetRoadmapProgressdefaultApplicationProblemPlusJSONResponse) VisitGetRoadmapProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTopicProgressRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params UpdateTopicProgressParams
+	Body   *UpdateTopicProgressJSONRequestBody
+}
+
+type UpdateTopicProgressResponseObject interface {
+	VisitUpdateTopicProgressResponse(w http.ResponseWriter) error
+}
+
+type UpdateTopicProgress200JSONResponse TopicProgress
+
+func (response UpdateTopicProgress200JSONResponse) VisitUpdateTopicProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTopicProgress400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTopicProgress400ApplicationProblemPlusJSONResponse) VisitUpdateTopicProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTopicProgress401ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateTopicProgress401ApplicationProblemPlusJSONResponse) VisitUpdateTopicProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTopicProgress404ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateTopicProgress404ApplicationProblemPlusJSONResponse) VisitUpdateTopicProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTopicProgress412ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateTopicProgress412ApplicationProblemPlusJSONResponse) VisitUpdateTopicProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTopicProgressdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateTopicProgressdefaultApplicationProblemPlusJSONResponse) VisitUpdateTopicProgressResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5859,6 +6461,9 @@ type StrictServerInterface interface {
 	// UpdateMe Update displayName, locale, timezone or handle.
 	// (PATCH /v1/me)
 	UpdateMe(ctx context.Context, request UpdateMeRequestObject) (UpdateMeResponseObject, error)
+	// GetActivity Activity days and streaks for the caller.
+	// (GET /v1/me/activity)
+	GetActivity(ctx context.Context, request GetActivityRequestObject) (GetActivityResponseObject, error)
 	// GetBootstrap One call for the app shell.
 	// (GET /v1/me/bootstrap)
 	GetBootstrap(ctx context.Context, request GetBootstrapRequestObject) (GetBootstrapResponseObject, error)
@@ -5883,12 +6488,21 @@ type StrictServerInterface interface {
 	// Ping Contract probe.
 	// (GET /v1/ping)
 	Ping(ctx context.Context, request PingRequestObject) (PingResponseObject, error)
+	// GetAdvisorRecommendations Rules-based roadmap recommendations.
+	// (POST /v1/roadmap-advisor/recommendations)
+	GetAdvisorRecommendations(ctx context.Context, request GetAdvisorRecommendationsRequestObject) (GetAdvisorRecommendationsResponseObject, error)
 	// ListRoadmaps Published roadmaps.
 	// (GET /v1/roadmaps)
 	ListRoadmaps(ctx context.Context, request ListRoadmapsRequestObject) (ListRoadmapsResponseObject, error)
 	// GetRoadmap One published roadmap snapshot.
 	// (GET /v1/roadmaps/{id})
 	GetRoadmap(ctx context.Context, request GetRoadmapRequestObject) (GetRoadmapResponseObject, error)
+	// GetRoadmapProgress The caller's progress on a published roadmap.
+	// (GET /v1/roadmaps/{id}/progress)
+	GetRoadmapProgress(ctx context.Context, request GetRoadmapProgressRequestObject) (GetRoadmapProgressResponseObject, error)
+	// UpdateTopicProgress Update one topic's status and note.
+	// (PATCH /v1/roadmaps/{id}/progress)
+	UpdateTopicProgress(ctx context.Context, request UpdateTopicProgressRequestObject) (UpdateTopicProgressResponseObject, error)
 	// ListSkills Skills, optionally filtered by track.
 	// (GET /v1/skills)
 	ListSkills(ctx context.Context, request ListSkillsRequestObject) (ListSkillsResponseObject, error)
@@ -6599,6 +7213,32 @@ func (sh *strictHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetActivity operation middleware
+func (sh *strictHandler) GetActivity(w http.ResponseWriter, r *http.Request, params GetActivityParams) {
+	var request GetActivityRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetActivity(ctx, request.(GetActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetActivityResponseObject); ok {
+		if err := validResponse.VisitGetActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetBootstrap operation middleware
 func (sh *strictHandler) GetBootstrap(w http.ResponseWriter, r *http.Request) {
 	var request GetBootstrapRequestObject
@@ -6818,6 +7458,37 @@ func (sh *strictHandler) Ping(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetAdvisorRecommendations operation middleware
+func (sh *strictHandler) GetAdvisorRecommendations(w http.ResponseWriter, r *http.Request) {
+	var request GetAdvisorRecommendationsRequestObject
+
+	var body GetAdvisorRecommendationsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdvisorRecommendations(ctx, request.(GetAdvisorRecommendationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdvisorRecommendations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdvisorRecommendationsResponseObject); ok {
+		if err := validResponse.VisitGetAdvisorRecommendationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListRoadmaps operation middleware
 func (sh *strictHandler) ListRoadmaps(w http.ResponseWriter, r *http.Request, params ListRoadmapsParams) {
 	var request ListRoadmapsRequestObject
@@ -6864,6 +7535,66 @@ func (sh *strictHandler) GetRoadmap(w http.ResponseWriter, r *http.Request, id o
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRoadmapResponseObject); ok {
 		if err := validResponse.VisitGetRoadmapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRoadmapProgress operation middleware
+func (sh *strictHandler) GetRoadmapProgress(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetRoadmapProgressRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRoadmapProgress(ctx, request.(GetRoadmapProgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRoadmapProgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRoadmapProgressResponseObject); ok {
+		if err := validResponse.VisitGetRoadmapProgressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateTopicProgress operation middleware
+func (sh *strictHandler) UpdateTopicProgress(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params UpdateTopicProgressParams) {
+	var request UpdateTopicProgressRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body UpdateTopicProgressJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateTopicProgress(ctx, request.(UpdateTopicProgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateTopicProgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateTopicProgressResponseObject); ok {
+		if err := validResponse.VisitUpdateTopicProgressResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

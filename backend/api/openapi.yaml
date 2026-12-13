@@ -17,6 +17,7 @@ tags:
   - name: identity
   - name: admin
   - name: catalog
+  - name: learning
 paths:
   /healthz:
     get:
@@ -855,6 +856,96 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+
+  /v1/roadmaps/{id}/progress:
+    get:
+      tags: [learning]
+      operationId: getRoadmapProgress
+      summary: The caller's progress on a published roadmap.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Progress for every topic the caller has touched.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoadmapProgress" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [learning]
+      operationId: updateTopicProgress
+      summary: Update one topic's status and note.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: topicId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TopicProgressUpdate" }
+      responses:
+        "200":
+          description: The updated topic progress.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TopicProgress" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "412": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/activity:
+    get:
+      tags: [learning]
+      operationId: getActivity
+      summary: Activity days and streaks for the caller.
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 365, default: 30 }
+      responses:
+        "200":
+          description: Activity summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivitySummary" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/roadmap-advisor/recommendations:
+    post:
+      tags: [learning]
+      operationId: getAdvisorRecommendations
+      summary: Rules-based roadmap recommendations.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdvisorRequest" }
+      responses:
+        "200":
+          description: Recommended roadmaps.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdvisorRecommendationList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -897,6 +988,7 @@ components:
     CacheControl:
       description: Public cache directive, e.g. `public, max-age=300, s-maxage=600`.
       schema: { type: string }
+
   responses:
     Problem:
       description: RFC 9457 problem details.
@@ -904,6 +996,68 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    RoadmapProgress:
+      type: object
+      required: [roadmapId, topics]
+      properties:
+        roadmapId: { type: string, format: uuid }
+        topics:
+          type: array
+          items: { $ref: "#/components/schemas/TopicProgress" }
+    TopicProgress:
+      type: object
+      required: [topicId, status, version, updatedAt]
+      properties:
+        topicId: { type: string, format: uuid }
+        status: { type: string, enum: [not_started, in_progress, done] }
+        note: { type: string }
+        version: { type: integer, minimum: 1 }
+        updatedAt: { type: string, format: date-time }
+    TopicProgressUpdate:
+      type: object
+      properties:
+        status: { type: string, enum: [not_started, in_progress, done] }
+        note: { type: string }
+    ActivitySummary:
+      type: object
+      required: [currentStreak, longestStreak, days]
+      properties:
+        currentStreak: { type: integer, minimum: 0 }
+        longestStreak: { type: integer, minimum: 0 }
+        days:
+          type: array
+          items: { $ref: "#/components/schemas/ActivityDay" }
+    ActivityDay:
+      type: object
+      required: [day, count]
+      properties:
+        day: { type: string, format: date }
+        count: { type: integer, minimum: 0 }
+    AdvisorRequest:
+      type: object
+      properties:
+        trackId: { type: string, format: uuid }
+        level: { type: string }
+        goals:
+          type: array
+          items: { type: string }
+        weeklyHours: { type: integer, minimum: 0 }
+    AdvisorRecommendationList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdvisorRecommendation" }
+    AdvisorRecommendation:
+      type: object
+      required: [roadmapId, slug, title, reason]
+      properties:
+        roadmapId: { type: string, format: uuid }
+        slug: { type: string }
+        title: { type: string }
+        reason: { type: string }
+
     Health:
       type: object
       required: [status]

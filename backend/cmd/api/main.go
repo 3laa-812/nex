@@ -25,6 +25,9 @@ import (
 	identityprovider "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/provider"
 	identityapp "github.com/3laa-812/nex/backend/internal/modules/identity/app"
 	identitydomain "github.com/3laa-812/nex/backend/internal/modules/identity/domain"
+	learninghttp "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/http"
+	learningpg "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/postgres"
+	learningapp "github.com/3laa-812/nex/backend/internal/modules/learning/app"
 	"github.com/3laa-812/nex/backend/internal/platform/api"
 	apigen "github.com/3laa-812/nex/backend/internal/platform/api/gen"
 	"github.com/3laa-812/nex/backend/internal/platform/apperr"
@@ -164,6 +167,14 @@ func run() error {
 	})
 	catalogHandler := cataloghttp.New(log, catalogSvc)
 
+	learningStore := learningpg.New()
+	learningSvc := learningapp.New(learningapp.Deps{
+		Tx:    txRunner,
+		Store: learningStore.Progress,
+		Clock: clock.System{},
+	})
+	learningHandler := learninghttp.New(log, learningSvc)
+
 	ready := &httpx.Readiness{}
 	deps := map[string]httpx.Pinger{"postgres": pool}
 	if redisClient != nil {
@@ -174,12 +185,12 @@ func run() error {
 	idemStore := idempotency.NewStore(pool, 0)
 	return procrun.Notify(log, ready, cfg.ShutdownTimeout, func(ctx context.Context) error {
 		_ = flagManager.Start(ctx)
-		srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler, catalogHandler, idemStore))
+		srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler, catalogHandler, learningHandler, idemStore))
 		return httpx.Serve(ctx, log, srv, ready, cfg.ShutdownTimeout)
 	})
 }
 
-func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler, catalogHandler *cataloghttp.Handler, idem *idempotency.Store) http.Handler {
+func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler, catalogHandler *cataloghttp.Handler, learningHandler *learninghttp.Handler, idem *idempotency.Store) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(httpx.Recoverer(log))
@@ -232,6 +243,7 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 	srv := api.NewServer(log, ready, deps, jwks)
 	srv.SetIdentity(idHandler)
 	srv.SetCatalog(catalogHandler)
+	srv.SetLearning(learningHandler)
 	srv.Mount(r)
 
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
