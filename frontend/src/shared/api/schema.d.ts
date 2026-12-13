@@ -682,6 +682,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Composed learning dashboard for the caller. */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/skill-state": {
         parameters: {
             query?: never;
@@ -789,6 +806,11 @@ export interface components {
             slug: string;
             title: string;
             reason: string;
+        };
+        Dashboard: {
+            activity: components["schemas"]["ActivitySummary"];
+            skills: components["schemas"]["SkillStateList"];
+            recommendations: components["schemas"]["AdvisorRecommendationList"];
         };
         Health: {
             status: string;
@@ -2422,6 +2444,28 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dashboard. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
             401: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };

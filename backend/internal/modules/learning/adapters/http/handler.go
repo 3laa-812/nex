@@ -286,3 +286,53 @@ func (h *Handler) GetGapReport(ctx context.Context, r apigen.GetGapReportRequest
 	}
 	return apigen.GetGapReport200JSONResponse{RoleId: report.RoleID, Items: items}, nil
 }
+
+// GetDashboard returns the composed learning dashboard.
+func (h *Handler) GetDashboard(ctx context.Context, _ apigen.GetDashboardRequestObject) (apigen.GetDashboardResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	d, err := h.svc.GetDashboard(ctx, uid)
+	if err != nil {
+		return nil, app.Translate(err)
+	}
+	// activity
+	outDays := make([]apigen.ActivityDay, 0, len(d.Activity.Days))
+	for _, day := range d.Activity.Days {
+		outDays = append(outDays, apigen.ActivityDay{
+			Day:   openapi_types.Date{Time: day.Day.UTC()},
+			Count: day.Count,
+		})
+	}
+	// skills
+	skillItems := make([]apigen.SkillState, 0, len(d.Skills))
+	for _, st := range d.Skills {
+		conf := float32(st.Confidence)
+		skillItems = append(skillItems, apigen.SkillState{
+			SkillId:    st.SkillID,
+			Level:      st.Level,
+			Confidence: &conf,
+			UpdatedAt:  st.UpdatedAt,
+		})
+	}
+	// recommendations
+	recItems := make([]apigen.AdvisorRecommendation, 0, len(d.Recommendations))
+	for _, r := range d.Recommendations {
+		recItems = append(recItems, apigen.AdvisorRecommendation{
+			RoadmapId: r.RoadmapID,
+			Slug:      r.Slug,
+			Title:     r.Title,
+			Reason:    r.Reason,
+		})
+	}
+	return apigen.GetDashboard200JSONResponse(apigen.Dashboard{
+		Activity: apigen.ActivitySummary{
+			CurrentStreak: d.Activity.CurrentStreak,
+			LongestStreak: d.Activity.LongestStreak,
+			Days:          outDays,
+		},
+		Skills:          apigen.SkillStateList{Items: skillItems},
+		Recommendations: apigen.AdvisorRecommendationList{Items: recItems},
+	}), nil
+}

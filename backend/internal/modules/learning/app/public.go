@@ -254,3 +254,88 @@ func (s *Service) GetGapReport(ctx context.Context, userID, roleID uuid.UUID) (d
 	}
 	return out, nil
 }
+
+// Streaks computes current and longest streaks from activity days.
+func Streaks(days []domain.ActivityDay) (int, int) {
+	daySet := map[string]bool{}
+	for _, d := range days {
+		if d.Count > 0 {
+			daySet[d.Day.UTC().Format("2006-01-02")] = true
+		}
+	}
+	longest := 0
+	current := 0
+	run := 0
+	var prev time.Time
+	hasPrev := false
+	for _, d := range days {
+		if d.Count <= 0 {
+			run = 0
+			hasPrev = false
+			continue
+		}
+		day := d.Day.UTC().Truncate(24 * time.Hour)
+		if !hasPrev || day.Sub(prev) == 24*time.Hour {
+			run++
+		} else if day.Sub(prev) > 24*time.Hour {
+			run = 1
+		}
+		if run > longest {
+			longest = run
+		}
+		prev = day
+		hasPrev = true
+	}
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	cur := 0
+	for i := 0; i < 365; i++ {
+		day := today.AddDate(0, 0, -i)
+		if daySet[day.Format("2006-01-02")] {
+			cur++
+		} else {
+			if i == 0 {
+				continue
+			}
+			break
+		}
+	}
+	if !daySet[today.Format("2006-01-02")] {
+		cur = 0
+		for i := 1; i <= 365; i++ {
+			day := today.AddDate(0, 0, -i)
+			if daySet[day.Format("2006-01-02")] {
+				cur++
+			} else {
+				break
+			}
+		}
+	}
+	current = cur
+	return current, longest
+}
+
+// GetDashboard composes the learning dashboard.
+func (s *Service) GetDashboard(ctx context.Context, userID uuid.UUID) (domain.Dashboard, error) {
+	days, err := s.GetActivity(ctx, userID, 30)
+	if err != nil {
+		return domain.Dashboard{}, err
+	}
+	skills, err := s.GetSkillState(ctx, userID)
+	if err != nil {
+		return domain.Dashboard{}, err
+	}
+	recs, err := s.AdvisorRecommendations(ctx, domain.AdvisorRequest{})
+	if err != nil {
+		return domain.Dashboard{}, err
+	}
+	cur, long := Streaks(days)
+	return domain.Dashboard{
+		Activity: domain.ActivitySummary{
+			CurrentStreak: cur,
+			LongestStreak: long,
+			Days:          days,
+		},
+		Skills:          skills,
+		Recommendations: recs,
+	}, nil
+}

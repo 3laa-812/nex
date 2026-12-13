@@ -64,6 +64,7 @@ type Server struct {
 		GetAdvisorRecommendations(context.Context, apigen.GetAdvisorRecommendationsRequestObject) (apigen.GetAdvisorRecommendationsResponseObject, error)
 		GetSkillState(context.Context, apigen.GetSkillStateRequestObject) (apigen.GetSkillStateResponseObject, error)
 		GetGapReport(context.Context, apigen.GetGapReportRequestObject) (apigen.GetGapReportResponseObject, error)
+		GetDashboard(context.Context, apigen.GetDashboardRequestObject) (apigen.GetDashboardResponseObject, error)
 	}
 }
 
@@ -131,6 +132,7 @@ func (s *Server) SetLearning(h any) {
 		GetAdvisorRecommendations(context.Context, apigen.GetAdvisorRecommendationsRequestObject) (apigen.GetAdvisorRecommendationsResponseObject, error)
 		GetSkillState(context.Context, apigen.GetSkillStateRequestObject) (apigen.GetSkillStateResponseObject, error)
 		GetGapReport(context.Context, apigen.GetGapReportRequestObject) (apigen.GetGapReportResponseObject, error)
+		GetDashboard(context.Context, apigen.GetDashboardRequestObject) (apigen.GetDashboardResponseObject, error)
 	}); ok {
 		s.learning = v
 	}

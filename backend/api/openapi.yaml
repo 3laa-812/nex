@@ -947,6 +947,20 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
 
 
+  /v1/me/dashboard:
+    get:
+      tags: [learning]
+      operationId: getDashboard
+      summary: Composed learning dashboard for the caller.
+      responses:
+        "200":
+          description: Dashboard.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /v1/me/skill-state:
     get:
       tags: [learning]
@@ -1124,6 +1138,14 @@ components:
         slug: { type: string }
         title: { type: string }
         reason: { type: string }
+
+    Dashboard:
+      type: object
+      required: [activity, skills, recommendations]
+      properties:
+        activity: { $ref: "#/components/schemas/ActivitySummary" }
+        skills: { $ref: "#/components/schemas/SkillStateList" }
+        recommendations: { $ref: "#/components/schemas/AdvisorRecommendationList" }
 
     Health:
       type: object

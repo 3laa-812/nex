@@ -75,3 +75,12 @@ func (s *Server) GetGapReport(ctx context.Context, r apigen.GetGapReportRequestO
 	}
 	return s.learning.GetGapReport(ctx, r)
 }
+
+// GetDashboard delegates to the learning module.
+func (s *Server) GetDashboard(ctx context.Context, r apigen.GetDashboardRequestObject) (apigen.GetDashboardResponseObject, error) {
+	if !s.delegLearning() {
+		code, body := learningNotMounted()
+		return apigen.GetDashboarddefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.learning.GetDashboard(ctx, r)
+}

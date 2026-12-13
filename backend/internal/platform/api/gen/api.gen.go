@@ -431,6 +431,13 @@ type Bootstrap struct {
 	User           Me    `json:"user"`
 }
 
+// Dashboard defines model for Dashboard.
+type Dashboard struct {
+	Activity        ActivitySummary           `json:"activity"`
+	Recommendations AdvisorRecommendationList `json:"recommendations"`
+	Skills          SkillStateList            `json:"skills"`
+}
+
 // ExchangeRequest defines model for ExchangeRequest.
 type ExchangeRequest struct {
 	// IdToken The provider's ID token.
@@ -1294,6 +1301,9 @@ type ServerInterface interface {
 	// GetBootstrap One call for the app shell.
 	// (GET /v1/me/bootstrap)
 	GetBootstrap(w http.ResponseWriter, r *http.Request)
+	// GetDashboard Composed learning dashboard for the caller.
+	// (GET /v1/me/dashboard)
+	GetDashboard(w http.ResponseWriter, r *http.Request)
 	// GetGapReport Gap between the caller's skills and a target role.
 	// (GET /v1/me/gap-report)
 	GetGapReport(w http.ResponseWriter, r *http.Request, params GetGapReportParams)
@@ -1495,6 +1505,12 @@ func (_ Unimplemented) GetActivity(w http.ResponseWriter, r *http.Request, param
 // GetBootstrap One call for the app shell.
 // (GET /v1/me/bootstrap)
 func (_ Unimplemented) GetBootstrap(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDashboard Composed learning dashboard for the caller.
+// (GET /v1/me/dashboard)
+func (_ Unimplemented) GetDashboard(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2384,6 +2400,20 @@ func (siw *ServerInterfaceWrapper) GetBootstrap(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetDashboard operation middleware
+func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDashboard(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetGapReport operation middleware
 func (siw *ServerInterfaceWrapper) GetGapReport(w http.ResponseWriter, r *http.Request) {
 
@@ -3158,6 +3188,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/roadmap-advisor/recommendations", wrapper.GetAdvisorRecommendations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/dashboard", wrapper.GetDashboard)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/me/skill-state", wrapper.GetSkillState)
@@ -5319,6 +5352,60 @@ func (response GetBootstrapdefaultApplicationProblemPlusJSONResponse) VisitGetBo
 	return err
 }
 
+type GetDashboardRequestObject struct {
+}
+
+type GetDashboardResponseObject interface {
+	VisitGetDashboardResponse(w http.ResponseWriter) error
+}
+
+type GetDashboard200JSONResponse Dashboard
+
+func (response GetDashboard200JSONResponse) VisitGetDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDashboard401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetDashboard401ApplicationProblemPlusJSONResponse) VisitGetDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDashboarddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetDashboarddefaultApplicationProblemPlusJSONResponse) VisitGetDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetGapReportRequestObject struct {
 	Params GetGapReportParams
 }
@@ -6707,6 +6794,9 @@ type StrictServerInterface interface {
 	// GetBootstrap One call for the app shell.
 	// (GET /v1/me/bootstrap)
 	GetBootstrap(ctx context.Context, request GetBootstrapRequestObject) (GetBootstrapResponseObject, error)
+	// GetDashboard Composed learning dashboard for the caller.
+	// (GET /v1/me/dashboard)
+	GetDashboard(ctx context.Context, request GetDashboardRequestObject) (GetDashboardResponseObject, error)
 	// GetGapReport Gap between the caller's skills and a target role.
 	// (GET /v1/me/gap-report)
 	GetGapReport(ctx context.Context, request GetGapReportRequestObject) (GetGapReportResponseObject, error)
@@ -7502,6 +7592,30 @@ func (sh *strictHandler) GetBootstrap(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetBootstrapResponseObject); ok {
 		if err := validResponse.VisitGetBootstrapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDashboard operation middleware
+func (sh *strictHandler) GetDashboard(w http.ResponseWriter, r *http.Request) {
+	var request GetDashboardRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDashboard(ctx, request.(GetDashboardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDashboard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDashboardResponseObject); ok {
+		if err := validResponse.VisitGetDashboardResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

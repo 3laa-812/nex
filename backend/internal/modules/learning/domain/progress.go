@@ -92,3 +92,17 @@ type RoleSkillRequirement struct {
 	SkillID       uuid.UUID
 	RequiredLevel int
 }
+
+// ActivitySummary is the composed activity view.
+type ActivitySummary struct {
+	CurrentStreak int
+	LongestStreak int
+	Days          []ActivityDay
+}
+
+// Dashboard is the composed learning dashboard.
+type Dashboard struct {
+	Activity        ActivitySummary
+	Skills          []SkillState
+	Recommendations []AdvisorRecommendation
+}
