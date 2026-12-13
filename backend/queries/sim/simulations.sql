@@ -46,3 +46,8 @@ ORDER BY created_at;
 SELECT id, user_id, simulation_id, status, score, started_at, completed_at
 FROM sim.simulation_runs
 WHERE user_id = $1;
+
+-- name: CompleteSimulationRun :exec
+UPDATE sim.simulation_runs
+SET status = 'completed', completed_at = now(), score = $2
+WHERE id = $1;

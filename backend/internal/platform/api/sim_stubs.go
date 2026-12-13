@@ -18,38 +18,58 @@ func simNotMounted() (int, apigen.Problem) {
 	}
 }
 
-// ListSimulations is a stub.
-func (s *Server) ListSimulations(_ context.Context, _ apigen.ListSimulationsRequestObject) (apigen.ListSimulationsResponseObject, error) {
-	code, body := simNotMounted()
-	return apigen.ListSimulationsdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+func (s *Server) delegSim() bool { return s.sim != nil }
+
+// ListSimulations delegates to the sim module.
+func (s *Server) ListSimulations(ctx context.Context, r apigen.ListSimulationsRequestObject) (apigen.ListSimulationsResponseObject, error) {
+	if !s.delegSim() {
+		code, body := simNotMounted()
+		return apigen.ListSimulationsdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.sim.ListSimulations(ctx, r)
 }
 
-// GetSimulation is a stub.
-func (s *Server) GetSimulation(_ context.Context, _ apigen.GetSimulationRequestObject) (apigen.GetSimulationResponseObject, error) {
-	code, body := simNotMounted()
-	return apigen.GetSimulationdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+// GetSimulation delegates to the sim module.
+func (s *Server) GetSimulation(ctx context.Context, r apigen.GetSimulationRequestObject) (apigen.GetSimulationResponseObject, error) {
+	if !s.delegSim() {
+		code, body := simNotMounted()
+		return apigen.GetSimulationdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.sim.GetSimulation(ctx, r)
 }
 
-// CreateSimulationRun is a stub.
-func (s *Server) CreateSimulationRun(_ context.Context, _ apigen.CreateSimulationRunRequestObject) (apigen.CreateSimulationRunResponseObject, error) {
-	code, body := simNotMounted()
-	return apigen.CreateSimulationRundefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+// CreateSimulationRun delegates to the sim module.
+func (s *Server) CreateSimulationRun(ctx context.Context, r apigen.CreateSimulationRunRequestObject) (apigen.CreateSimulationRunResponseObject, error) {
+	if !s.delegSim() {
+		code, body := simNotMounted()
+		return apigen.CreateSimulationRundefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.sim.CreateSimulationRun(ctx, r)
 }
 
-// GetSimulationRun is a stub.
-func (s *Server) GetSimulationRun(_ context.Context, _ apigen.GetSimulationRunRequestObject) (apigen.GetSimulationRunResponseObject, error) {
-	code, body := simNotMounted()
-	return apigen.GetSimulationRundefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+// GetSimulationRun delegates to the sim module.
+func (s *Server) GetSimulationRun(ctx context.Context, r apigen.GetSimulationRunRequestObject) (apigen.GetSimulationRunResponseObject, error) {
+	if !s.delegSim() {
+		code, body := simNotMounted()
+		return apigen.GetSimulationRundefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.sim.GetSimulationRun(ctx, r)
 }
 
-// SubmitSimulationStep is a stub.
-func (s *Server) SubmitSimulationStep(_ context.Context, _ apigen.SubmitSimulationStepRequestObject) (apigen.SubmitSimulationStepResponseObject, error) {
-	code, body := simNotMounted()
-	return apigen.SubmitSimulationStepdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+// SubmitSimulationStep delegates to the sim module.
+func (s *Server) SubmitSimulationStep(ctx context.Context, r apigen.SubmitSimulationStepRequestObject) (apigen.SubmitSimulationStepResponseObject, error) {
+	if !s.delegSim() {
+		code, body := simNotMounted()
+		return apigen.SubmitSimulationStepdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.sim.SubmitSimulationStep(ctx, r)
 }
 
-// GetCareerFit is a stub.
-func (s *Server) GetCareerFit(_ context.Context, _ apigen.GetCareerFitRequestObject) (apigen.GetCareerFitResponseObject, error) {
-	code, body := simNotMounted()
-	return apigen.GetCareerFitdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+// GetCareerFit delegates to the sim module.
+func (s *Server) GetCareerFit(ctx context.Context, r apigen.GetCareerFitRequestObject) (apigen.GetCareerFitResponseObject, error) {
+	if !s.delegSim() {
+		code, body := simNotMounted()
+		return apigen.GetCareerFitdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.sim.GetCareerFit(ctx, r)
 }

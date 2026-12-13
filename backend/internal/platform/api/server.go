@@ -66,6 +66,14 @@ type Server struct {
 		GetGapReport(context.Context, apigen.GetGapReportRequestObject) (apigen.GetGapReportResponseObject, error)
 		GetDashboard(context.Context, apigen.GetDashboardRequestObject) (apigen.GetDashboardResponseObject, error)
 	}
+	sim interface {
+		ListSimulations(context.Context, apigen.ListSimulationsRequestObject) (apigen.ListSimulationsResponseObject, error)
+		GetSimulation(context.Context, apigen.GetSimulationRequestObject) (apigen.GetSimulationResponseObject, error)
+		CreateSimulationRun(context.Context, apigen.CreateSimulationRunRequestObject) (apigen.CreateSimulationRunResponseObject, error)
+		GetSimulationRun(context.Context, apigen.GetSimulationRunRequestObject) (apigen.GetSimulationRunResponseObject, error)
+		SubmitSimulationStep(context.Context, apigen.SubmitSimulationStepRequestObject) (apigen.SubmitSimulationStepResponseObject, error)
+		GetCareerFit(context.Context, apigen.GetCareerFitRequestObject) (apigen.GetCareerFitResponseObject, error)
+	}
 }
 
 // NewServer builds the platform ops handlers. jwks may be nil until auth keys
@@ -135,6 +143,20 @@ func (s *Server) SetLearning(h any) {
 		GetDashboard(context.Context, apigen.GetDashboardRequestObject) (apigen.GetDashboardResponseObject, error)
 	}); ok {
 		s.learning = v
+	}
+}
+
+// SetSim mounts the sim HTTP adapter.
+func (s *Server) SetSim(h any) {
+	if v, ok := h.(interface {
+		ListSimulations(context.Context, apigen.ListSimulationsRequestObject) (apigen.ListSimulationsResponseObject, error)
+		GetSimulation(context.Context, apigen.GetSimulationRequestObject) (apigen.GetSimulationResponseObject, error)
+		CreateSimulationRun(context.Context, apigen.CreateSimulationRunRequestObject) (apigen.CreateSimulationRunResponseObject, error)
+		GetSimulationRun(context.Context, apigen.GetSimulationRunRequestObject) (apigen.GetSimulationRunResponseObject, error)
+		SubmitSimulationStep(context.Context, apigen.SubmitSimulationStepRequestObject) (apigen.SubmitSimulationStepResponseObject, error)
+		GetCareerFit(context.Context, apigen.GetCareerFitRequestObject) (apigen.GetCareerFitResponseObject, error)
+	}); ok {
+		s.sim = v
 	}
 }
 

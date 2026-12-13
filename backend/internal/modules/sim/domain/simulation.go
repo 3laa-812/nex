@@ -12,7 +12,7 @@ type LocalizedText map[string]string
 
 // Option is one choice in a simulation step.
 type Option struct {
-	ID    uuid.UUID     `json:"id"`
+	ID    string        `json:"id"`
 	Label LocalizedText `json:"label"`
 }
 
@@ -76,4 +76,15 @@ type Reflection struct {
 	RunID     uuid.UUID `json:"runId"`
 	Content   string    `json:"content"`
 	CreatedAt time.Time `json:"createdAt"`
+}
+
+// CareerFitItem is one skill score in a career fit projection.
+type CareerFitItem struct {
+	SkillID uuid.UUID `json:"skillId"`
+	Score   float64   `json:"score"`
+}
+
+// CareerFit is the projection.
+type CareerFit struct {
+	Items []CareerFitItem `json:"items"`
 }

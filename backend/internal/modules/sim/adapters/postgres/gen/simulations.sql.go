@@ -12,6 +12,22 @@ import (
 	"github.com/google/uuid"
 )
 
+const completeSimulationRun = `-- name: CompleteSimulationRun :exec
+UPDATE sim.simulation_runs
+SET status = 'completed', completed_at = now(), score = $2
+WHERE id = $1
+`
+
+type CompleteSimulationRunParams struct {
+	ID    uuid.UUID `json:"id"`
+	Score int32     `json:"score"`
+}
+
+func (q *Queries) CompleteSimulationRun(ctx context.Context, arg CompleteSimulationRunParams) error {
+	_, err := q.db.Exec(ctx, completeSimulationRun, arg.ID, arg.Score)
+	return err
+}
+
 const getSimulation = `-- name: GetSimulation :one
 SELECT id, slug, track_id, title, summary, status, version, created_at, updated_at
 FROM sim.simulations
