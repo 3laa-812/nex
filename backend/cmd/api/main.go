@@ -182,7 +182,8 @@ func run() error {
 	learningHandler := learninghttp.New(log, learningSvc)
 
 	simStore := simpg.NewStore(pool)
-	simSvc := simapp.NewService(simStore, simStore)
+	simSkillProvider := simSkillReader{svc: learningSvc}
+	simSvc := simapp.NewService(simStore, simStore, simSkillProvider)
 	simHandler := simhttp.New(log, simSvc)
 
 	ready := &httpx.Readiness{}
@@ -451,6 +452,23 @@ func (r learningRoleReader) RequiredSkills(ctx context.Context, roleID uuid.UUID
 	out := make([]learningdomain.RoleSkillRequirement, 0, len(role.Skills))
 	for _, rs := range role.Skills {
 		out = append(out, learningdomain.RoleSkillRequirement{SkillID: rs.SkillID, RequiredLevel: rs.RequiredLevel})
+	}
+	return out, nil
+}
+
+// simSkillReader adapts learning skill state to sim's port.
+type simSkillReader struct {
+	svc *learningapp.Service
+}
+
+func (r simSkillReader) SkillScores(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]float64, error) {
+	states, err := r.svc.GetSkillState(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]float64, len(states))
+	for _, st := range states {
+		out[st.SkillID] = float64(st.Level) + st.Confidence
 	}
 	return out, nil
 }

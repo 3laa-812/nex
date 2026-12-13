@@ -26,15 +26,21 @@ type RunRepository interface {
 	ListCompletedRuns(ctx context.Context, userID uuid.UUID) ([]domain.Run, error)
 }
 
+// SkillProvider supplies the caller's skill levels for career fit.
+type SkillProvider interface {
+	SkillScores(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]float64, error)
+}
+
 // Service implements the sim use cases.
 type Service struct {
-	sims SimulationRepository
-	runs RunRepository
+	sims   SimulationRepository
+	runs   RunRepository
+	skills SkillProvider
 }
 
 // NewService creates a Service.
-func NewService(sims SimulationRepository, runs RunRepository) *Service {
-	return &Service{sims: sims, runs: runs}
+func NewService(sims SimulationRepository, runs RunRepository, skills SkillProvider) *Service {
+	return &Service{sims: sims, runs: runs, skills: skills}
 }
 
 // ListSimulations returns published simulations.
@@ -159,6 +165,12 @@ func (s *Service) CareerFit(ctx context.Context, userID uuid.UUID) (domain.Caree
 	if err != nil {
 		return domain.CareerFit{}, err
 	}
+	skillScores := map[uuid.UUID]float64{}
+	if s.skills != nil {
+		if sc, err := s.skills.SkillScores(ctx, userID); err == nil {
+			skillScores = sc
+		}
+	}
 	scores := map[uuid.UUID]float64{}
 	for _, r := range runs {
 		sim, err := s.sims.GetSimulation(ctx, r.SimulationID)
@@ -186,7 +198,11 @@ func (s *Service) CareerFit(ctx context.Context, userID uuid.UUID) (domain.Caree
 			}
 			// apply skill weights (all skills) scaled by 1
 			for skillID, w := range step.SkillWeights {
-				scores[skillID] += w
+				mult := 1.0
+				if sc, ok := skillScores[skillID]; ok {
+					mult += sc
+				}
+				scores[skillID] += w * mult
 			}
 			_ = rs
 			_ = weight
