@@ -62,7 +62,8 @@ func NewLocal[T any](opts LocalOptions) *Local[T] {
 func (c *Local[T]) shardFor(key string) *localShard[T] {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(key))
-	return &c.shards[h.Sum32()%uint32(len(c.shards))]
+	// The shard count is small and positive, so the conversion is safe.
+	return &c.shards[h.Sum32()%uint32(len(c.shards))] //nolint:gosec // G115: bounded by the shard count
 }
 
 func (c *Local[T]) nowTime() time.Time { return c.now().UTC() }
@@ -151,8 +152,9 @@ func (c *Local[T]) jitter(base time.Duration) time.Duration {
 	if base <= 0 || c.opts.Jitter <= 0 {
 		return base
 	}
-	// Random value in [-Jitter, +Jitter).
-	delta := time.Duration(rand.Int63n(int64(c.opts.Jitter)*2)) - c.opts.Jitter
+	// Random value in [-Jitter, +Jitter). Jitter spreads cache expiry; it is
+	// not a security value, so the fast generator is the right one.
+	delta := time.Duration(rand.Int63n(int64(c.opts.Jitter)*2)) - c.opts.Jitter //nolint:gosec // G404: jitter is not secret
 	out := base + delta
 	if out <= 0 {
 		out = time.Millisecond

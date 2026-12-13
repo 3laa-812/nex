@@ -36,6 +36,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contract probe.
+         * @description Proves the generated server is mounted. No dependencies.
+         */
+        get: operations["ping"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/.well-known/jwks.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public keys that verify access tokens (RFC 7517).
+         * @description Rotated every 90 days with an overlap, so a token signed with the old key stays verifiable until it expires.
+         */
+        get: operations["getJwks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a provider proof for NEX tokens.
+         * @description The provider ID token is verified against the provider's published keys.
+         *     A first sign-in creates the account, grants the student role and emits
+         *     user.registered. A suspended or deleted account gets 403 account_blocked.
+         */
+        post: operations["exchangeToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate a refresh token.
+         * @description Every use rotates the token. A token replayed outside the grace window
+         *     revokes the whole family and returns 401 token_reused.
+         */
+        post: operations["refreshToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke the caller's token family.
+         * @description With a refresh token in the body, that family is revoked. Without one,
+         *     every session of the caller is revoked. Idempotent.
+         */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -44,12 +148,482 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Current user bootstrap (roles, flags, entitlements, locale).
-         * @description Agreed with the frontend; called once per session by the BFF.
+         * Current user (roles, flags, entitlements, locale).
+         * @description Called once per session by the BFF.
          */
         get: operations["getMe"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update displayName, locale, timezone or handle.
+         * @description Partial update: an absent field keeps its value. The handle is validated
+         *     and may change once every 30 days (409 handle_locked, 409 handle_taken,
+         *     400 handle_reserved).
+         */
+        patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/v1/me/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One call for the app shell.
+         * @description User, roles, resolved feature flags, unread count, sync cursor and whether onboarding is done.
+         */
+        get: operations["getBootstrap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ws/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mint a single-use WebSocket ticket.
+         * @description The ticket is bound to the caller, is single use and expires after 60
+         *     seconds. Open `wss://<ws host>/v1?ticket=<ticket>` with it; the socket
+         *     never carries the access token. A ticket that was already used, or that
+         *     expired, is rejected.
+         */
+        post: operations["createWsTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/student-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's student profile.
+         * @description A student who has not started onboarding gets an empty profile at
+         *     version 0, not a 404, so the client renders the form.
+         */
+        get: operations["getStudentProfile"];
+        /**
+         * Replace the caller's student profile.
+         * @description Full replacement. Send the ETag from the last read as If-Match; a new
+         *     profile is at version 0, so the first write sends `If-Match: "0"`.
+         *     A stale version is 412 version_conflict.
+         */
+        put: operations["putStudentProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/mentor-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's mentor profile.
+         * @description Only a user holding the mentor role has one; anyone else gets 404.
+         */
+        get: operations["getMentorProfile"];
+        /**
+         * Replace the caller's mentor profile.
+         * @description Full replacement. Status and verification level stay under admin
+         *     control and are never written from this route.
+         */
+        put: operations["putMentorProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mentor-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a mentor application.
+         * @description One application at a time: a submission already in the queue is a 409
+         *     invalid_state. A rejection may be followed by a new application.
+         */
+        post: operations["submitMentorApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/mentor-application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's latest mentor application.
+         * @description Additive to the inventory in docs/BE/04-api-contract.md §4.1; the client needs it to show a pending state.
+         */
+        get: operations["getMyMentorApplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/mentor-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The mentor application review queue.
+         * @description Oldest first, keyset paginated. Admin only.
+         */
+        get: operations["listMentorApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/mentor-applications/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a mentor application.
+         * @description Grants the mentor role, creates the mentor profile from the application
+         *     and emits mentor.approved. Audited. A second decision is 409 invalid_state.
+         */
+        post: operations["approveMentorApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/mentor-applications/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a mentor application.
+         * @description A rejection always carries a reason. Audited.
+         */
+        post: operations["rejectMentorApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Published tracks.
+         * @description Public and cacheable. Only published tracks, ordered by position.
+         */
+        get: operations["listTracks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Skills, optionally filtered by track.
+         * @description Public and cacheable. Keyset paginated by slug.
+         */
+        get: operations["listSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job roles with their required skills.
+         * @description Public and cacheable. Each role carries its role skills.
+         */
+        get: operations["listJobRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roadmaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Published roadmaps.
+         * @description Public and cacheable. Only roadmaps with a published version.
+         */
+        get: operations["listRoadmaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roadmaps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One published roadmap snapshot.
+         * @description Public and cacheable. Clients always read the published snapshot, never
+         *     the working tables. ETag is the published version, so a new publish
+         *     changes it. Send If-None-Match to get 304.
+         */
+        get: operations["getRoadmap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roadmaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Working copies of every roadmap.
+         * @description Admin only. Every state, newest first, keyset paginated.
+         */
+        get: operations["listAdminRoadmaps"];
+        put?: never;
+        /**
+         * Create a roadmap draft.
+         * @description Admin only. The roadmap starts in state draft, never published.
+         */
+        post: operations["createRoadmap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roadmaps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One roadmap working copy.
+         * @description Admin only. Includes stages, topics and review state.
+         */
+        get: operations["getAdminRoadmap"];
+        /**
+         * Replace a roadmap working copy.
+         * @description Admin only. Full replacement of stages and topics. A topic that keeps
+         *     its id keeps it across versions. Send If-Match; a stale version is 412
+         *     version_conflict. A published roadmap edited here goes back to draft as
+         *     a new working copy; the published snapshot stays untouched.
+         */
+        put: operations["putAdminRoadmap"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roadmaps/{id}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a roadmap draft to review.
+         * @description Admin only. draft -> review and records the reviewing mentor. A second
+         *     submit is 409 invalid_state.
+         */
+        post: operations["submitRoadmapReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roadmaps/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a roadmap.
+         * @description Admin only. Every stage needs a topic, every topic needs a title, an
+         *     outcome, estMinutes and at least one skill, and the review must be
+         *     recorded. Otherwise 409 publish_blocked with the failing checks. Writes
+         *     an immutable snapshot, increments the version and emits
+         *     roadmap.published.
+         */
+        post: operations["publishRoadmap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/rubrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rubric versions.
+         * @description Admin only, newest first, keyset paginated.
+         */
+        get: operations["listAdminRubrics"];
+        put?: never;
+        /**
+         * Create a rubric draft.
+         * @description Admin only. Criteria are validated on write; publish checks are stricter.
+         */
+        post: operations["createRubric"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/rubrics/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One rubric version.
+         * @description Admin only.
+         */
+        get: operations["getAdminRubric"];
+        /**
+         * Replace a rubric draft.
+         * @description Admin only. A published rubric is immutable, so it is 409 invalid_state.
+         */
+        put: operations["putAdminRubric"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/rubrics/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a rubric.
+         * @description Admin only. Every criterion needs all four score descriptions (0..3),
+         *     else 409 publish_blocked. A published rubric never changes again.
+         */
+        post: operations["publishRubric"];
         delete?: never;
         options?: never;
         head?: never;
@@ -74,10 +648,10 @@ export interface components {
             type: string;
             title: string;
             status: number;
-            /** @description Stable machine code the frontend switches on (e.g. slot_taken, idempotency_key_reuse, precondition_failed, cursor_expired). */
+            /** @description Stable machine code the frontend switches on (e.g. slot_taken, idempotency_key_reuse, version_conflict, cursor_expired). */
             code: string;
             detail?: string;
-            request_id?: string;
+            requestId?: string;
             /** @description Field-level validation errors. */
             errors?: {
                 field: string;
@@ -87,7 +661,7 @@ export interface components {
         };
         PageMeta: {
             /** @description Null on the last page. */
-            next_cursor?: string | null;
+            nextCursor?: string | null;
         };
         Money: {
             /**
@@ -102,17 +676,448 @@ export interface components {
         Locale: "ar" | "en";
         /** @enum {string} */
         Role: "student" | "mentor" | "reviewer" | "employer" | "admin";
+        Jwk: {
+            /** @example OKP */
+            kty: string;
+            /** @example Ed25519 */
+            crv: string;
+            /** @description Base64url public key. */
+            x: string;
+            kid: string;
+            /** @example sig */
+            use: string;
+            /** @example EdDSA */
+            alg: string;
+        };
+        Jwks: {
+            keys: components["schemas"]["Jwk"][];
+        };
         Me: {
             /** Format: uuid */
             id: string;
-            display_name: string;
+            /** Format: email */
+            email: string;
+            displayName: string;
+            /** @description Public profile slug. Null until the user picks one. */
+            handle?: string | null;
             locale: components["schemas"]["Locale"];
+            /** @example Africa/Cairo */
+            timezone: string;
+            /** Format: uuid */
+            avatarMediaId?: string | null;
             roles: components["schemas"]["Role"][];
             /** @description Evaluated feature flags for this user. */
             flags: {
                 [key: string]: boolean;
             };
             entitlements: string[];
+            /** Format: date-time */
+            handleChangedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Null when the handle may change now.
+             */
+            handleChangeableAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Bootstrap: {
+            user: components["schemas"]["Me"];
+            unreadCount: number;
+            /** Format: int64 */
+            syncCursor: number;
+            onboardingDone: boolean;
+        };
+        WsTicket: {
+            /** @description Opaque one-time value; send it as the `ticket` query parameter. */
+            ticket: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        UpdateMeRequest: {
+            displayName?: string;
+            locale?: components["schemas"]["Locale"];
+            timezone?: string;
+            handle?: string;
+        };
+        ExchangeRequest: {
+            /** @description The provider's ID token. */
+            idToken: string;
+            /**
+             * @default google
+             * @enum {string}
+             */
+            provider: "google";
+        };
+        RefreshRequest: {
+            refreshToken: string;
+        };
+        LogoutRequest: {
+            /** @description Omit to revoke every session of the caller. */
+            refreshToken?: string;
+        };
+        TokenPair: {
+            accessToken: string;
+            /** Format: date-time */
+            accessExpiresAt: string;
+            refreshToken: string;
+            /** Format: date-time */
+            refreshExpiresAt: string;
+            user: components["schemas"]["Me"];
+        };
+        ProfileLink: {
+            label: string;
+            /** Format: uri */
+            url: string;
+        };
+        StudentProfile: {
+            /** Format: uuid */
+            userId: string;
+            university?: string | null;
+            faculty?: string | null;
+            studyYear?: number | null;
+            goal?: components["schemas"]["Goal"] | null;
+            weeklyHours?: number | null;
+            bio?: string | null;
+            links: components["schemas"]["ProfileLink"][];
+            trackInterest: string[];
+            onboardingDone: boolean;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        StudentProfileInput: {
+            university?: string | null;
+            faculty?: string | null;
+            studyYear?: number | null;
+            goal?: components["schemas"]["Goal"] | null;
+            weeklyHours?: number | null;
+            bio?: string | null;
+            links?: components["schemas"]["ProfileLink"][];
+            trackInterest?: string[];
+            onboardingDone?: boolean;
+        };
+        /** @enum {string} */
+        Goal: "internship" | "job" | "freelance" | "graduation_project" | "explore";
+        /** @enum {string} */
+        MentorKind: "academic_assistant" | "academic_doctor" | "academic_top_student" | "career";
+        /** @enum {string} */
+        MentorLevel: "mid" | "senior";
+        /** @enum {string} */
+        MentorStatus: "pending" | "approved" | "suspended";
+        /** @enum {string} */
+        VerificationLevel: "email" | "university" | "professional";
+        MentorProfile: {
+            /** Format: uuid */
+            userId: string;
+            kind: components["schemas"]["MentorKind"];
+            headline: string;
+            bio?: string | null;
+            level?: components["schemas"]["MentorLevel"] | null;
+            yearsExperience?: number | null;
+            company?: string | null;
+            hideCompany: boolean;
+            topics: string[];
+            languages: string[];
+            trackIds: string[];
+            verificationLevel: components["schemas"]["VerificationLevel"];
+            status: components["schemas"]["MentorStatus"];
+            maxSessionsPerWeek: number;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        MentorProfileInput: {
+            kind: components["schemas"]["MentorKind"];
+            headline: string;
+            bio?: string | null;
+            level?: components["schemas"]["MentorLevel"] | null;
+            yearsExperience?: number | null;
+            company?: string | null;
+            hideCompany?: boolean;
+            topics?: string[];
+            languages?: string[];
+            trackIds?: string[];
+            maxSessionsPerWeek?: number;
+        };
+        /** @enum {string} */
+        ApplicationState: "submitted" | "approved" | "rejected";
+        MentorApplication: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            kind: components["schemas"]["MentorKind"];
+            headline: string;
+            bio?: string | null;
+            level?: components["schemas"]["MentorLevel"] | null;
+            yearsExperience?: number | null;
+            company?: string | null;
+            topics: string[];
+            trackIds: string[];
+            proofLinks: string[];
+            state: components["schemas"]["ApplicationState"];
+            /** Format: uuid */
+            reviewedBy?: string | null;
+            /** Format: date-time */
+            reviewedAt?: string | null;
+            reason?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MentorApplicationInput: {
+            kind: components["schemas"]["MentorKind"];
+            headline: string;
+            bio?: string | null;
+            level?: components["schemas"]["MentorLevel"] | null;
+            yearsExperience?: number | null;
+            company?: string | null;
+            topics?: string[];
+            trackIds?: string[];
+            proofLinks?: string[];
+        };
+        MentorApplicationPage: {
+            items: components["schemas"]["MentorApplication"][];
+            nextCursor: string | null;
+        };
+        RejectRequest: {
+            reason: string;
+        };
+        /** @description Authored content in both supported languages. */
+        LocalizedText: {
+            ar: string;
+            en: string;
+        };
+        /** @enum {string} */
+        TrackFamily: "software" | "engineering_other";
+        Track: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: components["schemas"]["LocalizedText"];
+            family: components["schemas"]["TrackFamily"];
+            position: number;
+        };
+        TrackList: {
+            items: components["schemas"]["Track"][];
+        };
+        Skill: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            trackId: string;
+            slug: string;
+            name: components["schemas"]["LocalizedText"];
+            description: components["schemas"]["LocalizedText"];
+        };
+        SkillPage: {
+            items: components["schemas"]["Skill"][];
+            nextCursor: string | null;
+        };
+        RoleSkill: {
+            /** Format: uuid */
+            skillId: string;
+            /** @description 1 aware, 2 working, 3 strong, 4 expert. */
+            requiredLevel: number;
+            /** @description Importance of this skill for the role. */
+            weight: number;
+        };
+        JobRole: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            trackId: string;
+            slug: string;
+            name: components["schemas"]["LocalizedText"];
+            /** @enum {string} */
+            level: "junior" | "mid";
+            skills: components["schemas"]["RoleSkill"][];
+        };
+        JobRolePage: {
+            items: components["schemas"]["JobRole"][];
+            nextCursor: string | null;
+        };
+        TopicResource: {
+            title: components["schemas"]["LocalizedText"];
+            /** Format: uri */
+            url: string;
+        };
+        RoadmapTopic: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            title: components["schemas"]["LocalizedText"];
+            description: components["schemas"]["LocalizedText"];
+            outcome: components["schemas"]["LocalizedText"];
+            estMinutes?: number | null;
+            skillIds: string[];
+            resources: components["schemas"]["TopicResource"][];
+        };
+        RoadmapStage: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            title: components["schemas"]["LocalizedText"];
+            topics: components["schemas"]["RoadmapTopic"][];
+        };
+        RoadmapSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            trackId: string;
+            slug: string;
+            title: components["schemas"]["LocalizedText"];
+            summary: components["schemas"]["LocalizedText"];
+            /** @description Published version served to clients. */
+            version: number;
+            /**
+             * Format: date-time
+             * @description Publish time plus six months. Past this date the roadmap needs re-review but stays visible.
+             */
+            reviewExpiresAt?: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        RoadmapSummaryPage: {
+            items: components["schemas"]["RoadmapSummary"][];
+            nextCursor: string | null;
+        };
+        /** @description The immutable published snapshot. */
+        Roadmap: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            trackId: string;
+            slug: string;
+            title: components["schemas"]["LocalizedText"];
+            summary: components["schemas"]["LocalizedText"];
+            version: number;
+            stages: components["schemas"]["RoadmapStage"][];
+            /** Format: date-time */
+            publishedAt: string;
+            /** Format: date-time */
+            reviewExpiresAt?: string | null;
+        };
+        /** @enum {string} */
+        RoadmapStatus: "draft" | "review" | "published" | "archived";
+        /** @enum {string} */
+        AdvisorLevel: "beginner" | "some" | "intermediate";
+        /** @description Inputs the rules-based roadmap advisor matches against. */
+        AdvisorMeta: {
+            levels?: components["schemas"]["AdvisorLevel"][];
+            goals?: components["schemas"]["Goal"][];
+            weeklyHoursMin?: number;
+            weeklyHoursIdeal?: number;
+        };
+        RoadmapTopicInput: {
+            /**
+             * Format: uuid
+             * @description Omit for a new topic. Keep it to preserve the topic id across versions.
+             */
+            id?: string;
+            position: number;
+            title: components["schemas"]["LocalizedText"];
+            description?: components["schemas"]["LocalizedText"];
+            outcome?: components["schemas"]["LocalizedText"];
+            estMinutes?: number | null;
+            skillIds?: string[];
+            resources?: components["schemas"]["TopicResource"][];
+        };
+        RoadmapStageInput: {
+            /** Format: uuid */
+            id?: string;
+            position: number;
+            title: components["schemas"]["LocalizedText"];
+            topics: components["schemas"]["RoadmapTopicInput"][];
+        };
+        RoadmapInput: {
+            /** Format: uuid */
+            trackId: string;
+            slug: string;
+            title: components["schemas"]["LocalizedText"];
+            summary?: components["schemas"]["LocalizedText"];
+            advisorMeta?: components["schemas"]["AdvisorMeta"];
+            stages: components["schemas"]["RoadmapStageInput"][];
+        };
+        RoadmapAdmin: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            trackId: string;
+            slug: string;
+            title: components["schemas"]["LocalizedText"];
+            summary?: components["schemas"]["LocalizedText"];
+            advisorMeta?: components["schemas"]["AdvisorMeta"];
+            status: components["schemas"]["RoadmapStatus"];
+            /** @description Last published version, 0 when never published. */
+            currentVersion: number;
+            /** @description Working copy version for If-Match. */
+            version: number;
+            /** Format: uuid */
+            reviewedBy?: string | null;
+            /** Format: date-time */
+            reviewedAt?: string | null;
+            /** Format: date-time */
+            reviewExpiresAt?: string | null;
+            stages: components["schemas"]["RoadmapStage"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        RoadmapAdminSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            trackId: string;
+            slug: string;
+            title: components["schemas"]["LocalizedText"];
+            status: components["schemas"]["RoadmapStatus"];
+            currentVersion: number;
+            version: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        RoadmapAdminPage: {
+            items: components["schemas"]["RoadmapAdminSummary"][];
+            nextCursor: string | null;
+        };
+        SubmitReviewRequest: {
+            /**
+             * Format: uuid
+             * @description A user with the mentor role and a published mentor profile.
+             */
+            reviewedBy: string;
+        };
+        /** @enum {string} */
+        RubricStatus: "draft" | "published" | "archived";
+        RubricLevel: {
+            score: number;
+            description: components["schemas"]["LocalizedText"];
+        };
+        RubricCriterion: {
+            key: string;
+            label: components["schemas"]["LocalizedText"];
+            /** Format: uuid */
+            skillId: string;
+            weight: number;
+            levels: components["schemas"]["RubricLevel"][];
+        };
+        Rubric: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            version: number;
+            title: components["schemas"]["LocalizedText"];
+            status: components["schemas"]["RubricStatus"];
+            criteria: components["schemas"]["RubricCriterion"][];
+        };
+        RubricInput: {
+            slug: string;
+            title: components["schemas"]["LocalizedText"];
+            criteria: components["schemas"]["RubricCriterion"][];
+        };
+        RubricPage: {
+            items: components["schemas"]["Rubric"][];
+            nextCursor: string | null;
         };
     };
     responses: {
@@ -129,19 +1134,21 @@ export interface components {
     parameters: {
         /** @description Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h. */
         IdempotencyKey: string;
-        /** @description ETag from the last read. Stale -> 412 precondition_failed. */
+        /** @description ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict. */
         IfMatch: string;
-        /** @description Opaque keyset cursor from next_cursor. Never offsets. */
+        /** @description Opaque keyset cursor from nextCursor. Never offsets. */
         Cursor: string;
         Limit: number;
     };
     requestBodies: never;
     headers: {
-        /** @description Weak validator derived from the row version. */
+        /** @description Strong validator derived from the row version, e.g. "3". */
         ETag: string;
         /** @description Present (true) when the response is a replay of an earlier request. */
         IdempotentReplayed: "true";
         RetryAfter: number;
+        /** @description Public cache directive, e.g. `public, max-age=300, s-maxage=600`. */
+        CacheControl: string;
     };
     pathItems: never;
 }
@@ -196,6 +1203,127 @@ export interface operations {
             };
         };
     };
+    ping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The API process is serving /v1. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    getJwks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current JSON Web Key Set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Jwks"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    exchangeToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExchangeRequest"];
+            };
+        };
+        responses: {
+            /** @description A fresh token pair and the signed-in user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    refreshToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description A rotated token pair. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LogoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Revoked, or already gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -216,6 +1344,817 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMeRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated user. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getBootstrap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The app shell payload. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bootstrap"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createWsTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A fresh ticket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WsTicket"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getStudentProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The student profile. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentProfile"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putStudentProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudentProfileInput"];
+            };
+        };
+        responses: {
+            /** @description The stored profile at its new version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentProfile"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMentorProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mentor profile. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentorProfile"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putMentorProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MentorProfileInput"];
+            };
+        };
+        responses: {
+            /** @description The stored profile at its new version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentorProfile"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    submitMentorApplication: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MentorApplicationInput"];
+            };
+        };
+        responses: {
+            /** @description The queued application. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentorApplication"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMyMentorApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest application. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentorApplication"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMentorApplications: {
+        parameters: {
+            query?: {
+                state?: "submitted" | "approved" | "rejected";
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of applications. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentorApplicationPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    approveMentorApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decided application. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentorApplication"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    rejectMentorApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectRequest"];
+            };
+        };
+        responses: {
+            /** @description The decided application. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentorApplication"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTracks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The published tracks. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listSkills: {
+        parameters: {
+            query?: {
+                trackId?: string;
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of skills. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listJobRoles: {
+        parameters: {
+            query?: {
+                trackId?: string;
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of job roles. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRolePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRoadmaps: {
+        parameters: {
+            query?: {
+                trackId?: string;
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of roadmaps. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapSummaryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getRoadmap: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The published snapshot. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Roadmap"];
+                };
+            };
+            /** @description The client's copy is current. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAdminRoadmaps: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["RoadmapStatus"];
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of roadmap summaries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapAdminPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRoadmap: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoadmapInput"];
+            };
+        };
+        responses: {
+            /** @description The new draft. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapAdmin"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAdminRoadmap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The working copy. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapAdmin"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putAdminRoadmap: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoadmapInput"];
+            };
+        };
+        responses: {
+            /** @description The updated working copy. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapAdmin"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    submitRoadmapReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The roadmap in review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapAdmin"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    publishRoadmap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The published roadmap. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapAdmin"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAdminRubrics: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["RubricStatus"];
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of rubrics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRubric: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RubricInput"];
+            };
+        };
+        responses: {
+            /** @description The new draft. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rubric"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAdminRubric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rubric. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rubric"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putAdminRubric: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RubricInput"];
+            };
+        };
+        responses: {
+            /** @description The updated rubric. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rubric"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    publishRubric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The published rubric. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rubric"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

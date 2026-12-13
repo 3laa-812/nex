@@ -1,3 +1,4 @@
+// Package provider holds the identity module's sign-in provider adapters.
 package provider
 
 import (
@@ -11,6 +12,7 @@ import (
 // provider (Google or email) is wired; tests inject their own.
 type Noop struct{}
 
+// Verify always fails, because no provider is configured.
 func (Noop) Verify(context.Context, string) (app.VerifiedIdentity, error) {
 	return app.VerifiedIdentity{}, errors.New("identity: no provider configured")
 }

@@ -19,8 +19,10 @@ func identityNotMounted() (int, apigen.Problem) {
 	}
 }
 
+// delegIdentity implements the matching API operation.
 func (s *Server) delegIdentity() bool { return s.identity != nil }
 
+// SubmitMentorApplication implements the matching API operation.
 func (s *Server) SubmitMentorApplication(ctx context.Context, r apigen.SubmitMentorApplicationRequestObject) (apigen.SubmitMentorApplicationResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -28,6 +30,8 @@ func (s *Server) SubmitMentorApplication(ctx context.Context, r apigen.SubmitMen
 	}
 	return s.identity.SubmitMentorApplication(ctx, r)
 }
+
+// GetMyMentorApplication implements the matching API operation.
 func (s *Server) GetMyMentorApplication(ctx context.Context, r apigen.GetMyMentorApplicationRequestObject) (apigen.GetMyMentorApplicationResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -35,6 +39,8 @@ func (s *Server) GetMyMentorApplication(ctx context.Context, r apigen.GetMyMento
 	}
 	return s.identity.GetMyMentorApplication(ctx, r)
 }
+
+// ListMentorApplications implements the matching API operation.
 func (s *Server) ListMentorApplications(ctx context.Context, r apigen.ListMentorApplicationsRequestObject) (apigen.ListMentorApplicationsResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -42,6 +48,8 @@ func (s *Server) ListMentorApplications(ctx context.Context, r apigen.ListMentor
 	}
 	return s.identity.ListMentorApplications(ctx, r)
 }
+
+// ApproveMentorApplication implements the matching API operation.
 func (s *Server) ApproveMentorApplication(ctx context.Context, r apigen.ApproveMentorApplicationRequestObject) (apigen.ApproveMentorApplicationResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -49,6 +57,8 @@ func (s *Server) ApproveMentorApplication(ctx context.Context, r apigen.ApproveM
 	}
 	return s.identity.ApproveMentorApplication(ctx, r)
 }
+
+// RejectMentorApplication implements the matching API operation.
 func (s *Server) RejectMentorApplication(ctx context.Context, r apigen.RejectMentorApplicationRequestObject) (apigen.RejectMentorApplicationResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -56,6 +66,8 @@ func (s *Server) RejectMentorApplication(ctx context.Context, r apigen.RejectMen
 	}
 	return s.identity.RejectMentorApplication(ctx, r)
 }
+
+// ExchangeToken implements the matching API operation.
 func (s *Server) ExchangeToken(ctx context.Context, r apigen.ExchangeTokenRequestObject) (apigen.ExchangeTokenResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -63,6 +75,8 @@ func (s *Server) ExchangeToken(ctx context.Context, r apigen.ExchangeTokenReques
 	}
 	return s.identity.ExchangeToken(ctx, r)
 }
+
+// RefreshToken implements the matching API operation.
 func (s *Server) RefreshToken(ctx context.Context, r apigen.RefreshTokenRequestObject) (apigen.RefreshTokenResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -70,6 +84,8 @@ func (s *Server) RefreshToken(ctx context.Context, r apigen.RefreshTokenRequestO
 	}
 	return s.identity.RefreshToken(ctx, r)
 }
+
+// Logout implements the matching API operation.
 func (s *Server) Logout(ctx context.Context, r apigen.LogoutRequestObject) (apigen.LogoutResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -77,6 +93,8 @@ func (s *Server) Logout(ctx context.Context, r apigen.LogoutRequestObject) (apig
 	}
 	return s.identity.Logout(ctx, r)
 }
+
+// UpdateMe implements the matching API operation.
 func (s *Server) UpdateMe(ctx context.Context, r apigen.UpdateMeRequestObject) (apigen.UpdateMeResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -84,6 +102,8 @@ func (s *Server) UpdateMe(ctx context.Context, r apigen.UpdateMeRequestObject) (
 	}
 	return s.identity.UpdateMe(ctx, r)
 }
+
+// GetBootstrap implements the matching API operation.
 func (s *Server) GetBootstrap(ctx context.Context, r apigen.GetBootstrapRequestObject) (apigen.GetBootstrapResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -91,6 +111,17 @@ func (s *Server) GetBootstrap(ctx context.Context, r apigen.GetBootstrapRequestO
 	}
 	return s.identity.GetBootstrap(ctx, r)
 }
+
+// CreateWsTicket implements the matching API operation.
+func (s *Server) CreateWsTicket(ctx context.Context, r apigen.CreateWsTicketRequestObject) (apigen.CreateWsTicketResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.CreateWsTicketdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.CreateWsTicket(ctx, r)
+}
+
+// GetStudentProfile implements the matching API operation.
 func (s *Server) GetStudentProfile(ctx context.Context, r apigen.GetStudentProfileRequestObject) (apigen.GetStudentProfileResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -98,6 +129,8 @@ func (s *Server) GetStudentProfile(ctx context.Context, r apigen.GetStudentProfi
 	}
 	return s.identity.GetStudentProfile(ctx, r)
 }
+
+// PutStudentProfile implements the matching API operation.
 func (s *Server) PutStudentProfile(ctx context.Context, r apigen.PutStudentProfileRequestObject) (apigen.PutStudentProfileResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -105,6 +138,8 @@ func (s *Server) PutStudentProfile(ctx context.Context, r apigen.PutStudentProfi
 	}
 	return s.identity.PutStudentProfile(ctx, r)
 }
+
+// GetMentorProfile implements the matching API operation.
 func (s *Server) GetMentorProfile(ctx context.Context, r apigen.GetMentorProfileRequestObject) (apigen.GetMentorProfileResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -112,6 +147,8 @@ func (s *Server) GetMentorProfile(ctx context.Context, r apigen.GetMentorProfile
 	}
 	return s.identity.GetMentorProfile(ctx, r)
 }
+
+// PutMentorProfile implements the matching API operation.
 func (s *Server) PutMentorProfile(ctx context.Context, r apigen.PutMentorProfileRequestObject) (apigen.PutMentorProfileResponseObject, error) {
 	if !s.delegIdentity() {
 		code, body := identityNotMounted()
@@ -119,6 +156,8 @@ func (s *Server) PutMentorProfile(ctx context.Context, r apigen.PutMentorProfile
 	}
 	return s.identity.PutMentorProfile(ctx, r)
 }
+
+// GetMe implements the matching API operation.
 func (s *Server) GetMe(ctx context.Context, r apigen.GetMeRequestObject) (apigen.GetMeResponseObject, error) {
 	if !s.delegIdentity() {
 		detail := "identity module is not mounted yet"

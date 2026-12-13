@@ -16,6 +16,7 @@ tags:
   - name: ops
   - name: identity
   - name: admin
+  - name: catalog
 paths:
   /healthz:
     get:
@@ -195,6 +196,26 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Bootstrap" }
         "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/ws/ticket:
+    post:
+      tags: [identity]
+      operationId: createWsTicket
+      summary: Mint a single-use WebSocket ticket.
+      description: |
+        The ticket is bound to the caller, is single use and expires after 60
+        seconds. Open `wss://<ws host>/v1?ticket=<ticket>` with it; the socket
+        never carries the access token. A ticket that was already used, or that
+        expired, is rejected.
+      responses:
+        "200":
+          description: A fresh ticket.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WsTicket" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
   /v1/me/student-profile:
@@ -410,6 +431,430 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+
+  /v1/tracks:
+    get:
+      tags: [catalog]
+      operationId: listTracks
+      security: []
+      summary: Published tracks.
+      description: Public and cacheable. Only published tracks, ordered by position.
+      responses:
+        "200":
+          description: The published tracks.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TrackList" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/skills:
+    get:
+      tags: [catalog]
+      operationId: listSkills
+      security: []
+      summary: Skills, optionally filtered by track.
+      description: Public and cacheable. Keyset paginated by slug.
+      parameters:
+        - name: trackId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of skills.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SkillPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/job-roles:
+    get:
+      tags: [catalog]
+      operationId: listJobRoles
+      security: []
+      summary: Job roles with their required skills.
+      description: Public and cacheable. Each role carries its role skills.
+      parameters:
+        - name: trackId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of job roles.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobRolePage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/roadmaps:
+    get:
+      tags: [catalog]
+      operationId: listRoadmaps
+      security: []
+      summary: Published roadmaps.
+      description: Public and cacheable. Only roadmaps with a published version.
+      parameters:
+        - name: trackId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of roadmaps.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoadmapSummaryPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/roadmaps/{id}:
+    get:
+      tags: [catalog]
+      operationId: getRoadmap
+      security: []
+      summary: One published roadmap snapshot.
+      description: |
+        Public and cacheable. Clients always read the published snapshot, never
+        the working tables. ETag is the published version, so a new publish
+        changes it. Send If-None-Match to get 304.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: The published snapshot.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Roadmap" }
+        "304":
+          description: The client's copy is current.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/roadmaps:
+    get:
+      tags: [admin, catalog]
+      operationId: listAdminRoadmaps
+      summary: Working copies of every roadmap.
+      description: Admin only. Every state, newest first, keyset paginated.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/RoadmapStatus" }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of roadmap summaries.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoadmapAdminPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [admin, catalog]
+      operationId: createRoadmap
+      summary: Create a roadmap draft.
+      description: Admin only. The roadmap starts in state draft, never published.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoadmapInput" }
+      responses:
+        "201":
+          description: The new draft.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoadmapAdmin" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/roadmaps/{id}:
+    get:
+      tags: [admin, catalog]
+      operationId: getAdminRoadmap
+      summary: One roadmap working copy.
+      description: Admin only. Includes stages, topics and review state.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The working copy.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoadmapAdmin" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [admin, catalog]
+      operationId: putAdminRoadmap
+      summary: Replace a roadmap working copy.
+      description: |
+        Admin only. Full replacement of stages and topics. A topic that keeps
+        its id keeps it across versions. Send If-Match; a stale version is 412
+        version_conflict. A published roadmap edited here goes back to draft as
+        a new working copy; the published snapshot stays untouched.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoadmapInput" }
+      responses:
+        "200":
+          description: The updated working copy.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoadmapAdmin" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "412": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/roadmaps/{id}/submit-review:
+    post:
+      tags: [admin, catalog]
+      operationId: submitRoadmapReview
+      summary: Send a roadmap draft to review.
+      description: |
+        Admin only. draft -> review and records the reviewing mentor. A second
+        submit is 409 invalid_state.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubmitReviewRequest" }
+      responses:
+        "200":
+          description: The roadmap in review.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoadmapAdmin" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/roadmaps/{id}/publish:
+    post:
+      tags: [admin, catalog]
+      operationId: publishRoadmap
+      summary: Publish a roadmap.
+      description: |
+        Admin only. Every stage needs a topic, every topic needs a title, an
+        outcome, estMinutes and at least one skill, and the review must be
+        recorded. Otherwise 409 publish_blocked with the failing checks. Writes
+        an immutable snapshot, increments the version and emits
+        roadmap.published.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The published roadmap.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoadmapAdmin" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/rubrics:
+    get:
+      tags: [admin, catalog]
+      operationId: listAdminRubrics
+      summary: Rubric versions.
+      description: Admin only, newest first, keyset paginated.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/RubricStatus" }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of rubrics.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RubricPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [admin, catalog]
+      operationId: createRubric
+      summary: Create a rubric draft.
+      description: Admin only. Criteria are validated on write; publish checks are stricter.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RubricInput" }
+      responses:
+        "201":
+          description: The new draft.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rubric" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/rubrics/{id}:
+    get:
+      tags: [admin, catalog]
+      operationId: getAdminRubric
+      summary: One rubric version.
+      description: Admin only.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The rubric.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rubric" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [admin, catalog]
+      operationId: putAdminRubric
+      summary: Replace a rubric draft.
+      description: Admin only. A published rubric is immutable, so it is 409 invalid_state.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RubricInput" }
+      responses:
+        "200":
+          description: The updated rubric.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rubric" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "412": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/rubrics/{id}/publish:
+    post:
+      tags: [admin, catalog]
+      operationId: publishRubric
+      summary: Publish a rubric.
+      description: |
+        Admin only. Every criterion needs all four score descriptions (0..3),
+        else 409 publish_blocked. A published rubric never changes again.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The published rubric.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rubric" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -449,6 +894,9 @@ components:
       schema: { type: string, enum: ["true"] }
     RetryAfter:
       schema: { type: integer }
+    CacheControl:
+      description: Public cache directive, e.g. `public, max-age=300, s-maxage=600`.
+      schema: { type: string }
   responses:
     Problem:
       description: RFC 9457 problem details.
@@ -559,6 +1007,15 @@ components:
         unreadCount: { type: integer }
         syncCursor: { type: integer, format: int64 }
         onboardingDone: { type: boolean }
+    WsTicket:
+      type: object
+      required: [ticket, expiresAt]
+      properties:
+        ticket:
+          type: string
+          minLength: 1
+          description: Opaque one-time value; send it as the `ticket` query parameter.
+        expiresAt: { type: string, format: date-time }
     UpdateMeRequest:
       type: object
       minProperties: 1
@@ -792,5 +1249,340 @@ components:
       required: [reason]
       properties:
         reason: { type: string, minLength: 1, maxLength: 500 }
+
+    LocalizedText:
+      type: object
+      description: Authored content in both supported languages.
+      required: [ar, en]
+      properties:
+        ar: { type: string }
+        en: { type: string }
+
+    TrackFamily:
+      type: string
+      enum: [software, engineering_other]
+    Track:
+      type: object
+      required: [id, slug, name, family, position]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { $ref: "#/components/schemas/LocalizedText" }
+        family: { $ref: "#/components/schemas/TrackFamily" }
+        position: { type: integer }
+    TrackList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Track" }
+
+    Skill:
+      type: object
+      required: [id, trackId, slug, name, description]
+      properties:
+        id: { type: string, format: uuid }
+        trackId: { type: string, format: uuid }
+        slug: { type: string }
+        name: { $ref: "#/components/schemas/LocalizedText" }
+        description: { $ref: "#/components/schemas/LocalizedText" }
+    SkillPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Skill" }
+        nextCursor: { type: [string, "null"] }
+
+    RoleSkill:
+      type: object
+      required: [skillId, requiredLevel, weight]
+      properties:
+        skillId: { type: string, format: uuid }
+        requiredLevel:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: 1 aware, 2 working, 3 strong, 4 expert.
+        weight:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Importance of this skill for the role.
+    JobRole:
+      type: object
+      required: [id, trackId, slug, name, level, skills]
+      properties:
+        id: { type: string, format: uuid }
+        trackId: { type: string, format: uuid }
+        slug: { type: string }
+        name: { $ref: "#/components/schemas/LocalizedText" }
+        level:
+          type: string
+          enum: [junior, mid]
+        skills:
+          type: array
+          items: { $ref: "#/components/schemas/RoleSkill" }
+    JobRolePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/JobRole" }
+        nextCursor: { type: [string, "null"] }
+
+    TopicResource:
+      type: object
+      required: [title, url]
+      properties:
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        url: { type: string, format: uri }
+    RoadmapTopic:
+      type: object
+      required: [id, position, title, description, outcome, skillIds, resources]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer, minimum: 0 }
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        description: { $ref: "#/components/schemas/LocalizedText" }
+        outcome: { $ref: "#/components/schemas/LocalizedText" }
+        estMinutes: { type: [integer, "null"], minimum: 1 }
+        skillIds:
+          type: array
+          items: { type: string, format: uuid }
+        resources:
+          type: array
+          items: { $ref: "#/components/schemas/TopicResource" }
+    RoadmapStage:
+      type: object
+      required: [id, position, title, topics]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer, minimum: 0 }
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        topics:
+          type: array
+          items: { $ref: "#/components/schemas/RoadmapTopic" }
+    RoadmapSummary:
+      type: object
+      required: [id, trackId, slug, title, summary, version, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        trackId: { type: string, format: uuid }
+        slug: { type: string }
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        summary: { $ref: "#/components/schemas/LocalizedText" }
+        version:
+          type: integer
+          minimum: 1
+          description: Published version served to clients.
+        reviewExpiresAt:
+          type: [string, "null"]
+          format: date-time
+          description: Publish time plus six months. Past this date the roadmap needs re-review but stays visible.
+        updatedAt: { type: string, format: date-time }
+    RoadmapSummaryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/RoadmapSummary" }
+        nextCursor: { type: [string, "null"] }
+
+    Roadmap:
+      type: object
+      description: The immutable published snapshot.
+      required: [id, trackId, slug, title, summary, version, stages, publishedAt]
+      properties:
+        id: { type: string, format: uuid }
+        trackId: { type: string, format: uuid }
+        slug: { type: string }
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        summary: { $ref: "#/components/schemas/LocalizedText" }
+        version: { type: integer, minimum: 1 }
+        stages:
+          type: array
+          items: { $ref: "#/components/schemas/RoadmapStage" }
+        publishedAt: { type: string, format: date-time }
+        reviewExpiresAt: { type: [string, "null"], format: date-time }
+
+    RoadmapStatus:
+      type: string
+      enum: [draft, review, published, archived]
+    AdvisorLevel:
+      type: string
+      enum: [beginner, some, intermediate]
+    AdvisorMeta:
+      type: object
+      description: Inputs the rules-based roadmap advisor matches against.
+      properties:
+        levels:
+          type: array
+          items: { $ref: "#/components/schemas/AdvisorLevel" }
+        goals:
+          type: array
+          items: { $ref: "#/components/schemas/Goal" }
+        weeklyHoursMin: { type: integer, minimum: 0 }
+        weeklyHoursIdeal: { type: integer, minimum: 0 }
+    RoadmapTopicInput:
+      type: object
+      required: [position, title]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Omit for a new topic. Keep it to preserve the topic id across versions.
+        position: { type: integer, minimum: 0 }
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        description: { $ref: "#/components/schemas/LocalizedText" }
+        outcome: { $ref: "#/components/schemas/LocalizedText" }
+        estMinutes: { type: [integer, "null"], minimum: 1 }
+        skillIds:
+          type: array
+          items: { type: string, format: uuid }
+        resources:
+          type: array
+          items: { $ref: "#/components/schemas/TopicResource" }
+    RoadmapStageInput:
+      type: object
+      required: [position, title, topics]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer, minimum: 0 }
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        topics:
+          type: array
+          items: { $ref: "#/components/schemas/RoadmapTopicInput" }
+    RoadmapInput:
+      type: object
+      required: [trackId, slug, title, stages]
+      properties:
+        trackId: { type: string, format: uuid }
+        slug:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          maxLength: 80
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        summary: { $ref: "#/components/schemas/LocalizedText" }
+        advisorMeta: { $ref: "#/components/schemas/AdvisorMeta" }
+        stages:
+          type: array
+          items: { $ref: "#/components/schemas/RoadmapStageInput" }
+    RoadmapAdmin:
+      type: object
+      required:
+        [id, trackId, slug, title, status, currentVersion, version, stages, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        trackId: { type: string, format: uuid }
+        slug: { type: string }
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        summary: { $ref: "#/components/schemas/LocalizedText" }
+        advisorMeta: { $ref: "#/components/schemas/AdvisorMeta" }
+        status: { $ref: "#/components/schemas/RoadmapStatus" }
+        currentVersion:
+          type: integer
+          minimum: 0
+          description: Last published version, 0 when never published.
+        version:
+          type: integer
+          minimum: 1
+          description: Working copy version for If-Match.
+        reviewedBy: { type: [string, "null"], format: uuid }
+        reviewedAt: { type: [string, "null"], format: date-time }
+        reviewExpiresAt: { type: [string, "null"], format: date-time }
+        stages:
+          type: array
+          items: { $ref: "#/components/schemas/RoadmapStage" }
+        updatedAt: { type: string, format: date-time }
+    RoadmapAdminSummary:
+      type: object
+      required: [id, trackId, slug, title, status, currentVersion, version, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        trackId: { type: string, format: uuid }
+        slug: { type: string }
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        status: { $ref: "#/components/schemas/RoadmapStatus" }
+        currentVersion: { type: integer, minimum: 0 }
+        version: { type: integer, minimum: 1 }
+        updatedAt: { type: string, format: date-time }
+    RoadmapAdminPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/RoadmapAdminSummary" }
+        nextCursor: { type: [string, "null"] }
+    SubmitReviewRequest:
+      type: object
+      required: [reviewedBy]
+      properties:
+        reviewedBy:
+          type: string
+          format: uuid
+          description: A user with the mentor role and a published mentor profile.
+
+    RubricStatus:
+      type: string
+      enum: [draft, published, archived]
+    RubricLevel:
+      type: object
+      required: [score, description]
+      properties:
+        score: { type: integer, minimum: 0, maximum: 3 }
+        description: { $ref: "#/components/schemas/LocalizedText" }
+    RubricCriterion:
+      type: object
+      required: [key, label, skillId, weight, levels]
+      properties:
+        key:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{1,39}$"
+        label: { $ref: "#/components/schemas/LocalizedText" }
+        skillId: { type: string, format: uuid }
+        weight: { type: integer, minimum: 1, maximum: 5 }
+        levels:
+          type: array
+          maxItems: 4
+          items: { $ref: "#/components/schemas/RubricLevel" }
+    Rubric:
+      type: object
+      required: [id, slug, version, title, status, criteria]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        version: { type: integer, minimum: 1 }
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        status: { $ref: "#/components/schemas/RubricStatus" }
+        criteria:
+          type: array
+          items: { $ref: "#/components/schemas/RubricCriterion" }
+    RubricInput:
+      type: object
+      required: [slug, title, criteria]
+      properties:
+        slug:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          maxLength: 80
+        title: { $ref: "#/components/schemas/LocalizedText" }
+        criteria:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/RubricCriterion" }
+    RubricPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Rubric" }
+        nextCursor: { type: [string, "null"] }
 security:
   - bearerAuth: []

@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/3laa-812/nex/backend/internal/modules/identity/domain"
+	"github.com/3laa-812/nex/backend/internal/platform/apperr"
 	"github.com/3laa-812/nex/backend/internal/platform/auth"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
 )
@@ -49,7 +50,10 @@ func (s *Service) Exchange(ctx context.Context, cmd ExchangeCommand) (Session, e
 	// transaction opens (backend design §7: no network call inside a tx).
 	identity, err := s.provider.Verify(ctx, cmd.Proof)
 	if err != nil {
-		return Session{}, Translate(fmt.Errorf("identity: verify proof: %w", err))
+		// A proof the provider does not accept is a failed sign-in, not a
+		// server fault, so it stays a 401 (docs/BE/04-api-contract.md §2).
+		return Session{}, apperr.Wrap(apperr.KindUnauthorized, CodeInvalidProof,
+			"The sign-in proof was rejected.", fmt.Errorf("identity: verify proof: %w", err))
 	}
 	if identity.Subject == "" {
 		return Session{}, Translate(domain.ErrIdentitySubjectEmpty)

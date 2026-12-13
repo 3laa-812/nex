@@ -4,31 +4,42 @@ package main
 import (
 	"context"
 	"crypto/ed25519"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
+	cataloghttp "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/http"
+	catalogpg "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/postgres"
+	catalogapp "github.com/3laa-812/nex/backend/internal/modules/catalog/app"
 	identityhttp "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/http"
 	identitypg "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/postgres"
 	identityprovider "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/provider"
 	identityapp "github.com/3laa-812/nex/backend/internal/modules/identity/app"
+	identitydomain "github.com/3laa-812/nex/backend/internal/modules/identity/domain"
 	"github.com/3laa-812/nex/backend/internal/platform/api"
 	apigen "github.com/3laa-812/nex/backend/internal/platform/api/gen"
+	"github.com/3laa-812/nex/backend/internal/platform/apperr"
 	"github.com/3laa-812/nex/backend/internal/platform/auth"
 	"github.com/3laa-812/nex/backend/internal/platform/clock"
 	"github.com/3laa-812/nex/backend/internal/platform/config"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
+	"github.com/3laa-812/nex/backend/internal/platform/flags"
 	"github.com/3laa-812/nex/backend/internal/platform/httpx"
+	"github.com/3laa-812/nex/backend/internal/platform/idempotency"
 	"github.com/3laa-812/nex/backend/internal/platform/ids"
 	"github.com/3laa-812/nex/backend/internal/platform/obs"
 	"github.com/3laa-812/nex/backend/internal/platform/ratelimit"
 	procrun "github.com/3laa-812/nex/backend/internal/platform/run"
+	"github.com/3laa-812/nex/backend/internal/platform/wsticket"
 )
 
 func main() {
@@ -90,49 +101,85 @@ func run() error {
 		return fmt.Errorf("api: auth verifier: %w", err)
 	}
 
+	redisClient := newRedisClient(cfg, log)
+	defer func() {
+		if redisClient != nil {
+			_ = redisClient.Close()
+		}
+	}()
+	limiter, err := newLimiter(cfg, log, redisClient)
+	if err != nil {
+		return err
+	}
+
+	// Flags are read from a snapshot that is refreshed in the background, so a
+	// flag check never touches the database on the request path.
+	flagManager := flags.NewManager(flags.NewPostgres(pool), flags.DefaultRefresh, log)
+	var ticketIssuer *wsticket.Issuer
+	if redisClient != nil {
+		ticketIssuer = wsticket.NewIssuer(wsticket.NewRedisStore(redisClient), clock.System{})
+	}
+
 	txRunner := db.NewRunner(pool)
 	store := identitypg.New()
 	idSvc, err := identityapp.New(identityapp.Deps{
-		Tx:       txRunner,
-		Users:    store.Users,
-		Roles:    store.Roles,
-		Tokens:   store.Tokens,
-		Profiles: store.Profiles,
-		Apps:     store.Applications,
-		Events:   identitypg.NewEventAppender(),
-		Signer:   signer,
-		Provider: identityprovider.Noop{},
-		Audit:    identitypg.NewAuditor(),
-		Clock:    clock.System{},
-		IDs:      ids.V7{},
-		Config:   identityapp.Config{},
-		Log:      log,
+		Tx:        txRunner,
+		Users:     store.Users,
+		Roles:     store.Roles,
+		Tokens:    store.Tokens,
+		Profiles:  store.Profiles,
+		Apps:      store.Applications,
+		Events:    identitypg.NewEventAppender(),
+		Signer:    signer,
+		Provider:  identityprovider.Noop{},
+		Audit:     identitypg.NewAuditor(),
+		Flags:     flagResolver{manager: flagManager},
+		WSTickets: ticketAdapter{issuer: ticketIssuer},
+		Clock:     clock.System{},
+		IDs:       ids.V7{},
+		Config:    identityapp.Config{},
+		Log:       log,
 	})
 	if err != nil {
 		return fmt.Errorf("api: identity service: %w", err)
 	}
 	idHandler := identityhttp.New(log, idSvc)
 
-	limiter, redisClient, err := newLimiter(cfg, log)
-	if err != nil {
-		return err
-	}
-	if redisClient != nil {
-		defer func() { _ = redisClient.Close() }()
-	}
+	// The catalog public reads share the api's transaction runner and keep a
+	// short in-process cache, so a hot roadmap read never touches Postgres.
+	catalogStore := catalogpg.New()
+	catalogSvc := catalogapp.New(catalogapp.Deps{
+		Tx:            txRunner,
+		Tracks:        catalogStore.Tracks,
+		Skills:        catalogStore.Skills,
+		Roles:         catalogStore.Roles,
+		Roadmaps:      catalogStore.Roadmaps,
+		AdminRoadmaps: catalogStore.Roadmaps,
+		Rubrics:       catalogStore.Rubrics,
+		RubricWriter:  catalogStore.Rubrics,
+		Events:        catalogpg.NewEventAppender(),
+		Reviewers:     reviewerDirectory{svc: idSvc},
+		Clock:         clock.System{},
+		IDs:           ids.V7{},
+	})
+	catalogHandler := cataloghttp.New(log, catalogSvc)
 
 	ready := &httpx.Readiness{}
 	deps := map[string]httpx.Pinger{"postgres": pool}
 	if redisClient != nil {
 		deps["redis"] = redisPinger{client: redisClient}
 	}
+	// Retried admin creates replay their first response instead of creating a
+	// second draft.
+	idemStore := idempotency.NewStore(pool, 0)
 	return procrun.Notify(log, ready, cfg.ShutdownTimeout, func(ctx context.Context) error {
-		srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler))
+		_ = flagManager.Start(ctx)
+		srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler, catalogHandler, idemStore))
 		return httpx.Serve(ctx, log, srv, ready, cfg.ShutdownTimeout)
 	})
 }
 
-func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler) http.Handler {
+func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler, catalogHandler *cataloghttp.Handler, idem *idempotency.Store) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(httpx.Recoverer(log))
@@ -149,21 +196,42 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 		r.Use(httpx.SkipPaths(ratelimit.Middleware(limiter, ipPolicy, log), "/healthz", "/readyz", "/metrics"))
 	}
 
-	r.Handle("/metrics", tel.Handler())
-
+	// chi requires every middleware before the first route, so the auth gate
+	// and the metrics route stay in this order. Under the auth gate, the admin
+	// CMS adds a role gate, and its two create routes add idempotent replay.
 	authMW := auth.Middleware(verifier)
+	adminMW := auth.RequireRoles("admin")
+	var idemMW func(http.Handler) http.Handler
+	if idem != nil {
+		idemMW = idempotency.Middleware(idem, log)
+	}
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if isPublicPath(r.URL.Path) {
 				next.ServeHTTP(w, r)
 				return
 			}
-			authMW(next).ServeHTTP(w, r)
+			authMW(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if !strings.HasPrefix(r.URL.Path, "/v1/admin/") {
+					next.ServeHTTP(w, r)
+					return
+				}
+				adminMW(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if idemMW != nil && isAdminCreate(r) {
+						idemMW(next).ServeHTTP(w, r)
+						return
+					}
+					next.ServeHTTP(w, r)
+				})).ServeHTTP(w, r)
+			})).ServeHTTP(w, r)
 		})
 	})
 
+	r.Handle("/metrics", tel.Handler())
+
 	srv := api.NewServer(log, ready, deps, jwks)
 	srv.SetIdentity(idHandler)
+	srv.SetCatalog(catalogHandler)
 	srv.Mount(r)
 
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
@@ -172,28 +240,91 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 	return r
 }
 
+// isAdminCreate reports the admin routes that carry an Idempotency-Key. A
+// retried create must not write a second draft.
+func isAdminCreate(r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		return false
+	}
+	switch r.URL.Path {
+	case "/v1/admin/roadmaps", "/v1/admin/rubrics":
+		return true
+	default:
+		return false
+	}
+}
+
+// reviewerDirectory adapts the identity module's mentor profile read to the
+// catalog ReviewerDirectory port. A roadmap reviewer must be a mentor with an
+// approved (published) profile.
+type reviewerDirectory struct{ svc *identityapp.Service }
+
+// HasPublishedMentorProfile implements the catalog port.
+func (d reviewerDirectory) HasPublishedMentorProfile(ctx context.Context, userID uuid.UUID) (bool, error) {
+	view, err := d.svc.GetMentorProfile(ctx, userID)
+	if err != nil {
+		var ae *apperr.Error
+		if errors.As(err, &ae) && ae.Kind == apperr.KindNotFound {
+			return false, nil
+		}
+		return false, err
+	}
+	return view.Profile.Status == identitydomain.MentorApproved, nil
+}
+
 // redisPinger adapts the Redis client to httpx.Pinger for /readyz.
 type redisPinger struct{ client *redis.Client }
 
 func (p redisPinger) Ping(ctx context.Context) error { return p.client.Ping(ctx).Err() }
 
-// newLimiter builds the Redis limiter with an in-process fallback. With rate
-// limiting disabled it returns nil, and no middleware is mounted.
-func newLimiter(cfg config.Config, log *slog.Logger) (ratelimit.Limiter, *redis.Client, error) {
-	if !cfg.RateLimitEnabled {
-		log.Warn("ratelimit: disabled by NEX_RATE_LIMIT_ENABLED")
-		return nil, nil, nil
+// flagResolver adapts the flags manager to the identity module's Flags port.
+type flagResolver struct{ manager *flags.Manager }
+
+func (f flagResolver) Resolve(ctx context.Context, userID uuid.UUID, roles []string, locale string) map[string]bool {
+	return f.manager.Resolve(ctx, flags.Subject{UserID: userID.String(), Roles: roles, Locale: locale})
+}
+
+// ticketAdapter adapts the platform wsticket issuer to the identity port.
+type ticketAdapter struct{ issuer *wsticket.Issuer }
+
+func (t ticketAdapter) Issue(ctx context.Context, userID uuid.UUID) (string, time.Time, error) {
+	if t.issuer == nil {
+		return "", time.Time{}, errors.New("api: ws tickets need redis")
 	}
+	ticket, err := t.issuer.Issue(ctx, wsticket.Claim{UserID: userID})
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return ticket.Value, ticket.ExpiresAt, nil
+}
+
+// newRedisClient returns the shared client. A failed ping is a warning only:
+// the limiter falls back in process, and the ws ticket route answers 503.
+func newRedisClient(cfg config.Config, log *slog.Logger) *redis.Client {
 	opts, err := redis.ParseURL(cfg.RedisURL)
 	if err != nil {
-		return nil, nil, fmt.Errorf("api: redis url: %w", err)
+		log.Warn("redis: bad url, connection features will fail", "err", err)
+		return nil
 	}
 	client := redis.NewClient(opts)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	if err := client.Ping(ctx).Err(); err != nil {
-		// Keep serving: the guarded limiter falls back to in-process buckets.
-		log.Warn("ratelimit: redis is not reachable, using the in-process fallback", "err", err)
+		log.Warn("redis: not reachable, using in-process fallbacks", "err", err)
+	}
+	return client
+}
+
+// newLimiter builds the Redis limiter with an in-process fallback. With rate
+// limiting disabled it returns nil, and no middleware is mounted.
+func newLimiter(cfg config.Config, log *slog.Logger, client *redis.Client) (ratelimit.Limiter, error) {
+	if !cfg.RateLimitEnabled {
+		log.Warn("ratelimit: disabled by NEX_RATE_LIMIT_ENABLED")
+		return nil, nil
+	}
+	if client == nil {
+		log.Warn("ratelimit: no redis client, using the in-process limiter")
+		return ratelimit.NewMemory(10_000, nil), nil
 	}
 	guarded := &ratelimit.Guarded{
 		Primary:  ratelimit.NewRedis(client, nil),
@@ -202,7 +333,7 @@ func newLimiter(cfg config.Config, log *slog.Logger) (ratelimit.Limiter, *redis.
 			log.Debug("ratelimit: redis check failed, using fallback", "err", err)
 		},
 	}
-	return guarded, client, nil
+	return guarded, nil
 }
 
 // authPublicKeys loads the signing key and returns the verification keys to
@@ -252,8 +383,13 @@ func isPublicPath(p string) bool {
 	switch p {
 	case "/healthz", "/readyz", "/metrics", "/v1/ping", "/.well-known/jwks.json":
 		return true
+	case "/v1/auth/exchange", "/v1/auth/refresh":
+		return true
+	case "/v1/tracks", "/v1/skills", "/v1/job-roles", "/v1/roadmaps":
+		return true
 	}
-	if p == "/v1/auth/exchange" || p == "/v1/auth/refresh" {
+	// A single published roadmap is public too.
+	if rest, ok := strings.CutPrefix(p, "/v1/roadmaps/"); ok && rest != "" && !strings.Contains(rest, "/") {
 		return true
 	}
 	return false

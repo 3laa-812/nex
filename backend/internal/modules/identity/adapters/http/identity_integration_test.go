@@ -50,6 +50,13 @@ func (testProvider) Verify(_ context.Context, proof string) (identityapp.Verifie
 	}, nil
 }
 
+// testTickets mints a fixed ticket, so the HTTP shape is tested without Redis.
+type testTickets struct{}
+
+func (testTickets) Issue(_ context.Context, _ uuid.UUID) (string, time.Time, error) {
+	return "test-ticket", time.Now().UTC().Add(time.Minute), nil
+}
+
 func newTestServer(t *testing.T) (*httptest.Server, *identityapp.Service) {
 	t.Helper()
 	pool := testkit.NewPostgres(t)
@@ -73,18 +80,19 @@ func newTestServer(t *testing.T) (*httptest.Server, *identityapp.Service) {
 	require.NoError(t, err)
 
 	svc, err := identityapp.New(identityapp.Deps{
-		Tx:       txRunner,
-		Users:    store.Users,
-		Roles:    store.Roles,
-		Tokens:   store.Tokens,
-		Profiles: store.Profiles,
-		Apps:     store.Applications,
-		Events:   identitypg.NewEventAppender(),
-		Signer:   signer,
-		Provider: testProvider{},
-		Audit:    identitypg.NewAuditor(),
-		Clock:    clock.System{},
-		IDs:      ids.V7{},
+		Tx:        txRunner,
+		Users:     store.Users,
+		Roles:     store.Roles,
+		Tokens:    store.Tokens,
+		Profiles:  store.Profiles,
+		Apps:      store.Applications,
+		Events:    identitypg.NewEventAppender(),
+		Signer:    signer,
+		Provider:  testProvider{},
+		Audit:     identitypg.NewAuditor(),
+		WSTickets: testTickets{},
+		Clock:     clock.System{},
+		IDs:       ids.V7{},
 	})
 	require.NoError(t, err)
 
@@ -201,6 +209,85 @@ func TestIdentityProfileETag(t *testing.T) {
 
 	r3, _ := doJSON(t, client, "PUT", ts.URL+"/v1/me/student-profile", reqBody, tp.AccessToken, map[string]string{"If-Match": etag})
 	require.Equal(t, 412, r3.StatusCode)
+}
+
+func TestIdentityBootstrapAndHandle(t *testing.T) {
+	ts, _ := newTestServer(t)
+	client := ts.Client()
+
+	_, body := doJSON(t, client, "POST", ts.URL+"/v1/auth/exchange", map[string]string{
+		"idToken": "email:carol@example.com:Carol",
+	}, "", nil)
+	var tp struct {
+		AccessToken string `json:"accessToken"`
+	}
+	require.NoError(t, json.Unmarshal(body, &tp))
+
+	resp, body := doJSON(t, client, "GET", ts.URL+"/v1/me/bootstrap", nil, tp.AccessToken, nil)
+	require.Equal(t, 200, resp.StatusCode)
+	var boot struct {
+		User           map[string]any `json:"user"`
+		OnboardingDone bool           `json:"onboardingDone"`
+		UnreadCount    int            `json:"unreadCount"`
+		SyncCursor     int64          `json:"syncCursor"`
+	}
+	require.NoError(t, json.Unmarshal(body, &boot))
+	require.False(t, boot.OnboardingDone, "a new student still owes onboarding")
+	require.NotNil(t, boot.User["flags"])
+
+	resp, body = doJSON(t, client, "PATCH", ts.URL+"/v1/me", map[string]any{
+		"displayName": "Carol B",
+		"handle":      "carol-b",
+	}, tp.AccessToken, nil)
+	require.Equal(t, 200, resp.StatusCode)
+	require.Contains(t, string(body), "carol-b")
+
+	// The 30-day window: a second change inside it is refused.
+	resp, body = doJSON(t, client, "PATCH", ts.URL+"/v1/me", map[string]any{
+		"handle": "carol-c",
+	}, tp.AccessToken, nil)
+	require.Equal(t, 409, resp.StatusCode)
+	require.Contains(t, string(body), "handle_locked")
+
+	// Finishing onboarding flips the bootstrap flag.
+	resp, _ = doJSON(t, client, "PUT", ts.URL+"/v1/me/student-profile", map[string]any{
+		"university":     "Cairo University",
+		"studyYear":      3,
+		"goal":           "job",
+		"onboardingDone": true,
+	}, tp.AccessToken, map[string]string{"If-Match": `"0"`})
+	require.Equal(t, 200, resp.StatusCode)
+
+	resp, body = doJSON(t, client, "GET", ts.URL+"/v1/me/bootstrap", nil, tp.AccessToken, nil)
+	require.Equal(t, 200, resp.StatusCode)
+	require.NoError(t, json.Unmarshal(body, &boot))
+	require.True(t, boot.OnboardingDone)
+}
+
+func TestIdentityWsTicket(t *testing.T) {
+	ts, _ := newTestServer(t)
+	client := ts.Client()
+
+	_, body := doJSON(t, client, "POST", ts.URL+"/v1/auth/exchange", map[string]string{
+		"idToken": "email:dave@example.com:Dave",
+	}, "", nil)
+	var tp struct {
+		AccessToken string `json:"accessToken"`
+	}
+	require.NoError(t, json.Unmarshal(body, &tp))
+
+	resp, body := doJSON(t, client, "POST", ts.URL+"/v1/ws/ticket", nil, tp.AccessToken, nil)
+	require.Equal(t, 200, resp.StatusCode)
+	var ticket struct {
+		Ticket    string `json:"ticket"`
+		ExpiresAt string `json:"expiresAt"`
+	}
+	require.NoError(t, json.Unmarshal(body, &ticket))
+	require.Equal(t, "test-ticket", ticket.Ticket)
+	require.NotEmpty(t, ticket.ExpiresAt)
+
+	resp, _ = doJSON(t, client, "POST", ts.URL+"/v1/ws/ticket", nil, "", nil)
+	require.Equal(t, 401, resp.StatusCode)
 }
 
 func TestIdentityMentorApplicationCursor(t *testing.T) {

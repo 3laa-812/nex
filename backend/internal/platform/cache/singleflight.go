@@ -44,14 +44,14 @@ type Cache[T any] struct {
 	loadTimeout time.Duration
 }
 
-// CacheOptions configure a Cache.
-type CacheOptions struct {
+// Options configure a Cache.
+type Options struct {
 	LocalOptions
 	LoadTimeout time.Duration
 }
 
 // NewCache builds a Cache.
-func NewCache[T any](opts CacheOptions) *Cache[T] {
+func NewCache[T any](opts Options) *Cache[T] {
 	if opts.LoadTimeout <= 0 {
 		opts.LoadTimeout = 3 * time.Second
 	}

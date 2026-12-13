@@ -95,6 +95,12 @@ type Event struct {
 	TraceID     string
 }
 
+// WSTicketIssuer mints single-use realtime tickets. The platform wsticket
+// issuer implements it over Redis.
+type WSTicketIssuer interface {
+	Issue(ctx context.Context, userID uuid.UUID) (ticket string, expiresAt time.Time, err error)
+}
+
 // Clock is the time source. Use cases never call time.Now.
 type Clock interface {
 	Now() time.Time

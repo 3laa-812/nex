@@ -1,4 +1,4 @@
-package domain_test
+package domain
 
 import (
 	"errors"
@@ -6,14 +6,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/3laa-812/nex/backend/internal/modules/identity/domain"
 )
 
 func TestRefreshTokenUsable(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
-	base := func() domain.RefreshToken {
-		return domain.RefreshToken{
+	base := func() RefreshToken {
+		return RefreshToken{
 			ID:        uuid.Must(uuid.NewV7()),
 			UserID:    uuid.Must(uuid.NewV7()),
 			FamilyID:  uuid.Must(uuid.NewV7()),
@@ -25,16 +23,16 @@ func TestRefreshTokenUsable(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		mutate  func(*domain.RefreshToken)
+		mutate  func(*RefreshToken)
 		wantErr error
 	}{
-		{"fresh token", func(*domain.RefreshToken) {}, nil},
-		{"expired", func(t *domain.RefreshToken) { t.ExpiresAt = now.Add(-time.Second) }, domain.ErrTokenExpired},
-		{"expires exactly now", func(t *domain.RefreshToken) { t.ExpiresAt = now }, domain.ErrTokenExpired},
-		{"revoked", func(t *domain.RefreshToken) {
+		{"fresh token", func(*RefreshToken) {}, nil},
+		{"expired", func(t *RefreshToken) { t.ExpiresAt = now.Add(-time.Second) }, ErrTokenExpired},
+		{"expires exactly now", func(t *RefreshToken) { t.ExpiresAt = now }, ErrTokenExpired},
+		{"revoked", func(t *RefreshToken) {
 			at := now.Add(-time.Minute)
 			t.RevokedAt = &at
-		}, domain.ErrTokenRevoked},
+		}, ErrTokenRevoked},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -57,17 +55,17 @@ func TestClassifyReuse(t *testing.T) {
 	tests := []struct {
 		name string
 		used *time.Time
-		want domain.ReuseVerdict
+		want ReuseVerdict
 	}{
-		{"used a second ago is a retry", usedAt(-time.Second), domain.ReuseGrace},
-		{"used inside the grace window is a retry", usedAt(-domain.RefreshGraceWindow + time.Second), domain.ReuseGrace},
-		{"used exactly at the window edge is theft", usedAt(-domain.RefreshGraceWindow), domain.ReuseTheft},
-		{"used yesterday is theft", usedAt(-24 * time.Hour), domain.ReuseTheft},
-		{"never used is theft by definition", nil, domain.ReuseTheft},
+		{"used a second ago is a retry", usedAt(-time.Second), ReuseGrace},
+		{"used inside the grace window is a retry", usedAt(-RefreshGraceWindow + time.Second), ReuseGrace},
+		{"used exactly at the window edge is theft", usedAt(-RefreshGraceWindow), ReuseTheft},
+		{"used yesterday is theft", usedAt(-24 * time.Hour), ReuseTheft},
+		{"never used is theft by definition", nil, ReuseTheft},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := domain.ClassifyReuse(domain.RefreshToken{UsedAt: tc.used}, now)
+			got := ClassifyReuse(RefreshToken{UsedAt: tc.used}, now)
 			if got != tc.want {
 				t.Fatalf("verdict = %v, want %v", got, tc.want)
 			}
@@ -81,10 +79,10 @@ func TestRefreshTokenRotation(t *testing.T) {
 	familyID := uuid.Must(uuid.NewV7())
 	agent := "Mozilla/5.0"
 
-	current := domain.NewRefreshToken(uuid.Must(uuid.NewV7()), userID, familyID, []byte("hash-1"), now, &agent)
+	current := NewRefreshToken(uuid.Must(uuid.NewV7()), userID, familyID, []byte("hash-1"), now, &agent)
 
-	if !current.ExpiresAt.Equal(now.Add(domain.RefreshTokenTTL)) {
-		t.Fatalf("expiry = %s, want %s", current.ExpiresAt, now.Add(domain.RefreshTokenTTL))
+	if !current.ExpiresAt.Equal(now.Add(RefreshTokenTTL)) {
+		t.Fatalf("expiry = %s, want %s", current.ExpiresAt, now.Add(RefreshTokenTTL))
 	}
 
 	later := now.Add(5 * time.Minute)
@@ -102,7 +100,7 @@ func TestRefreshTokenRotation(t *testing.T) {
 	if string(next.TokenHash) != "hash-2" {
 		t.Fatalf("hash = %q", next.TokenHash)
 	}
-	if !next.ExpiresAt.Equal(later.Add(domain.RefreshTokenTTL)) {
+	if !next.ExpiresAt.Equal(later.Add(RefreshTokenTTL)) {
 		t.Fatalf("successor expiry = %s, want the window to slide", next.ExpiresAt)
 	}
 	if current.UsedAt != nil {
@@ -112,7 +110,7 @@ func TestRefreshTokenRotation(t *testing.T) {
 
 func TestRefreshTokenRevoked(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
-	tok := domain.NewRefreshToken(uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()),
+	tok := NewRefreshToken(uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()),
 		uuid.Must(uuid.NewV7()), []byte("hash"), now, nil)
 
 	revoked := tok.Revoked(now)
@@ -122,7 +120,7 @@ func TestRefreshTokenRevoked(t *testing.T) {
 	if tok.RevokedAt != nil {
 		t.Fatal("Revoked mutated the receiver")
 	}
-	if err := revoked.Usable(now); !errors.Is(err, domain.ErrTokenRevoked) {
+	if err := revoked.Usable(now); !errors.Is(err, ErrTokenRevoked) {
 		t.Fatalf("error = %v, want revoked", err)
 	}
 }

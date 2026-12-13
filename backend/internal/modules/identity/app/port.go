@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -235,5 +236,5 @@ func toUserView(u domain.User, roles []domain.Role) UserView {
 }
 
 func isNotFound(err error) bool {
-	return err == domain.ErrUserNotFound || err == domain.ErrProfileNotFound
+	return errors.Is(err, domain.ErrUserNotFound) || errors.Is(err, domain.ErrProfileNotFound)
 }

@@ -1,3 +1,5 @@
+// Package http is the identity module's HTTP adapter. It implements the
+// generated strict interface and translates between wire types and app types.
 package http
 
 import (
@@ -25,6 +27,7 @@ type Handler struct {
 	svc *app.Service
 }
 
+// New returns a handler over the identity service.
 func New(log *slog.Logger, svc *app.Service) *Handler {
 	return &Handler{log: log, svc: svc}
 }
@@ -41,6 +44,7 @@ func problem(err error) error { return app.Translate(err) }
 
 // ---- auth ----
 
+// ExchangeToken implements the matching API operation.
 func (h *Handler) ExchangeToken(ctx context.Context, req apigen.ExchangeTokenRequestObject) (apigen.ExchangeTokenResponseObject, error) {
 	if req.Body == nil {
 		return nil, apperr.BadRequest("missing body")
@@ -56,6 +60,7 @@ func (h *Handler) ExchangeToken(ctx context.Context, req apigen.ExchangeTokenReq
 	return apigen.ExchangeToken200JSONResponse(toTokenPair(session, me)), nil
 }
 
+// RefreshToken implements the matching API operation.
 func (h *Handler) RefreshToken(ctx context.Context, req apigen.RefreshTokenRequestObject) (apigen.RefreshTokenResponseObject, error) {
 	if req.Body == nil {
 		return nil, apperr.BadRequest("missing body")
@@ -71,6 +76,7 @@ func (h *Handler) RefreshToken(ctx context.Context, req apigen.RefreshTokenReque
 	return apigen.RefreshToken200JSONResponse(toTokenPair(session, me)), nil
 }
 
+// Logout implements the matching API operation.
 func (h *Handler) Logout(ctx context.Context, req apigen.LogoutRequestObject) (apigen.LogoutResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -88,6 +94,7 @@ func (h *Handler) Logout(ctx context.Context, req apigen.LogoutRequestObject) (a
 
 // ---- me ----
 
+// GetMe implements the matching API operation.
 func (h *Handler) GetMe(ctx context.Context, _ apigen.GetMeRequestObject) (apigen.GetMeResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -102,6 +109,7 @@ func (h *Handler) GetMe(ctx context.Context, _ apigen.GetMeRequestObject) (apige
 	return apigen.GetMe200JSONResponse{Body: gm, Headers: apigen.GetMe200ResponseHeaders{ETag: &etag}}, nil
 }
 
+// UpdateMe implements the matching API operation.
 func (h *Handler) UpdateMe(ctx context.Context, req apigen.UpdateMeRequestObject) (apigen.UpdateMeResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -136,6 +144,7 @@ func (h *Handler) UpdateMe(ctx context.Context, req apigen.UpdateMeRequestObject
 	return apigen.UpdateMe200JSONResponse{Body: gm, Headers: apigen.UpdateMe200ResponseHeaders{ETag: &etag}}, nil
 }
 
+// GetBootstrap implements the matching API operation.
 func (h *Handler) GetBootstrap(ctx context.Context, _ apigen.GetBootstrapRequestObject) (apigen.GetBootstrapResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -154,8 +163,24 @@ func (h *Handler) GetBootstrap(ctx context.Context, _ apigen.GetBootstrapRequest
 	return apigen.GetBootstrap200JSONResponse(out), nil
 }
 
+// ---- realtime ----
+
+// CreateWsTicket implements the matching API operation.
+func (h *Handler) CreateWsTicket(ctx context.Context, _ apigen.CreateWsTicketRequestObject) (apigen.CreateWsTicketResponseObject, error) {
+	uid, ok := userID(ctx)
+	if !ok {
+		return nil, unauthorized()
+	}
+	t, err := h.svc.IssueWSTicket(ctx, uid)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return apigen.CreateWsTicket200JSONResponse{Ticket: t.Ticket, ExpiresAt: t.ExpiresAt}, nil
+}
+
 // ---- student profile ----
 
+// GetStudentProfile implements the matching API operation.
 func (h *Handler) GetStudentProfile(ctx context.Context, _ apigen.GetStudentProfileRequestObject) (apigen.GetStudentProfileResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -170,6 +195,7 @@ func (h *Handler) GetStudentProfile(ctx context.Context, _ apigen.GetStudentProf
 	return apigen.GetStudentProfile200JSONResponse{Body: sp, Headers: apigen.GetStudentProfile200ResponseHeaders{ETag: &etag}}, nil
 }
 
+// PutStudentProfile implements the matching API operation.
 func (h *Handler) PutStudentProfile(ctx context.Context, req apigen.PutStudentProfileRequestObject) (apigen.PutStudentProfileResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -202,11 +228,7 @@ func (h *Handler) PutStudentProfile(ctx context.Context, req apigen.PutStudentPr
 		edit.Links = links
 	}
 	if req.Body.TrackInterest != nil {
-		ids := make([]uuid.UUID, 0, len(*req.Body.TrackInterest))
-		for _, id := range *req.Body.TrackInterest {
-			ids = append(ids, id)
-		}
-		edit.TrackInterest = ids
+		edit.TrackInterest = append([]uuid.UUID{}, *req.Body.TrackInterest...)
 	}
 	v, err := h.svc.PutStudentProfile(ctx, app.PutStudentProfileCommand{
 		UserID:          uid,
@@ -223,6 +245,7 @@ func (h *Handler) PutStudentProfile(ctx context.Context, req apigen.PutStudentPr
 
 // ---- mentor profile ----
 
+// GetMentorProfile implements the matching API operation.
 func (h *Handler) GetMentorProfile(ctx context.Context, _ apigen.GetMentorProfileRequestObject) (apigen.GetMentorProfileResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -237,6 +260,7 @@ func (h *Handler) GetMentorProfile(ctx context.Context, _ apigen.GetMentorProfil
 	return apigen.GetMentorProfile200JSONResponse{Body: mp, Headers: apigen.GetMentorProfile200ResponseHeaders{ETag: &etag}}, nil
 }
 
+// PutMentorProfile implements the matching API operation.
 func (h *Handler) PutMentorProfile(ctx context.Context, req apigen.PutMentorProfileRequestObject) (apigen.PutMentorProfileResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -278,11 +302,7 @@ func (h *Handler) PutMentorProfile(ctx context.Context, req apigen.PutMentorProf
 		edit.Topics = *req.Body.Topics
 	}
 	if req.Body.TrackIds != nil {
-		ids := make([]uuid.UUID, 0, len(*req.Body.TrackIds))
-		for _, id := range *req.Body.TrackIds {
-			ids = append(ids, id)
-		}
-		edit.TrackIDs = ids
+		edit.TrackIDs = append([]uuid.UUID{}, *req.Body.TrackIds...)
 	}
 	v, err := h.svc.PutMentorProfile(ctx, app.PutMentorProfileCommand{
 		UserID:          uid,
@@ -299,6 +319,7 @@ func (h *Handler) PutMentorProfile(ctx context.Context, req apigen.PutMentorProf
 
 // ---- mentor applications ----
 
+// SubmitMentorApplication implements the matching API operation.
 func (h *Handler) SubmitMentorApplication(ctx context.Context, req apigen.SubmitMentorApplicationRequestObject) (apigen.SubmitMentorApplicationResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -348,6 +369,7 @@ func (h *Handler) SubmitMentorApplication(ctx context.Context, req apigen.Submit
 	return apigen.SubmitMentorApplication201JSONResponse(toMentorApplication(v.Application)), nil
 }
 
+// GetMyMentorApplication implements the matching API operation.
 func (h *Handler) GetMyMentorApplication(ctx context.Context, _ apigen.GetMyMentorApplicationRequestObject) (apigen.GetMyMentorApplicationResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -360,6 +382,7 @@ func (h *Handler) GetMyMentorApplication(ctx context.Context, _ apigen.GetMyMent
 	return apigen.GetMyMentorApplication200JSONResponse(toMentorApplication(v.Application)), nil
 }
 
+// ListMentorApplications implements the matching API operation.
 func (h *Handler) ListMentorApplications(ctx context.Context, req apigen.ListMentorApplicationsRequestObject) (apigen.ListMentorApplicationsResponseObject, error) {
 	_, ok := userID(ctx)
 	if !ok {
@@ -400,6 +423,7 @@ func (h *Handler) ListMentorApplications(ctx context.Context, req apigen.ListMen
 	return apigen.ListMentorApplications200JSONResponse(out), nil
 }
 
+// ApproveMentorApplication implements the matching API operation.
 func (h *Handler) ApproveMentorApplication(ctx context.Context, req apigen.ApproveMentorApplicationRequestObject) (apigen.ApproveMentorApplicationResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -416,6 +440,7 @@ func (h *Handler) ApproveMentorApplication(ctx context.Context, req apigen.Appro
 	return apigen.ApproveMentorApplication200JSONResponse(toMentorApplication(v.Application)), nil
 }
 
+// RejectMentorApplication implements the matching API operation.
 func (h *Handler) RejectMentorApplication(ctx context.Context, req apigen.RejectMentorApplicationRequestObject) (apigen.RejectMentorApplicationResponseObject, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -516,9 +541,7 @@ func toStudentProfile(v app.StudentProfileView) apigen.StudentProfile {
 	for _, l := range p.Links {
 		out.Links = append(out.Links, apigen.ProfileLink{Label: l.Label, Url: l.URL})
 	}
-	for _, t := range p.TrackInterest {
-		out.TrackInterest = append(out.TrackInterest, t)
-	}
+	out.TrackInterest = append(out.TrackInterest, p.TrackInterest...)
 	if !p.UpdatedAt.IsZero() {
 		out.UpdatedAt = nullable.NewNullableWithValue(p.UpdatedAt)
 	}
@@ -552,9 +575,7 @@ func toMentorProfile(v app.MentorProfileView) apigen.MentorProfile {
 	if p.YearsExperience != nil {
 		out.YearsExperience = nullable.NewNullableWithValue(*p.YearsExperience)
 	}
-	for _, t := range p.TrackIDs {
-		out.TrackIds = append(out.TrackIds, openapi_types.UUID(t))
-	}
+	out.TrackIds = append(out.TrackIds, p.TrackIDs...)
 	if !p.UpdatedAt.IsZero() {
 		out.UpdatedAt = nullable.NewNullableWithValue(p.UpdatedAt)
 	}
@@ -593,7 +614,7 @@ func toMentorApplication(a domain.MentorApplication) apigen.MentorApplication {
 	out.TrackIds = []openapi_types.UUID{}
 	for _, s := range a.Payload.TrackIDs {
 		if id, err := uuid.Parse(s); err == nil {
-			out.TrackIds = append(out.TrackIds, openapi_types.UUID(id))
+			out.TrackIds = append(out.TrackIds, id)
 		}
 	}
 	if a.ReviewedBy != nil {

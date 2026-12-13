@@ -16,7 +16,8 @@ var FS embed.FS
 var Order = []string{
 	"platform",
 	"identity",
-	// "catalog", "learning", "sim", "mission", "verify",
+	"catalog",
+	// "learning", "sim", "mission", "verify",
 	// "evidence", "mentoring", "rooms", "notify", "payment", "search",
 	// "admin", "employer",
 }

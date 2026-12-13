@@ -66,21 +66,22 @@ type Config struct {
 // Service holds the identity use cases. Every method is one use case and owns
 // exactly one transaction.
 type Service struct {
-	tx       db.TxRunner
-	users    UserRepository
-	roles    RoleRepository
-	tokens   TokenRepository
-	profiles ProfileRepository
-	apps     ApplicationRepository
-	events   EventAppender
-	signer   AccessTokenIssuer
-	provider IdentityProvider
-	audit    Auditor
-	flags    Flags
-	clock    Clock
-	ids      IDGenerator
-	cfg      Config
-	log      *slog.Logger
+	tx        db.TxRunner
+	users     UserRepository
+	roles     RoleRepository
+	tokens    TokenRepository
+	profiles  ProfileRepository
+	apps      ApplicationRepository
+	events    EventAppender
+	signer    AccessTokenIssuer
+	provider  IdentityProvider
+	audit     Auditor
+	flags     Flags
+	wsTickets WSTicketIssuer
+	clock     Clock
+	ids       IDGenerator
+	cfg       Config
+	log       *slog.Logger
 }
 
 // Deps is everything New needs. It is a struct rather than a long parameter
@@ -97,10 +98,12 @@ type Deps struct {
 	Provider IdentityProvider
 	Audit    Auditor
 	Flags    Flags
-	Clock    Clock
-	IDs      IDGenerator
-	Config   Config
-	Log      *slog.Logger
+	// WSTickets is optional: without it POST /v1/ws/ticket answers 503.
+	WSTickets WSTicketIssuer
+	Clock     Clock
+	IDs       IDGenerator
+	Config    Config
+	Log       *slog.Logger
 }
 
 // New validates the dependencies and returns the service. A missing required
@@ -140,21 +143,22 @@ func New(d Deps) (*Service, error) {
 		d.Config.RefreshTTL = domain.RefreshTokenTTL
 	}
 	return &Service{
-		tx:       d.Tx,
-		users:    d.Users,
-		roles:    d.Roles,
-		tokens:   d.Tokens,
-		profiles: d.Profiles,
-		apps:     d.Apps,
-		events:   d.Events,
-		signer:   d.Signer,
-		provider: d.Provider,
-		audit:    d.Audit,
-		flags:    d.Flags,
-		clock:    d.Clock,
-		ids:      d.IDs,
-		cfg:      d.Config,
-		log:      d.Log,
+		tx:        d.Tx,
+		users:     d.Users,
+		roles:     d.Roles,
+		tokens:    d.Tokens,
+		profiles:  d.Profiles,
+		apps:      d.Apps,
+		events:    d.Events,
+		signer:    d.Signer,
+		provider:  d.Provider,
+		audit:     d.Audit,
+		flags:     d.Flags,
+		wsTickets: d.WSTickets,
+		clock:     d.Clock,
+		ids:       d.IDs,
+		cfg:       d.Config,
+		log:       d.Log,
 	}, nil
 }
 

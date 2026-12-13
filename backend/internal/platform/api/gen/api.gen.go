@@ -18,6 +18,27 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AdvisorLevel.
+const (
+	Beginner     AdvisorLevel = "beginner"
+	Intermediate AdvisorLevel = "intermediate"
+	Some         AdvisorLevel = "some"
+)
+
+// Valid indicates whether the value is a known member of the AdvisorLevel enum.
+func (e AdvisorLevel) Valid() bool {
+	switch e {
+	case Beginner:
+		return true
+	case Intermediate:
+		return true
+	case Some:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApplicationState.
 const (
 	ApplicationStateApproved  ApplicationState = "approved"
@@ -81,6 +102,24 @@ func (e Goal) Valid() bool {
 	}
 }
 
+// Defines values for JobRoleLevel.
+const (
+	JobRoleLevelJunior JobRoleLevel = "junior"
+	JobRoleLevelMid    JobRoleLevel = "mid"
+)
+
+// Valid indicates whether the value is a known member of the JobRoleLevel enum.
+func (e JobRoleLevel) Valid() bool {
+	switch e {
+	case JobRoleLevelJunior:
+		return true
+	case JobRoleLevelMid:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Locale.
 const (
 	Ar Locale = "ar"
@@ -125,16 +164,16 @@ func (e MentorKind) Valid() bool {
 
 // Defines values for MentorLevel.
 const (
-	Mid    MentorLevel = "mid"
-	Senior MentorLevel = "senior"
+	MentorLevelMid    MentorLevel = "mid"
+	MentorLevelSenior MentorLevel = "senior"
 )
 
 // Valid indicates whether the value is a known member of the MentorLevel enum.
 func (e MentorLevel) Valid() bool {
 	switch e {
-	case Mid:
+	case MentorLevelMid:
 		return true
-	case Senior:
+	case MentorLevelSenior:
 		return true
 	default:
 		return false
@@ -162,6 +201,30 @@ func (e MentorStatus) Valid() bool {
 	}
 }
 
+// Defines values for RoadmapStatus.
+const (
+	RoadmapStatusArchived  RoadmapStatus = "archived"
+	RoadmapStatusDraft     RoadmapStatus = "draft"
+	RoadmapStatusPublished RoadmapStatus = "published"
+	RoadmapStatusReview    RoadmapStatus = "review"
+)
+
+// Valid indicates whether the value is a known member of the RoadmapStatus enum.
+func (e RoadmapStatus) Valid() bool {
+	switch e {
+	case RoadmapStatusArchived:
+		return true
+	case RoadmapStatusDraft:
+		return true
+	case RoadmapStatusPublished:
+		return true
+	case RoadmapStatusReview:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	Admin    Role = "admin"
@@ -183,6 +246,45 @@ func (e Role) Valid() bool {
 	case Reviewer:
 		return true
 	case Student:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RubricStatus.
+const (
+	RubricStatusArchived  RubricStatus = "archived"
+	RubricStatusDraft     RubricStatus = "draft"
+	RubricStatusPublished RubricStatus = "published"
+)
+
+// Valid indicates whether the value is a known member of the RubricStatus enum.
+func (e RubricStatus) Valid() bool {
+	switch e {
+	case RubricStatusArchived:
+		return true
+	case RubricStatusDraft:
+		return true
+	case RubricStatusPublished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackFamily.
+const (
+	EngineeringOther TrackFamily = "engineering_other"
+	Software         TrackFamily = "software"
+)
+
+// Valid indicates whether the value is a known member of the TrackFamily enum.
+func (e TrackFamily) Valid() bool {
+	switch e {
+	case EngineeringOther:
+		return true
+	case Software:
 		return true
 	default:
 		return false
@@ -231,6 +333,17 @@ func (e ListMentorApplicationsParamsState) Valid() bool {
 	}
 }
 
+// AdvisorLevel defines model for AdvisorLevel.
+type AdvisorLevel string
+
+// AdvisorMeta Inputs the rules-based roadmap advisor matches against.
+type AdvisorMeta struct {
+	Goals            *[]Goal         `json:"goals,omitempty"`
+	Levels           *[]AdvisorLevel `json:"levels,omitempty"`
+	WeeklyHoursIdeal *int            `json:"weeklyHoursIdeal,omitempty"`
+	WeeklyHoursMin   *int            `json:"weeklyHoursMin,omitempty"`
+}
+
 // ApplicationState defines model for ApplicationState.
 type ApplicationState string
 
@@ -261,6 +374,27 @@ type Health struct {
 	Status string             `json:"status"`
 }
 
+// JobRole defines model for JobRole.
+type JobRole struct {
+	Id    openapi_types.UUID `json:"id"`
+	Level JobRoleLevel       `json:"level"`
+
+	// Name Authored content in both supported languages.
+	Name    LocalizedText      `json:"name"`
+	Skills  []RoleSkill        `json:"skills"`
+	Slug    string             `json:"slug"`
+	TrackId openapi_types.UUID `json:"trackId"`
+}
+
+// JobRoleLevel defines model for JobRole.Level.
+type JobRoleLevel string
+
+// JobRolePage defines model for JobRolePage.
+type JobRolePage struct {
+	Items      []JobRole                 `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+}
+
 // Jwk defines model for Jwk.
 type Jwk struct {
 	// Alg Example: EdDSA
@@ -287,6 +421,12 @@ type Jwks struct {
 
 // Locale defines model for Locale.
 type Locale string
+
+// LocalizedText Authored content in both supported languages.
+type LocalizedText struct {
+	Ar string `json:"ar"`
+	En string `json:"en"`
+}
 
 // LogoutRequest defines model for LogoutRequest.
 type LogoutRequest struct {
@@ -436,8 +576,248 @@ type RejectRequest struct {
 	Reason string `json:"reason"`
 }
 
+// Roadmap The immutable published snapshot.
+type Roadmap struct {
+	Id              openapi_types.UUID           `json:"id"`
+	PublishedAt     time.Time                    `json:"publishedAt"`
+	ReviewExpiresAt nullable.Nullable[time.Time] `json:"reviewExpiresAt,omitempty"`
+	Slug            string                       `json:"slug"`
+	Stages          []RoadmapStage               `json:"stages"`
+
+	// Summary Authored content in both supported languages.
+	Summary LocalizedText `json:"summary"`
+
+	// Title Authored content in both supported languages.
+	Title   LocalizedText      `json:"title"`
+	TrackId openapi_types.UUID `json:"trackId"`
+	Version int                `json:"version"`
+}
+
+// RoadmapAdmin defines model for RoadmapAdmin.
+type RoadmapAdmin struct {
+	// AdvisorMeta Inputs the rules-based roadmap advisor matches against.
+	AdvisorMeta *AdvisorMeta `json:"advisorMeta,omitempty"`
+
+	// CurrentVersion Last published version, 0 when never published.
+	CurrentVersion  int                                   `json:"currentVersion"`
+	Id              openapi_types.UUID                    `json:"id"`
+	ReviewExpiresAt nullable.Nullable[time.Time]          `json:"reviewExpiresAt,omitempty"`
+	ReviewedAt      nullable.Nullable[time.Time]          `json:"reviewedAt,omitempty"`
+	ReviewedBy      nullable.Nullable[openapi_types.UUID] `json:"reviewedBy,omitempty"`
+	Slug            string                                `json:"slug"`
+	Stages          []RoadmapStage                        `json:"stages"`
+	Status          RoadmapStatus                         `json:"status"`
+
+	// Summary Authored content in both supported languages.
+	Summary *LocalizedText `json:"summary,omitempty"`
+
+	// Title Authored content in both supported languages.
+	Title     LocalizedText      `json:"title"`
+	TrackId   openapi_types.UUID `json:"trackId"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+
+	// Version Working copy version for If-Match.
+	Version int `json:"version"`
+}
+
+// RoadmapAdminPage defines model for RoadmapAdminPage.
+type RoadmapAdminPage struct {
+	Items      []RoadmapAdminSummary     `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+}
+
+// RoadmapAdminSummary defines model for RoadmapAdminSummary.
+type RoadmapAdminSummary struct {
+	CurrentVersion int                `json:"currentVersion"`
+	Id             openapi_types.UUID `json:"id"`
+	Slug           string             `json:"slug"`
+	Status         RoadmapStatus      `json:"status"`
+
+	// Title Authored content in both supported languages.
+	Title     LocalizedText      `json:"title"`
+	TrackId   openapi_types.UUID `json:"trackId"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+	Version   int                `json:"version"`
+}
+
+// RoadmapInput defines model for RoadmapInput.
+type RoadmapInput struct {
+	// AdvisorMeta Inputs the rules-based roadmap advisor matches against.
+	AdvisorMeta *AdvisorMeta        `json:"advisorMeta,omitempty"`
+	Slug        string              `json:"slug"`
+	Stages      []RoadmapStageInput `json:"stages"`
+
+	// Summary Authored content in both supported languages.
+	Summary *LocalizedText `json:"summary,omitempty"`
+
+	// Title Authored content in both supported languages.
+	Title   LocalizedText      `json:"title"`
+	TrackId openapi_types.UUID `json:"trackId"`
+}
+
+// RoadmapStage defines model for RoadmapStage.
+type RoadmapStage struct {
+	Id       openapi_types.UUID `json:"id"`
+	Position int                `json:"position"`
+
+	// Title Authored content in both supported languages.
+	Title  LocalizedText  `json:"title"`
+	Topics []RoadmapTopic `json:"topics"`
+}
+
+// RoadmapStageInput defines model for RoadmapStageInput.
+type RoadmapStageInput struct {
+	Id       *openapi_types.UUID `json:"id,omitempty"`
+	Position int                 `json:"position"`
+
+	// Title Authored content in both supported languages.
+	Title  LocalizedText       `json:"title"`
+	Topics []RoadmapTopicInput `json:"topics"`
+}
+
+// RoadmapStatus defines model for RoadmapStatus.
+type RoadmapStatus string
+
+// RoadmapSummary defines model for RoadmapSummary.
+type RoadmapSummary struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// ReviewExpiresAt Publish time plus six months. Past this date the roadmap needs re-review but stays visible.
+	ReviewExpiresAt nullable.Nullable[time.Time] `json:"reviewExpiresAt,omitempty"`
+	Slug            string                       `json:"slug"`
+
+	// Summary Authored content in both supported languages.
+	Summary LocalizedText `json:"summary"`
+
+	// Title Authored content in both supported languages.
+	Title     LocalizedText      `json:"title"`
+	TrackId   openapi_types.UUID `json:"trackId"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+
+	// Version Published version served to clients.
+	Version int `json:"version"`
+}
+
+// RoadmapSummaryPage defines model for RoadmapSummaryPage.
+type RoadmapSummaryPage struct {
+	Items      []RoadmapSummary          `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+}
+
+// RoadmapTopic defines model for RoadmapTopic.
+type RoadmapTopic struct {
+	// Description Authored content in both supported languages.
+	Description LocalizedText          `json:"description"`
+	EstMinutes  nullable.Nullable[int] `json:"estMinutes,omitempty"`
+	Id          openapi_types.UUID     `json:"id"`
+
+	// Outcome Authored content in both supported languages.
+	Outcome   LocalizedText        `json:"outcome"`
+	Position  int                  `json:"position"`
+	Resources []TopicResource      `json:"resources"`
+	SkillIds  []openapi_types.UUID `json:"skillIds"`
+
+	// Title Authored content in both supported languages.
+	Title LocalizedText `json:"title"`
+}
+
+// RoadmapTopicInput defines model for RoadmapTopicInput.
+type RoadmapTopicInput struct {
+	// Description Authored content in both supported languages.
+	Description *LocalizedText         `json:"description,omitempty"`
+	EstMinutes  nullable.Nullable[int] `json:"estMinutes,omitempty"`
+
+	// Id Omit for a new topic. Keep it to preserve the topic id across versions.
+	Id *openapi_types.UUID `json:"id,omitempty"`
+
+	// Outcome Authored content in both supported languages.
+	Outcome   *LocalizedText        `json:"outcome,omitempty"`
+	Position  int                   `json:"position"`
+	Resources *[]TopicResource      `json:"resources,omitempty"`
+	SkillIds  *[]openapi_types.UUID `json:"skillIds,omitempty"`
+
+	// Title Authored content in both supported languages.
+	Title LocalizedText `json:"title"`
+}
+
 // Role defines model for Role.
 type Role string
+
+// RoleSkill defines model for RoleSkill.
+type RoleSkill struct {
+	// RequiredLevel 1 aware, 2 working, 3 strong, 4 expert.
+	RequiredLevel int                `json:"requiredLevel"`
+	SkillId       openapi_types.UUID `json:"skillId"`
+
+	// Weight Importance of this skill for the role.
+	Weight int `json:"weight"`
+}
+
+// Rubric defines model for Rubric.
+type Rubric struct {
+	Criteria []RubricCriterion  `json:"criteria"`
+	Id       openapi_types.UUID `json:"id"`
+	Slug     string             `json:"slug"`
+	Status   RubricStatus       `json:"status"`
+
+	// Title Authored content in both supported languages.
+	Title   LocalizedText `json:"title"`
+	Version int           `json:"version"`
+}
+
+// RubricCriterion defines model for RubricCriterion.
+type RubricCriterion struct {
+	Key string `json:"key"`
+
+	// Label Authored content in both supported languages.
+	Label   LocalizedText      `json:"label"`
+	Levels  []RubricLevel      `json:"levels"`
+	SkillId openapi_types.UUID `json:"skillId"`
+	Weight  int                `json:"weight"`
+}
+
+// RubricInput defines model for RubricInput.
+type RubricInput struct {
+	Criteria []RubricCriterion `json:"criteria"`
+	Slug     string            `json:"slug"`
+
+	// Title Authored content in both supported languages.
+	Title LocalizedText `json:"title"`
+}
+
+// RubricLevel defines model for RubricLevel.
+type RubricLevel struct {
+	// Description Authored content in both supported languages.
+	Description LocalizedText `json:"description"`
+	Score       int           `json:"score"`
+}
+
+// RubricPage defines model for RubricPage.
+type RubricPage struct {
+	Items      []Rubric                  `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+}
+
+// RubricStatus defines model for RubricStatus.
+type RubricStatus string
+
+// Skill defines model for Skill.
+type Skill struct {
+	// Description Authored content in both supported languages.
+	Description LocalizedText      `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Name Authored content in both supported languages.
+	Name    LocalizedText      `json:"name"`
+	Slug    string             `json:"slug"`
+	TrackId openapi_types.UUID `json:"trackId"`
+}
+
+// SkillPage defines model for SkillPage.
+type SkillPage struct {
+	Items      []Skill                   `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+}
 
 // StudentProfile defines model for StudentProfile.
 type StudentProfile struct {
@@ -468,6 +848,12 @@ type StudentProfileInput struct {
 	WeeklyHours    nullable.Nullable[int]    `json:"weeklyHours,omitempty"`
 }
 
+// SubmitReviewRequest defines model for SubmitReviewRequest.
+type SubmitReviewRequest struct {
+	// ReviewedBy A user with the mentor role and a published mentor profile.
+	ReviewedBy openapi_types.UUID `json:"reviewedBy"`
+}
+
 // TokenPair defines model for TokenPair.
 type TokenPair struct {
 	AccessExpiresAt  time.Time `json:"accessExpiresAt"`
@@ -475,6 +861,32 @@ type TokenPair struct {
 	RefreshExpiresAt time.Time `json:"refreshExpiresAt"`
 	RefreshToken     string    `json:"refreshToken"`
 	User             Me        `json:"user"`
+}
+
+// TopicResource defines model for TopicResource.
+type TopicResource struct {
+	// Title Authored content in both supported languages.
+	Title LocalizedText `json:"title"`
+	Url   string        `json:"url"`
+}
+
+// Track defines model for Track.
+type Track struct {
+	Family TrackFamily        `json:"family"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// Name Authored content in both supported languages.
+	Name     LocalizedText `json:"name"`
+	Position int           `json:"position"`
+	Slug     string        `json:"slug"`
+}
+
+// TrackFamily defines model for TrackFamily.
+type TrackFamily string
+
+// TrackList defines model for TrackList.
+type TrackList struct {
+	Items []Track `json:"items"`
 }
 
 // UpdateMeRequest defines model for UpdateMeRequest.
@@ -487,6 +899,14 @@ type UpdateMeRequest struct {
 
 // VerificationLevel defines model for VerificationLevel.
 type VerificationLevel string
+
+// WsTicket defines model for WsTicket.
+type WsTicket struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Ticket Opaque one-time value; send it as the `ticket` query parameter.
+	Ticket string `json:"ticket"`
+}
 
 // Cursor defines model for Cursor.
 type Cursor = string
@@ -512,6 +932,57 @@ type ListMentorApplicationsParams struct {
 // ListMentorApplicationsParamsState defines parameters for ListMentorApplications.
 type ListMentorApplicationsParamsState string
 
+// ListAdminRoadmapsParams defines parameters for ListAdminRoadmaps.
+type ListAdminRoadmapsParams struct {
+	Status *RoadmapStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Cursor Opaque keyset cursor from nextCursor. Never offsets.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreateRoadmapParams defines parameters for CreateRoadmap.
+type CreateRoadmapParams struct {
+	// IdempotencyKey Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// PutAdminRoadmapParams defines parameters for PutAdminRoadmap.
+type PutAdminRoadmapParams struct {
+	// IfMatch ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// ListAdminRubricsParams defines parameters for ListAdminRubrics.
+type ListAdminRubricsParams struct {
+	Status *RubricStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Cursor Opaque keyset cursor from nextCursor. Never offsets.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreateRubricParams defines parameters for CreateRubric.
+type CreateRubricParams struct {
+	// IdempotencyKey Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// PutAdminRubricParams defines parameters for PutAdminRubric.
+type PutAdminRubricParams struct {
+	// IfMatch ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// ListJobRolesParams defines parameters for ListJobRoles.
+type ListJobRolesParams struct {
+	TrackId *openapi_types.UUID `form:"trackId,omitempty" json:"trackId,omitempty"`
+
+	// Cursor Opaque keyset cursor from nextCursor. Never offsets.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // PutMentorProfileParams defines parameters for PutMentorProfile.
 type PutMentorProfileParams struct {
 	// IfMatch ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict.
@@ -530,8 +1001,46 @@ type SubmitMentorApplicationParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// ListRoadmapsParams defines parameters for ListRoadmaps.
+type ListRoadmapsParams struct {
+	TrackId *openapi_types.UUID `form:"trackId,omitempty" json:"trackId,omitempty"`
+
+	// Cursor Opaque keyset cursor from nextCursor. Never offsets.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetRoadmapParams defines parameters for GetRoadmap.
+type GetRoadmapParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
+// ListSkillsParams defines parameters for ListSkills.
+type ListSkillsParams struct {
+	TrackId *openapi_types.UUID `form:"trackId,omitempty" json:"trackId,omitempty"`
+
+	// Cursor Opaque keyset cursor from nextCursor. Never offsets.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // RejectMentorApplicationJSONRequestBody defines body for RejectMentorApplication for application/json ContentType.
 type RejectMentorApplicationJSONRequestBody = RejectRequest
+
+// CreateRoadmapJSONRequestBody defines body for CreateRoadmap for application/json ContentType.
+type CreateRoadmapJSONRequestBody = RoadmapInput
+
+// PutAdminRoadmapJSONRequestBody defines body for PutAdminRoadmap for application/json ContentType.
+type PutAdminRoadmapJSONRequestBody = RoadmapInput
+
+// SubmitRoadmapReviewJSONRequestBody defines body for SubmitRoadmapReview for application/json ContentType.
+type SubmitRoadmapReviewJSONRequestBody = SubmitReviewRequest
+
+// CreateRubricJSONRequestBody defines body for CreateRubric for application/json ContentType.
+type CreateRubricJSONRequestBody = RubricInput
+
+// PutAdminRubricJSONRequestBody defines body for PutAdminRubric for application/json ContentType.
+type PutAdminRubricJSONRequestBody = RubricInput
 
 // ExchangeTokenJSONRequestBody defines body for ExchangeToken for application/json ContentType.
 type ExchangeTokenJSONRequestBody = ExchangeRequest
@@ -574,6 +1083,39 @@ type ServerInterface interface {
 	// RejectMentorApplication Reject a mentor application.
 	// (POST /v1/admin/mentor-applications/{id}/reject)
 	RejectMentorApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListAdminRoadmaps Working copies of every roadmap.
+	// (GET /v1/admin/roadmaps)
+	ListAdminRoadmaps(w http.ResponseWriter, r *http.Request, params ListAdminRoadmapsParams)
+	// CreateRoadmap Create a roadmap draft.
+	// (POST /v1/admin/roadmaps)
+	CreateRoadmap(w http.ResponseWriter, r *http.Request, params CreateRoadmapParams)
+	// GetAdminRoadmap One roadmap working copy.
+	// (GET /v1/admin/roadmaps/{id})
+	GetAdminRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// PutAdminRoadmap Replace a roadmap working copy.
+	// (PUT /v1/admin/roadmaps/{id})
+	PutAdminRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params PutAdminRoadmapParams)
+	// PublishRoadmap Publish a roadmap.
+	// (POST /v1/admin/roadmaps/{id}/publish)
+	PublishRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SubmitRoadmapReview Send a roadmap draft to review.
+	// (POST /v1/admin/roadmaps/{id}/submit-review)
+	SubmitRoadmapReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListAdminRubrics Rubric versions.
+	// (GET /v1/admin/rubrics)
+	ListAdminRubrics(w http.ResponseWriter, r *http.Request, params ListAdminRubricsParams)
+	// CreateRubric Create a rubric draft.
+	// (POST /v1/admin/rubrics)
+	CreateRubric(w http.ResponseWriter, r *http.Request, params CreateRubricParams)
+	// GetAdminRubric One rubric version.
+	// (GET /v1/admin/rubrics/{id})
+	GetAdminRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// PutAdminRubric Replace a rubric draft.
+	// (PUT /v1/admin/rubrics/{id})
+	PutAdminRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params PutAdminRubricParams)
+	// PublishRubric Publish a rubric.
+	// (POST /v1/admin/rubrics/{id}/publish)
+	PublishRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ExchangeToken Exchange a provider proof for NEX tokens.
 	// (POST /v1/auth/exchange)
 	ExchangeToken(w http.ResponseWriter, r *http.Request)
@@ -583,6 +1125,9 @@ type ServerInterface interface {
 	// RefreshToken Rotate a refresh token.
 	// (POST /v1/auth/refresh)
 	RefreshToken(w http.ResponseWriter, r *http.Request)
+	// ListJobRoles Job roles with their required skills.
+	// (GET /v1/job-roles)
+	ListJobRoles(w http.ResponseWriter, r *http.Request, params ListJobRolesParams)
 	// GetMe Current user (roles, flags, entitlements, locale).
 	// (GET /v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -613,6 +1158,21 @@ type ServerInterface interface {
 	// Ping Contract probe.
 	// (GET /v1/ping)
 	Ping(w http.ResponseWriter, r *http.Request)
+	// ListRoadmaps Published roadmaps.
+	// (GET /v1/roadmaps)
+	ListRoadmaps(w http.ResponseWriter, r *http.Request, params ListRoadmapsParams)
+	// GetRoadmap One published roadmap snapshot.
+	// (GET /v1/roadmaps/{id})
+	GetRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetRoadmapParams)
+	// ListSkills Skills, optionally filtered by track.
+	// (GET /v1/skills)
+	ListSkills(w http.ResponseWriter, r *http.Request, params ListSkillsParams)
+	// ListTracks Published tracks.
+	// (GET /v1/tracks)
+	ListTracks(w http.ResponseWriter, r *http.Request)
+	// CreateWsTicket Mint a single-use WebSocket ticket.
+	// (POST /v1/ws/ticket)
+	CreateWsTicket(w http.ResponseWriter, r *http.Request)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -652,6 +1212,72 @@ func (_ Unimplemented) RejectMentorApplication(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAdminRoadmaps Working copies of every roadmap.
+// (GET /v1/admin/roadmaps)
+func (_ Unimplemented) ListAdminRoadmaps(w http.ResponseWriter, r *http.Request, params ListAdminRoadmapsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateRoadmap Create a roadmap draft.
+// (POST /v1/admin/roadmaps)
+func (_ Unimplemented) CreateRoadmap(w http.ResponseWriter, r *http.Request, params CreateRoadmapParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAdminRoadmap One roadmap working copy.
+// (GET /v1/admin/roadmaps/{id})
+func (_ Unimplemented) GetAdminRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutAdminRoadmap Replace a roadmap working copy.
+// (PUT /v1/admin/roadmaps/{id})
+func (_ Unimplemented) PutAdminRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params PutAdminRoadmapParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PublishRoadmap Publish a roadmap.
+// (POST /v1/admin/roadmaps/{id}/publish)
+func (_ Unimplemented) PublishRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitRoadmapReview Send a roadmap draft to review.
+// (POST /v1/admin/roadmaps/{id}/submit-review)
+func (_ Unimplemented) SubmitRoadmapReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAdminRubrics Rubric versions.
+// (GET /v1/admin/rubrics)
+func (_ Unimplemented) ListAdminRubrics(w http.ResponseWriter, r *http.Request, params ListAdminRubricsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateRubric Create a rubric draft.
+// (POST /v1/admin/rubrics)
+func (_ Unimplemented) CreateRubric(w http.ResponseWriter, r *http.Request, params CreateRubricParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAdminRubric One rubric version.
+// (GET /v1/admin/rubrics/{id})
+func (_ Unimplemented) GetAdminRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutAdminRubric Replace a rubric draft.
+// (PUT /v1/admin/rubrics/{id})
+func (_ Unimplemented) PutAdminRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params PutAdminRubricParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PublishRubric Publish a rubric.
+// (POST /v1/admin/rubrics/{id}/publish)
+func (_ Unimplemented) PublishRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ExchangeToken Exchange a provider proof for NEX tokens.
 // (POST /v1/auth/exchange)
 func (_ Unimplemented) ExchangeToken(w http.ResponseWriter, r *http.Request) {
@@ -667,6 +1293,12 @@ func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request) {
 // RefreshToken Rotate a refresh token.
 // (POST /v1/auth/refresh)
 func (_ Unimplemented) RefreshToken(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListJobRoles Job roles with their required skills.
+// (GET /v1/job-roles)
+func (_ Unimplemented) ListJobRoles(w http.ResponseWriter, r *http.Request, params ListJobRolesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -727,6 +1359,36 @@ func (_ Unimplemented) SubmitMentorApplication(w http.ResponseWriter, r *http.Re
 // Ping Contract probe.
 // (GET /v1/ping)
 func (_ Unimplemented) Ping(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListRoadmaps Published roadmaps.
+// (GET /v1/roadmaps)
+func (_ Unimplemented) ListRoadmaps(w http.ResponseWriter, r *http.Request, params ListRoadmapsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetRoadmap One published roadmap snapshot.
+// (GET /v1/roadmaps/{id})
+func (_ Unimplemented) GetRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetRoadmapParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListSkills Skills, optionally filtered by track.
+// (GET /v1/skills)
+func (_ Unimplemented) ListSkills(w http.ResponseWriter, r *http.Request, params ListSkillsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTracks Published tracks.
+// (GET /v1/tracks)
+func (_ Unimplemented) ListTracks(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateWsTicket Mint a single-use WebSocket ticket.
+// (POST /v1/ws/ticket)
+func (_ Unimplemented) CreateWsTicket(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -892,6 +1554,452 @@ func (siw *ServerInterfaceWrapper) RejectMentorApplication(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ListAdminRoadmaps operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminRoadmaps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminRoadmapsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminRoadmaps(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRoadmap operation middleware
+func (siw *ServerInterfaceWrapper) CreateRoadmap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateRoadmapParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRoadmap(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminRoadmap operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminRoadmap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminRoadmap(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminRoadmap operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminRoadmap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutAdminRoadmapParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminRoadmap(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishRoadmap operation middleware
+func (siw *ServerInterfaceWrapper) PublishRoadmap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishRoadmap(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitRoadmapReview operation middleware
+func (siw *ServerInterfaceWrapper) SubmitRoadmapReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitRoadmapReview(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminRubrics operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminRubrics(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminRubricsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminRubrics(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRubric operation middleware
+func (siw *ServerInterfaceWrapper) CreateRubric(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateRubricParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRubric(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminRubric operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminRubric(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminRubric(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminRubric operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminRubric(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutAdminRubricParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminRubric(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishRubric operation middleware
+func (siw *ServerInterfaceWrapper) PublishRubric(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishRubric(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExchangeToken operation middleware
 func (siw *ServerInterfaceWrapper) ExchangeToken(w http.ResponseWriter, r *http.Request) {
 
@@ -925,6 +2033,65 @@ func (siw *ServerInterfaceWrapper) RefreshToken(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RefreshToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListJobRoles operation middleware
+func (siw *ServerInterfaceWrapper) ListJobRoles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListJobRolesParams
+
+	// ------------- Optional query parameter "trackId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "trackId", r.URL.Query(), &params.TrackId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "trackId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "trackId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListJobRoles(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1167,6 +2334,202 @@ func (siw *ServerInterfaceWrapper) Ping(w http.ResponseWriter, r *http.Request) 
 	handler.ServeHTTP(w, r)
 }
 
+// ListRoadmaps operation middleware
+func (siw *ServerInterfaceWrapper) ListRoadmaps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRoadmapsParams
+
+	// ------------- Optional query parameter "trackId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "trackId", r.URL.Query(), &params.TrackId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "trackId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "trackId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRoadmaps(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRoadmap operation middleware
+func (siw *ServerInterfaceWrapper) GetRoadmap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRoadmapParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRoadmap(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSkills operation middleware
+func (siw *ServerInterfaceWrapper) ListSkills(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSkillsParams
+
+	// ------------- Optional query parameter "trackId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "trackId", r.URL.Query(), &params.TrackId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "trackId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "trackId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSkills(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTracks operation middleware
+func (siw *ServerInterfaceWrapper) ListTracks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTracks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWsTicket operation middleware
+func (siw *ServerInterfaceWrapper) CreateWsTicket(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWsTicket(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1312,6 +2675,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/me/bootstrap", wrapper.GetBootstrap)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/ws/ticket", wrapper.CreateWsTicket)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/me/student-profile", wrapper.GetStudentProfile)
 	})
 	r.Group(func(r chi.Router) {
@@ -1337,6 +2703,54 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/admin/mentor-applications/{id}/reject", wrapper.RejectMentorApplication)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/tracks", wrapper.ListTracks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/skills", wrapper.ListSkills)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/job-roles", wrapper.ListJobRoles)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/roadmaps", wrapper.ListRoadmaps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/roadmaps/{id}", wrapper.GetRoadmap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/admin/roadmaps", wrapper.ListAdminRoadmaps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/roadmaps", wrapper.CreateRoadmap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/admin/roadmaps/{id}", wrapper.GetAdminRoadmap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/admin/roadmaps/{id}", wrapper.PutAdminRoadmap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/roadmaps/{id}/submit-review", wrapper.SubmitRoadmapReview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/roadmaps/{id}/publish", wrapper.PublishRoadmap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/admin/rubrics", wrapper.ListAdminRubrics)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/rubrics", wrapper.CreateRubric)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/admin/rubrics/{id}", wrapper.GetAdminRubric)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/admin/rubrics/{id}", wrapper.PutAdminRubric)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/rubrics/{id}/publish", wrapper.PublishRubric)
 	})
 
 	return r
@@ -1730,6 +3144,1190 @@ func (response RejectMentorApplicationdefaultApplicationProblemPlusJSONResponse)
 	return err
 }
 
+type ListAdminRoadmapsRequestObject struct {
+	Params ListAdminRoadmapsParams
+}
+
+type ListAdminRoadmapsResponseObject interface {
+	VisitListAdminRoadmapsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminRoadmaps200JSONResponse RoadmapAdminPage
+
+func (response ListAdminRoadmaps200JSONResponse) VisitListAdminRoadmapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminRoadmaps400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAdminRoadmaps400ApplicationProblemPlusJSONResponse) VisitListAdminRoadmapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminRoadmaps401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAdminRoadmaps401ApplicationProblemPlusJSONResponse) VisitListAdminRoadmapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminRoadmaps403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAdminRoadmaps403ApplicationProblemPlusJSONResponse) VisitListAdminRoadmapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminRoadmapsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAdminRoadmapsdefaultApplicationProblemPlusJSONResponse) VisitListAdminRoadmapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoadmapRequestObject struct {
+	Params CreateRoadmapParams
+	Body   *CreateRoadmapJSONRequestBody
+}
+
+type CreateRoadmapResponseObject interface {
+	VisitCreateRoadmapResponse(w http.ResponseWriter) error
+}
+
+type CreateRoadmap201ResponseHeaders struct {
+	ETag *string
+}
+
+type CreateRoadmap201JSONResponse struct {
+	Body    RoadmapAdmin
+	Headers CreateRoadmap201ResponseHeaders
+}
+
+func (response CreateRoadmap201JSONResponse) VisitCreateRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoadmap400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateRoadmap400ApplicationProblemPlusJSONResponse) VisitCreateRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoadmap401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateRoadmap401ApplicationProblemPlusJSONResponse) VisitCreateRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoadmap403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateRoadmap403ApplicationProblemPlusJSONResponse) VisitCreateRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoadmap409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateRoadmap409ApplicationProblemPlusJSONResponse) VisitCreateRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoadmapdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateRoadmapdefaultApplicationProblemPlusJSONResponse) VisitCreateRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRoadmapRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetAdminRoadmapResponseObject interface {
+	VisitGetAdminRoadmapResponse(w http.ResponseWriter) error
+}
+
+type GetAdminRoadmap200ResponseHeaders struct {
+	ETag *string
+}
+
+type GetAdminRoadmap200JSONResponse struct {
+	Body    RoadmapAdmin
+	Headers GetAdminRoadmap200ResponseHeaders
+}
+
+func (response GetAdminRoadmap200JSONResponse) VisitGetAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRoadmap401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetAdminRoadmap401ApplicationProblemPlusJSONResponse) VisitGetAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRoadmap403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAdminRoadmap403ApplicationProblemPlusJSONResponse) VisitGetAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRoadmap404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAdminRoadmap404ApplicationProblemPlusJSONResponse) VisitGetAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRoadmapdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAdminRoadmapdefaultApplicationProblemPlusJSONResponse) VisitGetAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRoadmapRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params PutAdminRoadmapParams
+	Body   *PutAdminRoadmapJSONRequestBody
+}
+
+type PutAdminRoadmapResponseObject interface {
+	VisitPutAdminRoadmapResponse(w http.ResponseWriter) error
+}
+
+type PutAdminRoadmap200ResponseHeaders struct {
+	ETag *string
+}
+
+type PutAdminRoadmap200JSONResponse struct {
+	Body    RoadmapAdmin
+	Headers PutAdminRoadmap200ResponseHeaders
+}
+
+func (response PutAdminRoadmap200JSONResponse) VisitPutAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRoadmap400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PutAdminRoadmap400ApplicationProblemPlusJSONResponse) VisitPutAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRoadmap401ApplicationProblemPlusJSONResponse Problem
+
+func (response PutAdminRoadmap401ApplicationProblemPlusJSONResponse) VisitPutAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRoadmap403ApplicationProblemPlusJSONResponse Problem
+
+func (response PutAdminRoadmap403ApplicationProblemPlusJSONResponse) VisitPutAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRoadmap404ApplicationProblemPlusJSONResponse Problem
+
+func (response PutAdminRoadmap404ApplicationProblemPlusJSONResponse) VisitPutAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRoadmap409ApplicationProblemPlusJSONResponse Problem
+
+func (response PutAdminRoadmap409ApplicationProblemPlusJSONResponse) VisitPutAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRoadmap412ApplicationProblemPlusJSONResponse Problem
+
+func (response PutAdminRoadmap412ApplicationProblemPlusJSONResponse) VisitPutAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRoadmapdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PutAdminRoadmapdefaultApplicationProblemPlusJSONResponse) VisitPutAdminRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRoadmapRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type PublishRoadmapResponseObject interface {
+	VisitPublishRoadmapResponse(w http.ResponseWriter) error
+}
+
+type PublishRoadmap200JSONResponse RoadmapAdmin
+
+func (response PublishRoadmap200JSONResponse) VisitPublishRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRoadmap401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PublishRoadmap401ApplicationProblemPlusJSONResponse) VisitPublishRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRoadmap403ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRoadmap403ApplicationProblemPlusJSONResponse) VisitPublishRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRoadmap404ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRoadmap404ApplicationProblemPlusJSONResponse) VisitPublishRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRoadmap409ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRoadmap409ApplicationProblemPlusJSONResponse) VisitPublishRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRoadmapdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PublishRoadmapdefaultApplicationProblemPlusJSONResponse) VisitPublishRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitRoadmapReviewRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SubmitRoadmapReviewJSONRequestBody
+}
+
+type SubmitRoadmapReviewResponseObject interface {
+	VisitSubmitRoadmapReviewResponse(w http.ResponseWriter) error
+}
+
+type SubmitRoadmapReview200JSONResponse RoadmapAdmin
+
+func (response SubmitRoadmapReview200JSONResponse) VisitSubmitRoadmapReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitRoadmapReview400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitRoadmapReview400ApplicationProblemPlusJSONResponse) VisitSubmitRoadmapReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitRoadmapReview401ApplicationProblemPlusJSONResponse Problem
+
+func (response SubmitRoadmapReview401ApplicationProblemPlusJSONResponse) VisitSubmitRoadmapReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitRoadmapReview403ApplicationProblemPlusJSONResponse Problem
+
+func (response SubmitRoadmapReview403ApplicationProblemPlusJSONResponse) VisitSubmitRoadmapReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitRoadmapReview404ApplicationProblemPlusJSONResponse Problem
+
+func (response SubmitRoadmapReview404ApplicationProblemPlusJSONResponse) VisitSubmitRoadmapReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitRoadmapReview409ApplicationProblemPlusJSONResponse Problem
+
+func (response SubmitRoadmapReview409ApplicationProblemPlusJSONResponse) VisitSubmitRoadmapReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitRoadmapReviewdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SubmitRoadmapReviewdefaultApplicationProblemPlusJSONResponse) VisitSubmitRoadmapReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminRubricsRequestObject struct {
+	Params ListAdminRubricsParams
+}
+
+type ListAdminRubricsResponseObject interface {
+	VisitListAdminRubricsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminRubrics200JSONResponse RubricPage
+
+func (response ListAdminRubrics200JSONResponse) VisitListAdminRubricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminRubrics400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAdminRubrics400ApplicationProblemPlusJSONResponse) VisitListAdminRubricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminRubrics401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAdminRubrics401ApplicationProblemPlusJSONResponse) VisitListAdminRubricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminRubrics403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAdminRubrics403ApplicationProblemPlusJSONResponse) VisitListAdminRubricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminRubricsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAdminRubricsdefaultApplicationProblemPlusJSONResponse) VisitListAdminRubricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRubricRequestObject struct {
+	Params CreateRubricParams
+	Body   *CreateRubricJSONRequestBody
+}
+
+type CreateRubricResponseObject interface {
+	VisitCreateRubricResponse(w http.ResponseWriter) error
+}
+
+type CreateRubric201ResponseHeaders struct {
+	ETag *string
+}
+
+type CreateRubric201JSONResponse struct {
+	Body    Rubric
+	Headers CreateRubric201ResponseHeaders
+}
+
+func (response CreateRubric201JSONResponse) VisitCreateRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRubric400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateRubric400ApplicationProblemPlusJSONResponse) VisitCreateRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRubric401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateRubric401ApplicationProblemPlusJSONResponse) VisitCreateRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRubric403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateRubric403ApplicationProblemPlusJSONResponse) VisitCreateRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRubric409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateRubric409ApplicationProblemPlusJSONResponse) VisitCreateRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRubricdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateRubricdefaultApplicationProblemPlusJSONResponse) VisitCreateRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRubricRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetAdminRubricResponseObject interface {
+	VisitGetAdminRubricResponse(w http.ResponseWriter) error
+}
+
+type GetAdminRubric200ResponseHeaders struct {
+	ETag *string
+}
+
+type GetAdminRubric200JSONResponse struct {
+	Body    Rubric
+	Headers GetAdminRubric200ResponseHeaders
+}
+
+func (response GetAdminRubric200JSONResponse) VisitGetAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRubric401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetAdminRubric401ApplicationProblemPlusJSONResponse) VisitGetAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRubric403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAdminRubric403ApplicationProblemPlusJSONResponse) VisitGetAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRubric404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAdminRubric404ApplicationProblemPlusJSONResponse) VisitGetAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRubricdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAdminRubricdefaultApplicationProblemPlusJSONResponse) VisitGetAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRubricRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params PutAdminRubricParams
+	Body   *PutAdminRubricJSONRequestBody
+}
+
+type PutAdminRubricResponseObject interface {
+	VisitPutAdminRubricResponse(w http.ResponseWriter) error
+}
+
+type PutAdminRubric200ResponseHeaders struct {
+	ETag *string
+}
+
+type PutAdminRubric200JSONResponse struct {
+	Body    Rubric
+	Headers PutAdminRubric200ResponseHeaders
+}
+
+func (response PutAdminRubric200JSONResponse) VisitPutAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRubric400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PutAdminRubric400ApplicationProblemPlusJSONResponse) VisitPutAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRubric401ApplicationProblemPlusJSONResponse Problem
+
+func (response PutAdminRubric401ApplicationProblemPlusJSONResponse) VisitPutAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRubric403ApplicationProblemPlusJSONResponse Problem
+
+func (response PutAdminRubric403ApplicationProblemPlusJSONResponse) VisitPutAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRubric404ApplicationProblemPlusJSONResponse Problem
+
+func (response PutAdminRubric404ApplicationProblemPlusJSONResponse) VisitPutAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRubric409ApplicationProblemPlusJSONResponse Problem
+
+func (response PutAdminRubric409ApplicationProblemPlusJSONResponse) VisitPutAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRubric412ApplicationProblemPlusJSONResponse Problem
+
+func (response PutAdminRubric412ApplicationProblemPlusJSONResponse) VisitPutAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminRubricdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PutAdminRubricdefaultApplicationProblemPlusJSONResponse) VisitPutAdminRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRubricRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type PublishRubricResponseObject interface {
+	VisitPublishRubricResponse(w http.ResponseWriter) error
+}
+
+type PublishRubric200JSONResponse Rubric
+
+func (response PublishRubric200JSONResponse) VisitPublishRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRubric401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PublishRubric401ApplicationProblemPlusJSONResponse) VisitPublishRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRubric403ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRubric403ApplicationProblemPlusJSONResponse) VisitPublishRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRubric404ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRubric404ApplicationProblemPlusJSONResponse) VisitPublishRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRubric409ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRubric409ApplicationProblemPlusJSONResponse) VisitPublishRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRubricdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PublishRubricdefaultApplicationProblemPlusJSONResponse) VisitPublishRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExchangeTokenRequestObject struct {
 	Body *ExchangeTokenJSONRequestBody
 }
@@ -1934,6 +4532,77 @@ type RefreshTokendefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response RefreshTokendefaultApplicationProblemPlusJSONResponse) VisitRefreshTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListJobRolesRequestObject struct {
+	Params ListJobRolesParams
+}
+
+type ListJobRolesResponseObject interface {
+	VisitListJobRolesResponse(w http.ResponseWriter) error
+}
+
+type ListJobRoles200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ListJobRoles200JSONResponse struct {
+	Body    JobRolePage
+	Headers ListJobRoles200ResponseHeaders
+}
+
+func (response ListJobRoles200JSONResponse) VisitListJobRolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListJobRoles400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListJobRoles400ApplicationProblemPlusJSONResponse) VisitListJobRolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListJobRolesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListJobRolesdefaultApplicationProblemPlusJSONResponse) VisitListJobRolesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -2751,6 +5420,374 @@ func (response Ping200JSONResponse) VisitPingResponse(w http.ResponseWriter) err
 	return err
 }
 
+type ListRoadmapsRequestObject struct {
+	Params ListRoadmapsParams
+}
+
+type ListRoadmapsResponseObject interface {
+	VisitListRoadmapsResponse(w http.ResponseWriter) error
+}
+
+type ListRoadmaps200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ListRoadmaps200JSONResponse struct {
+	Body    RoadmapSummaryPage
+	Headers ListRoadmaps200ResponseHeaders
+}
+
+func (response ListRoadmaps200JSONResponse) VisitListRoadmapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoadmaps400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListRoadmaps400ApplicationProblemPlusJSONResponse) VisitListRoadmapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoadmapsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRoadmapsdefaultApplicationProblemPlusJSONResponse) VisitListRoadmapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoadmapRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params GetRoadmapParams
+}
+
+type GetRoadmapResponseObject interface {
+	VisitGetRoadmapResponse(w http.ResponseWriter) error
+}
+
+type GetRoadmap200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetRoadmap200JSONResponse struct {
+	Body    Roadmap
+	Headers GetRoadmap200ResponseHeaders
+}
+
+func (response GetRoadmap200JSONResponse) VisitGetRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoadmap304ResponseHeaders struct {
+	ETag *string
+}
+
+type GetRoadmap304Response struct {
+	Headers GetRoadmap304ResponseHeaders
+}
+
+func (response GetRoadmap304Response) VisitGetRoadmapResponse(w http.ResponseWriter) error {
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetRoadmap404ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetRoadmap404ApplicationProblemPlusJSONResponse) VisitGetRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoadmapdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetRoadmapdefaultApplicationProblemPlusJSONResponse) VisitGetRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSkillsRequestObject struct {
+	Params ListSkillsParams
+}
+
+type ListSkillsResponseObject interface {
+	VisitListSkillsResponse(w http.ResponseWriter) error
+}
+
+type ListSkills200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ListSkills200JSONResponse struct {
+	Body    SkillPage
+	Headers ListSkills200ResponseHeaders
+}
+
+func (response ListSkills200JSONResponse) VisitListSkillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSkills400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListSkills400ApplicationProblemPlusJSONResponse) VisitListSkillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSkillsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListSkillsdefaultApplicationProblemPlusJSONResponse) VisitListSkillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTracksRequestObject struct {
+}
+
+type ListTracksResponseObject interface {
+	VisitListTracksResponse(w http.ResponseWriter) error
+}
+
+type ListTracks200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ListTracks200JSONResponse struct {
+	Body    TrackList
+	Headers ListTracks200ResponseHeaders
+}
+
+func (response ListTracks200JSONResponse) VisitListTracksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTracksdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListTracksdefaultApplicationProblemPlusJSONResponse) VisitListTracksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWsTicketRequestObject struct {
+}
+
+type CreateWsTicketResponseObject interface {
+	VisitCreateWsTicketResponse(w http.ResponseWriter) error
+}
+
+type CreateWsTicket200JSONResponse WsTicket
+
+func (response CreateWsTicket200JSONResponse) VisitCreateWsTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWsTicket401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWsTicket401ApplicationProblemPlusJSONResponse) VisitCreateWsTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWsTicket503ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateWsTicket503ApplicationProblemPlusJSONResponse) VisitCreateWsTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWsTicketdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateWsTicketdefaultApplicationProblemPlusJSONResponse) VisitCreateWsTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetJwks Public keys that verify access tokens (RFC 7517).
@@ -2771,6 +5808,39 @@ type StrictServerInterface interface {
 	// RejectMentorApplication Reject a mentor application.
 	// (POST /v1/admin/mentor-applications/{id}/reject)
 	RejectMentorApplication(ctx context.Context, request RejectMentorApplicationRequestObject) (RejectMentorApplicationResponseObject, error)
+	// ListAdminRoadmaps Working copies of every roadmap.
+	// (GET /v1/admin/roadmaps)
+	ListAdminRoadmaps(ctx context.Context, request ListAdminRoadmapsRequestObject) (ListAdminRoadmapsResponseObject, error)
+	// CreateRoadmap Create a roadmap draft.
+	// (POST /v1/admin/roadmaps)
+	CreateRoadmap(ctx context.Context, request CreateRoadmapRequestObject) (CreateRoadmapResponseObject, error)
+	// GetAdminRoadmap One roadmap working copy.
+	// (GET /v1/admin/roadmaps/{id})
+	GetAdminRoadmap(ctx context.Context, request GetAdminRoadmapRequestObject) (GetAdminRoadmapResponseObject, error)
+	// PutAdminRoadmap Replace a roadmap working copy.
+	// (PUT /v1/admin/roadmaps/{id})
+	PutAdminRoadmap(ctx context.Context, request PutAdminRoadmapRequestObject) (PutAdminRoadmapResponseObject, error)
+	// PublishRoadmap Publish a roadmap.
+	// (POST /v1/admin/roadmaps/{id}/publish)
+	PublishRoadmap(ctx context.Context, request PublishRoadmapRequestObject) (PublishRoadmapResponseObject, error)
+	// SubmitRoadmapReview Send a roadmap draft to review.
+	// (POST /v1/admin/roadmaps/{id}/submit-review)
+	SubmitRoadmapReview(ctx context.Context, request SubmitRoadmapReviewRequestObject) (SubmitRoadmapReviewResponseObject, error)
+	// ListAdminRubrics Rubric versions.
+	// (GET /v1/admin/rubrics)
+	ListAdminRubrics(ctx context.Context, request ListAdminRubricsRequestObject) (ListAdminRubricsResponseObject, error)
+	// CreateRubric Create a rubric draft.
+	// (POST /v1/admin/rubrics)
+	CreateRubric(ctx context.Context, request CreateRubricRequestObject) (CreateRubricResponseObject, error)
+	// GetAdminRubric One rubric version.
+	// (GET /v1/admin/rubrics/{id})
+	GetAdminRubric(ctx context.Context, request GetAdminRubricRequestObject) (GetAdminRubricResponseObject, error)
+	// PutAdminRubric Replace a rubric draft.
+	// (PUT /v1/admin/rubrics/{id})
+	PutAdminRubric(ctx context.Context, request PutAdminRubricRequestObject) (PutAdminRubricResponseObject, error)
+	// PublishRubric Publish a rubric.
+	// (POST /v1/admin/rubrics/{id}/publish)
+	PublishRubric(ctx context.Context, request PublishRubricRequestObject) (PublishRubricResponseObject, error)
 	// ExchangeToken Exchange a provider proof for NEX tokens.
 	// (POST /v1/auth/exchange)
 	ExchangeToken(ctx context.Context, request ExchangeTokenRequestObject) (ExchangeTokenResponseObject, error)
@@ -2780,6 +5850,9 @@ type StrictServerInterface interface {
 	// RefreshToken Rotate a refresh token.
 	// (POST /v1/auth/refresh)
 	RefreshToken(ctx context.Context, request RefreshTokenRequestObject) (RefreshTokenResponseObject, error)
+	// ListJobRoles Job roles with their required skills.
+	// (GET /v1/job-roles)
+	ListJobRoles(ctx context.Context, request ListJobRolesRequestObject) (ListJobRolesResponseObject, error)
 	// GetMe Current user (roles, flags, entitlements, locale).
 	// (GET /v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -2810,6 +5883,21 @@ type StrictServerInterface interface {
 	// Ping Contract probe.
 	// (GET /v1/ping)
 	Ping(ctx context.Context, request PingRequestObject) (PingResponseObject, error)
+	// ListRoadmaps Published roadmaps.
+	// (GET /v1/roadmaps)
+	ListRoadmaps(ctx context.Context, request ListRoadmapsRequestObject) (ListRoadmapsResponseObject, error)
+	// GetRoadmap One published roadmap snapshot.
+	// (GET /v1/roadmaps/{id})
+	GetRoadmap(ctx context.Context, request GetRoadmapRequestObject) (GetRoadmapResponseObject, error)
+	// ListSkills Skills, optionally filtered by track.
+	// (GET /v1/skills)
+	ListSkills(ctx context.Context, request ListSkillsRequestObject) (ListSkillsResponseObject, error)
+	// ListTracks Published tracks.
+	// (GET /v1/tracks)
+	ListTracks(ctx context.Context, request ListTracksRequestObject) (ListTracksResponseObject, error)
+	// CreateWsTicket Mint a single-use WebSocket ticket.
+	// (POST /v1/ws/ticket)
+	CreateWsTicket(ctx context.Context, request CreateWsTicketRequestObject) (CreateWsTicketResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -3011,6 +6099,329 @@ func (sh *strictHandler) RejectMentorApplication(w http.ResponseWriter, r *http.
 	}
 }
 
+// ListAdminRoadmaps operation middleware
+func (sh *strictHandler) ListAdminRoadmaps(w http.ResponseWriter, r *http.Request, params ListAdminRoadmapsParams) {
+	var request ListAdminRoadmapsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminRoadmaps(ctx, request.(ListAdminRoadmapsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminRoadmaps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminRoadmapsResponseObject); ok {
+		if err := validResponse.VisitListAdminRoadmapsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRoadmap operation middleware
+func (sh *strictHandler) CreateRoadmap(w http.ResponseWriter, r *http.Request, params CreateRoadmapParams) {
+	var request CreateRoadmapRequestObject
+
+	request.Params = params
+
+	var body CreateRoadmapJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRoadmap(ctx, request.(CreateRoadmapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRoadmap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRoadmapResponseObject); ok {
+		if err := validResponse.VisitCreateRoadmapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminRoadmap operation middleware
+func (sh *strictHandler) GetAdminRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetAdminRoadmapRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdminRoadmap(ctx, request.(GetAdminRoadmapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminRoadmap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminRoadmapResponseObject); ok {
+		if err := validResponse.VisitGetAdminRoadmapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminRoadmap operation middleware
+func (sh *strictHandler) PutAdminRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params PutAdminRoadmapParams) {
+	var request PutAdminRoadmapRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body PutAdminRoadmapJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutAdminRoadmap(ctx, request.(PutAdminRoadmapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminRoadmap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminRoadmapResponseObject); ok {
+		if err := validResponse.VisitPutAdminRoadmapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PublishRoadmap operation middleware
+func (sh *strictHandler) PublishRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request PublishRoadmapRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PublishRoadmap(ctx, request.(PublishRoadmapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PublishRoadmap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PublishRoadmapResponseObject); ok {
+		if err := validResponse.VisitPublishRoadmapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitRoadmapReview operation middleware
+func (sh *strictHandler) SubmitRoadmapReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SubmitRoadmapReviewRequestObject
+
+	request.Id = id
+
+	var body SubmitRoadmapReviewJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitRoadmapReview(ctx, request.(SubmitRoadmapReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitRoadmapReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitRoadmapReviewResponseObject); ok {
+		if err := validResponse.VisitSubmitRoadmapReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminRubrics operation middleware
+func (sh *strictHandler) ListAdminRubrics(w http.ResponseWriter, r *http.Request, params ListAdminRubricsParams) {
+	var request ListAdminRubricsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminRubrics(ctx, request.(ListAdminRubricsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminRubrics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminRubricsResponseObject); ok {
+		if err := validResponse.VisitListAdminRubricsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRubric operation middleware
+func (sh *strictHandler) CreateRubric(w http.ResponseWriter, r *http.Request, params CreateRubricParams) {
+	var request CreateRubricRequestObject
+
+	request.Params = params
+
+	var body CreateRubricJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRubric(ctx, request.(CreateRubricRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRubric")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRubricResponseObject); ok {
+		if err := validResponse.VisitCreateRubricResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminRubric operation middleware
+func (sh *strictHandler) GetAdminRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetAdminRubricRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdminRubric(ctx, request.(GetAdminRubricRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminRubric")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminRubricResponseObject); ok {
+		if err := validResponse.VisitGetAdminRubricResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminRubric operation middleware
+func (sh *strictHandler) PutAdminRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params PutAdminRubricParams) {
+	var request PutAdminRubricRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body PutAdminRubricJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutAdminRubric(ctx, request.(PutAdminRubricRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminRubric")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminRubricResponseObject); ok {
+		if err := validResponse.VisitPutAdminRubricResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PublishRubric operation middleware
+func (sh *strictHandler) PublishRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request PublishRubricRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PublishRubric(ctx, request.(PublishRubricRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PublishRubric")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PublishRubricResponseObject); ok {
+		if err := validResponse.VisitPublishRubricResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ExchangeToken operation middleware
 func (sh *strictHandler) ExchangeToken(w http.ResponseWriter, r *http.Request) {
 	var request ExchangeTokenRequestObject
@@ -3100,6 +6511,32 @@ func (sh *strictHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RefreshTokenResponseObject); ok {
 		if err := validResponse.VisitRefreshTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListJobRoles operation middleware
+func (sh *strictHandler) ListJobRoles(w http.ResponseWriter, r *http.Request, params ListJobRolesParams) {
+	var request ListJobRolesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListJobRoles(ctx, request.(ListJobRolesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListJobRoles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListJobRolesResponseObject); ok {
+		if err := validResponse.VisitListJobRolesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3374,6 +6811,133 @@ func (sh *strictHandler) Ping(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PingResponseObject); ok {
 		if err := validResponse.VisitPingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRoadmaps operation middleware
+func (sh *strictHandler) ListRoadmaps(w http.ResponseWriter, r *http.Request, params ListRoadmapsParams) {
+	var request ListRoadmapsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRoadmaps(ctx, request.(ListRoadmapsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRoadmaps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRoadmapsResponseObject); ok {
+		if err := validResponse.VisitListRoadmapsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRoadmap operation middleware
+func (sh *strictHandler) GetRoadmap(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetRoadmapParams) {
+	var request GetRoadmapRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRoadmap(ctx, request.(GetRoadmapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRoadmap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRoadmapResponseObject); ok {
+		if err := validResponse.VisitGetRoadmapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSkills operation middleware
+func (sh *strictHandler) ListSkills(w http.ResponseWriter, r *http.Request, params ListSkillsParams) {
+	var request ListSkillsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSkills(ctx, request.(ListSkillsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSkills")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSkillsResponseObject); ok {
+		if err := validResponse.VisitListSkillsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTracks operation middleware
+func (sh *strictHandler) ListTracks(w http.ResponseWriter, r *http.Request) {
+	var request ListTracksRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTracks(ctx, request.(ListTracksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTracks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTracksResponseObject); ok {
+		if err := validResponse.VisitListTracksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateWsTicket operation middleware
+func (sh *strictHandler) CreateWsTicket(w http.ResponseWriter, r *http.Request) {
+	var request CreateWsTicketRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateWsTicket(ctx, request.(CreateWsTicketRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateWsTicket")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateWsTicketResponseObject); ok {
+		if err := validResponse.VisitCreateWsTicketResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

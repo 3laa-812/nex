@@ -12,6 +12,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/riverqueue/river"
 
+	catalogjobs "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/jobs"
+	catalogpg "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/postgres"
 	"github.com/3laa-812/nex/backend/internal/platform/config"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
 	"github.com/3laa-812/nex/backend/internal/platform/events"
@@ -87,7 +89,13 @@ func run() error {
 		plog.Warn("media: NEX_S3_ENDPOINT is empty, media processing and the sweep are disabled")
 	}
 
+	// The catalog jobs read the published snapshots and the roadmap review
+	// dates; they need no cache and no other module.
+	catalogStore := catalogpg.New()
+
 	register := func(w *river.Workers) {
+		river.AddWorker(w, catalogjobs.NewReviewExpiry(runner, catalogStore.Roadmaps, log.With("job", catalogjobs.ReviewExpiryKind)))
+		river.AddWorker(w, catalogjobs.NewLinksCheck(runner, catalogStore.Roadmaps, nil, log.With("job", catalogjobs.LinksCheckKind)))
 		river.AddWorker(w, partitions.NewEnsureWorker(pool, plog))
 		river.AddWorker(w, retention.NewIdempotencyCleaner(pool, plog))
 		river.AddWorker(w, retention.NewOutboxCleaner(pool, plog))
@@ -160,6 +168,12 @@ func periodicJobs(withMedia bool) []*river.PeriodicJob {
 		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
 			return retention.ProcessedArgs{}, bulk()
 		}, &river.PeriodicJobOpts{ID: retention.ProcessedJobKind}),
+		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return catalogjobs.ReviewExpiryArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: catalogjobs.ReviewExpiryKind}),
+		river.NewPeriodicJob(river.PeriodicInterval(7*24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return catalogjobs.LinksCheckArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: catalogjobs.LinksCheckKind}),
 	}
 	if withMedia {
 		out = append(out, river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) {

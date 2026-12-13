@@ -20,6 +20,7 @@ const (
 	CodeInvalidState    = "invalid_state"
 	CodeTokenReused     = "token_reused"
 	CodeAccountBlocked  = "account_blocked"
+	CodeInvalidProof    = "invalid_proof"
 )
 
 // Translate converts a domain error into the classified error the HTTP layer

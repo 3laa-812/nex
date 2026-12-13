@@ -65,3 +65,34 @@ sql:
             go_type:
               type: string
               slice: true
+  - engine: postgresql
+    schema: migrations/catalog
+    queries: queries/catalog
+    gen:
+      go:
+        package: catalogdb
+        out: internal/modules/catalog/adapters/postgres/gen
+        sql_package: pgx/v5
+        emit_json_tags: true
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: jsonb
+            go_type:
+              import: encoding/json
+              type: RawMessage
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: github.com/google/uuid
+              type: UUID
+              pointer: true
+          - db_type: uuid[]
+            go_type:
+              import: github.com/google/uuid
+              type: UUID
+              slice: true

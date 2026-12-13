@@ -1,4 +1,4 @@
-package domain_test
+package domain
 
 import (
 	"errors"
@@ -7,22 +7,20 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/3laa-812/nex/backend/internal/modules/identity/domain"
 )
 
 func strPtr(s string) *string { return &s }
 func intPtr(i int) *int       { return &i }
 
 func TestStudentProfileEditValidate(t *testing.T) {
-	goal := domain.GoalJob
+	goal := GoalJob
 	tests := []struct {
 		name    string
-		edit    domain.StudentProfileEdit
+		edit    StudentProfileEdit
 		wantErr error
 	}{
-		{"empty is valid", domain.StudentProfileEdit{}, nil},
-		{"full", domain.StudentProfileEdit{
+		{"empty is valid", StudentProfileEdit{}, nil},
+		{"full", StudentProfileEdit{
 			University:  strPtr("Cairo University"),
 			Faculty:     strPtr("Engineering"),
 			StudyYear:   intPtr(3),
@@ -30,18 +28,21 @@ func TestStudentProfileEditValidate(t *testing.T) {
 			WeeklyHours: intPtr(10),
 			Bio:         strPtr("Backend learner"),
 		}, nil},
-		{"study year too low", domain.StudentProfileEdit{StudyYear: intPtr(0)}, domain.ErrStudyYearInvalid},
-		{"study year too high", domain.StudentProfileEdit{StudyYear: intPtr(8)}, domain.ErrStudyYearInvalid},
-		{"weekly hours zero", domain.StudentProfileEdit{WeeklyHours: intPtr(0)}, domain.ErrWeeklyHoursInvalid},
-		{"weekly hours too high", domain.StudentProfileEdit{WeeklyHours: intPtr(81)}, domain.ErrWeeklyHoursInvalid},
-		{"unknown goal", domain.StudentProfileEdit{Goal: goalOf("travel")}, domain.ErrGoalInvalid},
-		{"bio too long", domain.StudentProfileEdit{Bio: strPtr(strings.Repeat("x", domain.MaxBioLength+1))}, domain.ErrBioTooLong},
-		{"too many links", domain.StudentProfileEdit{Links: []domain.Link{
-			{Label: "a", URL: "https://a.example"}, {Label: "b", URL: "https://b.example"},
-			{Label: "c", URL: "https://c.example"}, {Label: "d", URL: "https://d.example"},
-			{Label: "e", URL: "https://e.example"}, {Label: "f", URL: "https://f.example"},
-		}}, domain.ErrBioTooLong},
-		{"link without url", domain.StudentProfileEdit{Links: []domain.Link{{Label: "gh"}}}, domain.ErrBioTooLong},
+		{"study year too low", StudentProfileEdit{StudyYear: intPtr(0)}, ErrStudyYearInvalid},
+		{"study year too high", StudentProfileEdit{StudyYear: intPtr(8)}, ErrStudyYearInvalid},
+		{"weekly hours zero", StudentProfileEdit{WeeklyHours: intPtr(0)}, ErrWeeklyHoursInvalid},
+		{"weekly hours too high", StudentProfileEdit{WeeklyHours: intPtr(81)}, ErrWeeklyHoursInvalid},
+		{"unknown goal", StudentProfileEdit{Goal: goalOf("travel")}, ErrGoalInvalid},
+		{"bio too long", StudentProfileEdit{Bio: strPtr(strings.Repeat("x", MaxBioLength+1))}, ErrBioTooLong},
+		{"too many links", StudentProfileEdit{Links: []Link{
+			{Label: "a", URL: "https://a.example"},
+			{Label: "b", URL: "https://b.example"},
+			{Label: "c", URL: "https://c.example"},
+			{Label: "d", URL: "https://d.example"},
+			{Label: "e", URL: "https://e.example"},
+			{Label: "f", URL: "https://f.example"},
+		}}, ErrBioTooLong},
+		{"link without url", StudentProfileEdit{Links: []Link{{Label: "gh"}}}, ErrBioTooLong},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -53,15 +54,15 @@ func TestStudentProfileEditValidate(t *testing.T) {
 }
 
 func TestStudentProfileApplyNormalizes(t *testing.T) {
-	p := domain.StudentProfile{UserID: uuid.Must(uuid.NewV7()), Version: 1}
-	goal := domain.GoalInternship
-	edit := domain.StudentProfileEdit{
+	p := StudentProfile{UserID: uuid.Must(uuid.NewV7()), Version: 1}
+	goal := GoalInternship
+	edit := StudentProfileEdit{
 		University: strPtr("  Cairo University  "),
 		Faculty:    strPtr("   "),
 		StudyYear:  intPtr(2),
 		Goal:       &goal,
 		Bio:        strPtr("  "),
-		Links:      []domain.Link{},
+		Links:      []Link{},
 	}
 
 	got, err := p.Apply(edit)
@@ -89,67 +90,67 @@ func TestStudentProfileApplyNormalizes(t *testing.T) {
 }
 
 func TestStudentProfileOnboardingComplete(t *testing.T) {
-	goal := domain.GoalJob
-	full := domain.StudentProfileEdit{University: strPtr("CU"), StudyYear: intPtr(3), Goal: &goal}
+	goal := GoalJob
+	full := StudentProfileEdit{University: strPtr("CU"), StudyYear: intPtr(3), Goal: &goal}
 	if !full.OnboardingComplete() {
 		t.Fatal("complete edit reported incomplete")
 	}
-	missing := domain.StudentProfileEdit{University: strPtr("CU"), StudyYear: intPtr(3)}
+	missing := StudentProfileEdit{University: strPtr("CU"), StudyYear: intPtr(3)}
 	if missing.OnboardingComplete() {
 		t.Fatal("incomplete edit reported complete")
 	}
 }
 
 func TestMentorProfileEditValidate(t *testing.T) {
-	level := domain.LevelSenior
-	mid := domain.LevelMid
+	level := LevelSenior
+	mid := LevelMid
 	tests := []struct {
 		name    string
-		edit    domain.MentorProfileEdit
+		edit    MentorProfileEdit
 		wantErr error
 	}{
-		{"career with level and years", domain.MentorProfileEdit{
-			Kind: domain.MentorCareer, Headline: "Backend lead", Level: &level,
+		{"career with level and years", MentorProfileEdit{
+			Kind: MentorCareer, Headline: "Backend lead", Level: &level,
 			YearsExperience: intPtr(8), MaxSessionsPerWeek: 5,
 		}, nil},
-		{"career without level", domain.MentorProfileEdit{
-			Kind: domain.MentorCareer, Headline: "Backend lead",
+		{"career without level", MentorProfileEdit{
+			Kind: MentorCareer, Headline: "Backend lead",
 			YearsExperience: intPtr(8), MaxSessionsPerWeek: 5,
-		}, domain.ErrCareerFieldsMissing},
-		{"career without years", domain.MentorProfileEdit{
-			Kind: domain.MentorCareer, Headline: "Backend lead",
+		}, ErrCareerFieldsMissing},
+		{"career without years", MentorProfileEdit{
+			Kind: MentorCareer, Headline: "Backend lead",
 			Level: &level, MaxSessionsPerWeek: 5,
-		}, domain.ErrCareerFieldsMissing},
-		{"academic with topics", domain.MentorProfileEdit{
-			Kind: domain.MentorAcademicAssistant, Headline: "TA, algorithms",
+		}, ErrCareerFieldsMissing},
+		{"academic with topics", MentorProfileEdit{
+			Kind: MentorAcademicAssistant, Headline: "TA, algorithms",
 			Topics: []string{"Algorithms"}, MaxSessionsPerWeek: 5,
 		}, nil},
-		{"academic without topics", domain.MentorProfileEdit{
-			Kind: domain.MentorAcademicDoctor, Headline: "Dr. X", MaxSessionsPerWeek: 5,
-		}, domain.ErrAcademicProofMissing},
-		{"academic with blank topics", domain.MentorProfileEdit{
-			Kind: domain.MentorAcademicTop, Headline: "Top student",
+		{"academic without topics", MentorProfileEdit{
+			Kind: MentorAcademicDoctor, Headline: "Dr. X", MaxSessionsPerWeek: 5,
+		}, ErrAcademicProofMissing},
+		{"academic with blank topics", MentorProfileEdit{
+			Kind: MentorAcademicTop, Headline: "Top student",
 			Topics: []string{"  "}, MaxSessionsPerWeek: 5,
-		}, domain.ErrAcademicProofMissing},
-		{"unknown kind", domain.MentorProfileEdit{
+		}, ErrAcademicProofMissing},
+		{"unknown kind", MentorProfileEdit{
 			Kind: "influencer", Headline: "x", MaxSessionsPerWeek: 5,
-		}, domain.ErrMentorKindInvalid},
-		{"blank headline", domain.MentorProfileEdit{
-			Kind: domain.MentorCareer, Headline: "   ", Level: &mid,
+		}, ErrMentorKindInvalid},
+		{"blank headline", MentorProfileEdit{
+			Kind: MentorCareer, Headline: "   ", Level: &mid,
 			YearsExperience: intPtr(3), MaxSessionsPerWeek: 5,
-		}, domain.ErrHeadlineInvalid},
-		{"headline too long", domain.MentorProfileEdit{
-			Kind: domain.MentorCareer, Headline: strings.Repeat("x", domain.MaxHeadlineLength+1),
+		}, ErrHeadlineInvalid},
+		{"headline too long", MentorProfileEdit{
+			Kind: MentorCareer, Headline: strings.Repeat("x", MaxHeadlineLength+1),
 			Level: &mid, YearsExperience: intPtr(3), MaxSessionsPerWeek: 5,
-		}, domain.ErrHeadlineInvalid},
-		{"sessions out of range", domain.MentorProfileEdit{
-			Kind: domain.MentorCareer, Headline: "Lead", Level: &mid,
+		}, ErrHeadlineInvalid},
+		{"sessions out of range", MentorProfileEdit{
+			Kind: MentorCareer, Headline: "Lead", Level: &mid,
 			YearsExperience: intPtr(3), MaxSessionsPerWeek: 41,
-		}, domain.ErrSessionsInvalid},
-		{"bad level", domain.MentorProfileEdit{
-			Kind: domain.MentorCareer, Headline: "Lead", Level: levelOf("junior"),
+		}, ErrSessionsInvalid},
+		{"bad level", MentorProfileEdit{
+			Kind: MentorCareer, Headline: "Lead", Level: levelOf("junior"),
 			YearsExperience: intPtr(3), MaxSessionsPerWeek: 5,
-		}, domain.ErrMentorLevelInvalid},
+		}, ErrMentorLevelInvalid},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -161,17 +162,17 @@ func TestMentorProfileEditValidate(t *testing.T) {
 }
 
 func TestMentorProfileApplyKeepsReviewState(t *testing.T) {
-	p := domain.MentorProfile{
+	p := MentorProfile{
 		UserID:            uuid.Must(uuid.NewV7()),
-		Kind:              domain.MentorCareer,
+		Kind:              MentorCareer,
 		Headline:          "Old",
-		Status:            domain.MentorApproved,
-		VerificationLevel: domain.VerificationUniversity,
+		Status:            MentorApproved,
+		VerificationLevel: VerificationUniversity,
 		Version:           4,
 	}
-	level := domain.LevelSenior
-	got, err := p.Apply(domain.MentorProfileEdit{
-		Kind: domain.MentorCareer, Headline: " New headline ", Level: &level,
+	level := LevelSenior
+	got, err := p.Apply(MentorProfileEdit{
+		Kind: MentorCareer, Headline: " New headline ", Level: &level,
 		YearsExperience: intPtr(9), Topics: []string{"Go", "Go", " Postgres "},
 		Languages: []string{"ar", "ar", "en"}, MaxSessionsPerWeek: 3,
 	})
@@ -187,7 +188,7 @@ func TestMentorProfileApplyKeepsReviewState(t *testing.T) {
 	if len(got.Languages) != 2 {
 		t.Fatalf("languages = %v, want de-duplicated", got.Languages)
 	}
-	if got.Status != domain.MentorApproved || got.VerificationLevel != domain.VerificationUniversity {
+	if got.Status != MentorApproved || got.VerificationLevel != VerificationUniversity {
 		t.Fatalf("review state changed: %q / %q", got.Status, got.VerificationLevel)
 	}
 	if got.Version != 4 {
@@ -197,7 +198,7 @@ func TestMentorProfileApplyKeepsReviewState(t *testing.T) {
 
 func TestMentorProfilePublicCompany(t *testing.T) {
 	company := "Vodafone"
-	p := domain.MentorProfile{Company: &company}
+	p := MentorProfile{Company: &company}
 	if got := p.PublicCompany(); got == nil || *got != company {
 		t.Fatalf("public company = %v", got)
 	}
@@ -208,26 +209,26 @@ func TestMentorProfilePublicCompany(t *testing.T) {
 }
 
 func TestMentorProfileDefaultsSessions(t *testing.T) {
-	level := domain.LevelMid
-	got := domain.MentorProfileEdit{
-		Kind: domain.MentorCareer, Headline: "Lead", Level: &level, YearsExperience: intPtr(4),
+	level := LevelMid
+	got := MentorProfileEdit{
+		Kind: MentorCareer, Headline: "Lead", Level: &level, YearsExperience: intPtr(4),
 	}.Normalize()
-	if got.MaxSessionsPerWeek != domain.DefaultSessionsPerWee {
-		t.Fatalf("sessions = %d, want default %d", got.MaxSessionsPerWeek, domain.DefaultSessionsPerWee)
+	if got.MaxSessionsPerWeek != DefaultSessionsPerWee {
+		t.Fatalf("sessions = %d, want default %d", got.MaxSessionsPerWeek, DefaultSessionsPerWee)
 	}
 }
 
 func TestMentorApplicationDecide(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	reviewer := uuid.Must(uuid.NewV7())
-	app := domain.MentorApplication{ID: uuid.Must(uuid.NewV7()), State: domain.ApplicationSubmitted}
+	app := MentorApplication{ID: uuid.Must(uuid.NewV7()), State: ApplicationSubmitted}
 
 	t.Run("approve", func(t *testing.T) {
-		got, err := app.Decide(domain.Decision{Approve: true}, reviewer, now)
+		got, err := app.Decide(Decision{Approve: true}, reviewer, now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.State != domain.ApplicationApproved {
+		if got.State != ApplicationApproved {
 			t.Fatalf("state = %q", got.State)
 		}
 		if got.ReviewedBy == nil || *got.ReviewedBy != reviewer {
@@ -242,17 +243,17 @@ func TestMentorApplicationDecide(t *testing.T) {
 	})
 
 	t.Run("reject needs a reason", func(t *testing.T) {
-		if _, err := app.Decide(domain.Decision{Approve: false}, reviewer, now); !errors.Is(err, domain.ErrRejectionNeedsCause) {
+		if _, err := app.Decide(Decision{Approve: false}, reviewer, now); !errors.Is(err, ErrRejectionNeedsCause) {
 			t.Fatalf("error = %v", err)
 		}
 	})
 
 	t.Run("reject with a reason", func(t *testing.T) {
-		got, err := app.Decide(domain.Decision{Approve: false, Reason: "  no proof links  "}, reviewer, now)
+		got, err := app.Decide(Decision{Approve: false, Reason: "  no proof links  "}, reviewer, now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.State != domain.ApplicationRejected {
+		if got.State != ApplicationRejected {
 			t.Fatalf("state = %q", got.State)
 		}
 		if got.Reason == nil || *got.Reason != "no proof links" {
@@ -261,23 +262,23 @@ func TestMentorApplicationDecide(t *testing.T) {
 	})
 
 	t.Run("cannot decide twice", func(t *testing.T) {
-		decided := domain.MentorApplication{State: domain.ApplicationApproved}
-		if _, err := decided.Decide(domain.Decision{Approve: true}, reviewer, now); !errors.Is(err, domain.ErrApplicationDecided) {
+		decided := MentorApplication{State: ApplicationApproved}
+		if _, err := decided.Decide(Decision{Approve: true}, reviewer, now); !errors.Is(err, ErrApplicationDecided) {
 			t.Fatalf("error = %v", err)
 		}
 	})
 }
 
 func TestCanApply(t *testing.T) {
-	if err := domain.CanApply(nil); err != nil {
+	if err := CanApply(nil); err != nil {
 		t.Fatalf("first application blocked: %v", err)
 	}
-	pending := &domain.MentorApplication{State: domain.ApplicationSubmitted}
-	if err := domain.CanApply(pending); !errors.Is(err, domain.ErrApplicationDecided) {
+	pending := &MentorApplication{State: ApplicationSubmitted}
+	if err := CanApply(pending); !errors.Is(err, ErrApplicationDecided) {
 		t.Fatalf("second pending application allowed: %v", err)
 	}
-	rejected := &domain.MentorApplication{State: domain.ApplicationRejected}
-	if err := domain.CanApply(rejected); err != nil {
+	rejected := &MentorApplication{State: ApplicationRejected}
+	if err := CanApply(rejected); err != nil {
 		t.Fatalf("re-application after rejection blocked: %v", err)
 	}
 }
@@ -286,26 +287,26 @@ func TestApplicationPayloadValidate(t *testing.T) {
 	level := "senior"
 	tests := []struct {
 		name    string
-		payload domain.ApplicationPayload
+		payload ApplicationPayload
 		wantErr error
 	}{
-		{"career", domain.ApplicationPayload{
-			Kind: domain.MentorCareer, Headline: "Backend lead", Level: &level, YearsExperience: intPtr(7),
+		{"career", ApplicationPayload{
+			Kind: MentorCareer, Headline: "Backend lead", Level: &level, YearsExperience: intPtr(7),
 		}, nil},
-		{"career without level", domain.ApplicationPayload{
-			Kind: domain.MentorCareer, Headline: "Backend lead", YearsExperience: intPtr(7),
-		}, domain.ErrCareerFieldsMissing},
-		{"career with bad level", domain.ApplicationPayload{
-			Kind: domain.MentorCareer, Headline: "Backend lead", Level: strPtr("junior"), YearsExperience: intPtr(7),
-		}, domain.ErrMentorLevelInvalid},
-		{"academic", domain.ApplicationPayload{
-			Kind: domain.MentorAcademicDoctor, Headline: "Dr", Topics: []string{"Databases"},
+		{"career without level", ApplicationPayload{
+			Kind: MentorCareer, Headline: "Backend lead", YearsExperience: intPtr(7),
+		}, ErrCareerFieldsMissing},
+		{"career with bad level", ApplicationPayload{
+			Kind: MentorCareer, Headline: "Backend lead", Level: strPtr("junior"), YearsExperience: intPtr(7),
+		}, ErrMentorLevelInvalid},
+		{"academic", ApplicationPayload{
+			Kind: MentorAcademicDoctor, Headline: "Dr", Topics: []string{"Databases"},
 		}, nil},
-		{"academic without topics", domain.ApplicationPayload{
-			Kind: domain.MentorAcademicDoctor, Headline: "Dr",
-		}, domain.ErrAcademicProofMissing},
-		{"unknown kind", domain.ApplicationPayload{Kind: "other", Headline: "x"}, domain.ErrMentorKindInvalid},
-		{"blank headline", domain.ApplicationPayload{Kind: domain.MentorAcademicDoctor, Headline: " "}, domain.ErrHeadlineInvalid},
+		{"academic without topics", ApplicationPayload{
+			Kind: MentorAcademicDoctor, Headline: "Dr",
+		}, ErrAcademicProofMissing},
+		{"unknown kind", ApplicationPayload{Kind: "other", Headline: "x"}, ErrMentorKindInvalid},
+		{"blank headline", ApplicationPayload{Kind: MentorAcademicDoctor, Headline: " "}, ErrHeadlineInvalid},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -316,12 +317,12 @@ func TestApplicationPayloadValidate(t *testing.T) {
 	}
 }
 
-func goalOf(s string) *domain.Goal {
-	g := domain.Goal(s)
+func goalOf(s string) *Goal {
+	g := Goal(s)
 	return &g
 }
 
-func levelOf(s string) *domain.MentorLevel {
-	l := domain.MentorLevel(s)
+func levelOf(s string) *MentorLevel {
+	l := MentorLevel(s)
 	return &l
 }

@@ -63,7 +63,7 @@ func TestLocalJitterRange(t *testing.T) {
 	}
 }
 
-func TestLocalConcurrent(t *testing.T) {
+func TestLocalConcurrent(_ *testing.T) {
 	c := cache.NewLocal[int](cache.LocalOptions{TTL: time.Minute})
 	var wg sync.WaitGroup
 	for i := range 50 {
@@ -78,10 +78,10 @@ func TestLocalConcurrent(t *testing.T) {
 }
 
 func TestCacheDedupesLoads(t *testing.T) {
-	c := cache.NewCache[string](cache.CacheOptions{LocalOptions: cache.LocalOptions{TTL: time.Minute}})
+	c := cache.NewCache[string](cache.Options{LocalOptions: cache.LocalOptions{TTL: time.Minute}})
 	var calls int
 	var mu sync.Mutex
-	load := func(ctx context.Context) (string, error) {
+	load := func(_ context.Context) (string, error) {
 		mu.Lock()
 		calls++
 		mu.Unlock()
@@ -111,9 +111,9 @@ func TestCacheDedupesLoads(t *testing.T) {
 }
 
 func TestCacheCachesResult(t *testing.T) {
-	c := cache.NewCache[int](cache.CacheOptions{LocalOptions: cache.LocalOptions{TTL: time.Minute}})
+	c := cache.NewCache[int](cache.Options{LocalOptions: cache.LocalOptions{TTL: time.Minute}})
 	calls := 0
-	load := func(ctx context.Context) (int, error) { calls++; return 7, nil }
+	load := func(_ context.Context) (int, error) { calls++; return 7, nil }
 
 	v, err := c.Get(context.Background(), "k", load)
 	require.NoError(t, err)
@@ -126,9 +126,9 @@ func TestCacheCachesResult(t *testing.T) {
 }
 
 func TestCacheDoesNotCacheError(t *testing.T) {
-	c := cache.NewCache[int](cache.CacheOptions{LocalOptions: cache.LocalOptions{TTL: time.Minute}})
+	c := cache.NewCache[int](cache.Options{LocalOptions: cache.LocalOptions{TTL: time.Minute}})
 	calls := 0
-	load := func(ctx context.Context) (int, error) { calls++; return 0, errors.New("boom") }
+	load := func(_ context.Context) (int, error) { calls++; return 0, errors.New("boom") }
 
 	_, err := c.Get(context.Background(), "k", load)
 	require.Error(t, err)
@@ -141,7 +141,7 @@ func TestSingleFlightDo(t *testing.T) {
 	sf := cache.NewSingleFlight[int](time.Second)
 	var calls int
 	var mu sync.Mutex
-	load := func(ctx context.Context) (int, error) {
+	load := func(_ context.Context) (int, error) {
 		mu.Lock()
 		calls++
 		mu.Unlock()
@@ -175,7 +175,7 @@ type fakeStore struct {
 
 func newFakeStore() *fakeStore { return &fakeStore{items: make(map[string]string)} }
 
-func (f *fakeStore) Get(ctx context.Context, key string) (string, error) {
+func (f *fakeStore) Get(_ context.Context, key string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.gets++
@@ -186,7 +186,7 @@ func (f *fakeStore) Get(ctx context.Context, key string) (string, error) {
 	return v, nil
 }
 
-func (f *fakeStore) Set(ctx context.Context, key string, value string, ttl time.Duration) error {
+func (f *fakeStore) Set(_ context.Context, key string, value string, _ time.Duration) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sets++
@@ -194,7 +194,7 @@ func (f *fakeStore) Set(ctx context.Context, key string, value string, ttl time.
 	return nil
 }
 
-func (f *fakeStore) Del(ctx context.Context, key string) error {
+func (f *fakeStore) Del(_ context.Context, key string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.items, key)
@@ -208,7 +208,7 @@ func TestRedisCacheHit(t *testing.T) {
 	store.items["cache:k"] = string(raw)
 
 	calls := 0
-	v, err := c.Get(context.Background(), "k", func(ctx context.Context) (int, error) { calls++; return 0, nil })
+	v, err := c.Get(context.Background(), "k", func(_ context.Context) (int, error) { calls++; return 0, nil })
 	require.NoError(t, err)
 	require.Equal(t, 5, v)
 	require.Equal(t, 0, calls, "cache hit must not call load")
@@ -218,13 +218,13 @@ func TestRedisCacheMissLoadsAndStores(t *testing.T) {
 	store := newFakeStore()
 	c := cache.NewRedis[int](store, cache.RedisOptions{TTL: time.Minute})
 	calls := 0
-	v, err := c.Get(context.Background(), "k", func(ctx context.Context) (int, error) { calls++; return 42, nil })
+	v, err := c.Get(context.Background(), "k", func(_ context.Context) (int, error) { calls++; return 42, nil })
 	require.NoError(t, err)
 	require.Equal(t, 42, v)
 	require.Equal(t, 1, calls)
 	require.Equal(t, 1, store.sets, "miss must store the loaded value")
 
-	v2, err := c.Get(context.Background(), "k", func(ctx context.Context) (int, error) { calls++; return 0, nil })
+	v2, err := c.Get(context.Background(), "k", func(_ context.Context) (int, error) { calls++; return 0, nil })
 	require.NoError(t, err)
 	require.Equal(t, 42, v2)
 	require.Equal(t, 1, calls, "second Get must not reload")
@@ -233,7 +233,7 @@ func TestRedisCacheMissLoadsAndStores(t *testing.T) {
 func TestRedisCacheErrorNotStored(t *testing.T) {
 	store := newFakeStore()
 	c := cache.NewRedis[int](store, cache.RedisOptions{TTL: time.Minute})
-	_, err := c.Get(context.Background(), "k", func(ctx context.Context) (int, error) { return 0, errors.New("boom") })
+	_, err := c.Get(context.Background(), "k", func(_ context.Context) (int, error) { return 0, errors.New("boom") })
 	require.Error(t, err)
 	require.Equal(t, 0, store.sets)
 }

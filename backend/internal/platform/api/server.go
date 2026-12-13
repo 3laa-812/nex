@@ -28,6 +28,7 @@ type Server struct {
 		GetMe(context.Context, apigen.GetMeRequestObject) (apigen.GetMeResponseObject, error)
 		UpdateMe(context.Context, apigen.UpdateMeRequestObject) (apigen.UpdateMeResponseObject, error)
 		GetBootstrap(context.Context, apigen.GetBootstrapRequestObject) (apigen.GetBootstrapResponseObject, error)
+		CreateWsTicket(context.Context, apigen.CreateWsTicketRequestObject) (apigen.CreateWsTicketResponseObject, error)
 		GetStudentProfile(context.Context, apigen.GetStudentProfileRequestObject) (apigen.GetStudentProfileResponseObject, error)
 		PutStudentProfile(context.Context, apigen.PutStudentProfileRequestObject) (apigen.PutStudentProfileResponseObject, error)
 		GetMentorProfile(context.Context, apigen.GetMentorProfileRequestObject) (apigen.GetMentorProfileResponseObject, error)
@@ -37,6 +38,24 @@ type Server struct {
 		ListMentorApplications(context.Context, apigen.ListMentorApplicationsRequestObject) (apigen.ListMentorApplicationsResponseObject, error)
 		ApproveMentorApplication(context.Context, apigen.ApproveMentorApplicationRequestObject) (apigen.ApproveMentorApplicationResponseObject, error)
 		RejectMentorApplication(context.Context, apigen.RejectMentorApplicationRequestObject) (apigen.RejectMentorApplicationResponseObject, error)
+	}
+	catalog interface {
+		ListTracks(context.Context, apigen.ListTracksRequestObject) (apigen.ListTracksResponseObject, error)
+		ListSkills(context.Context, apigen.ListSkillsRequestObject) (apigen.ListSkillsResponseObject, error)
+		ListJobRoles(context.Context, apigen.ListJobRolesRequestObject) (apigen.ListJobRolesResponseObject, error)
+		ListRoadmaps(context.Context, apigen.ListRoadmapsRequestObject) (apigen.ListRoadmapsResponseObject, error)
+		GetRoadmap(context.Context, apigen.GetRoadmapRequestObject) (apigen.GetRoadmapResponseObject, error)
+		ListAdminRoadmaps(context.Context, apigen.ListAdminRoadmapsRequestObject) (apigen.ListAdminRoadmapsResponseObject, error)
+		CreateRoadmap(context.Context, apigen.CreateRoadmapRequestObject) (apigen.CreateRoadmapResponseObject, error)
+		GetAdminRoadmap(context.Context, apigen.GetAdminRoadmapRequestObject) (apigen.GetAdminRoadmapResponseObject, error)
+		PutAdminRoadmap(context.Context, apigen.PutAdminRoadmapRequestObject) (apigen.PutAdminRoadmapResponseObject, error)
+		SubmitRoadmapReview(context.Context, apigen.SubmitRoadmapReviewRequestObject) (apigen.SubmitRoadmapReviewResponseObject, error)
+		PublishRoadmap(context.Context, apigen.PublishRoadmapRequestObject) (apigen.PublishRoadmapResponseObject, error)
+		ListAdminRubrics(context.Context, apigen.ListAdminRubricsRequestObject) (apigen.ListAdminRubricsResponseObject, error)
+		CreateRubric(context.Context, apigen.CreateRubricRequestObject) (apigen.CreateRubricResponseObject, error)
+		GetAdminRubric(context.Context, apigen.GetAdminRubricRequestObject) (apigen.GetAdminRubricResponseObject, error)
+		PutAdminRubric(context.Context, apigen.PutAdminRubricRequestObject) (apigen.PutAdminRubricResponseObject, error)
+		PublishRubric(context.Context, apigen.PublishRubricRequestObject) (apigen.PublishRubricResponseObject, error)
 	}
 }
 
@@ -55,6 +74,7 @@ func (s *Server) SetIdentity(h any) {
 		GetMe(context.Context, apigen.GetMeRequestObject) (apigen.GetMeResponseObject, error)
 		UpdateMe(context.Context, apigen.UpdateMeRequestObject) (apigen.UpdateMeResponseObject, error)
 		GetBootstrap(context.Context, apigen.GetBootstrapRequestObject) (apigen.GetBootstrapResponseObject, error)
+		CreateWsTicket(context.Context, apigen.CreateWsTicketRequestObject) (apigen.CreateWsTicketResponseObject, error)
 		GetStudentProfile(context.Context, apigen.GetStudentProfileRequestObject) (apigen.GetStudentProfileResponseObject, error)
 		PutStudentProfile(context.Context, apigen.PutStudentProfileRequestObject) (apigen.PutStudentProfileResponseObject, error)
 		GetMentorProfile(context.Context, apigen.GetMentorProfileRequestObject) (apigen.GetMentorProfileResponseObject, error)
@@ -66,6 +86,31 @@ func (s *Server) SetIdentity(h any) {
 		RejectMentorApplication(context.Context, apigen.RejectMentorApplicationRequestObject) (apigen.RejectMentorApplicationResponseObject, error)
 	}); ok {
 		s.identity = v
+	}
+}
+
+// SetCatalog mounts the catalog HTTP adapter: the public reads and the admin
+// CMS.
+func (s *Server) SetCatalog(h any) {
+	if v, ok := h.(interface {
+		ListTracks(context.Context, apigen.ListTracksRequestObject) (apigen.ListTracksResponseObject, error)
+		ListSkills(context.Context, apigen.ListSkillsRequestObject) (apigen.ListSkillsResponseObject, error)
+		ListJobRoles(context.Context, apigen.ListJobRolesRequestObject) (apigen.ListJobRolesResponseObject, error)
+		ListRoadmaps(context.Context, apigen.ListRoadmapsRequestObject) (apigen.ListRoadmapsResponseObject, error)
+		GetRoadmap(context.Context, apigen.GetRoadmapRequestObject) (apigen.GetRoadmapResponseObject, error)
+		ListAdminRoadmaps(context.Context, apigen.ListAdminRoadmapsRequestObject) (apigen.ListAdminRoadmapsResponseObject, error)
+		CreateRoadmap(context.Context, apigen.CreateRoadmapRequestObject) (apigen.CreateRoadmapResponseObject, error)
+		GetAdminRoadmap(context.Context, apigen.GetAdminRoadmapRequestObject) (apigen.GetAdminRoadmapResponseObject, error)
+		PutAdminRoadmap(context.Context, apigen.PutAdminRoadmapRequestObject) (apigen.PutAdminRoadmapResponseObject, error)
+		SubmitRoadmapReview(context.Context, apigen.SubmitRoadmapReviewRequestObject) (apigen.SubmitRoadmapReviewResponseObject, error)
+		PublishRoadmap(context.Context, apigen.PublishRoadmapRequestObject) (apigen.PublishRoadmapResponseObject, error)
+		ListAdminRubrics(context.Context, apigen.ListAdminRubricsRequestObject) (apigen.ListAdminRubricsResponseObject, error)
+		CreateRubric(context.Context, apigen.CreateRubricRequestObject) (apigen.CreateRubricResponseObject, error)
+		GetAdminRubric(context.Context, apigen.GetAdminRubricRequestObject) (apigen.GetAdminRubricResponseObject, error)
+		PutAdminRubric(context.Context, apigen.PutAdminRubricRequestObject) (apigen.PutAdminRubricResponseObject, error)
+		PublishRubric(context.Context, apigen.PublishRubricRequestObject) (apigen.PublishRubricResponseObject, error)
+	}); ok {
+		s.catalog = v
 	}
 }
 
