@@ -14,6 +14,8 @@ import (
 
 	catalogjobs "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/jobs"
 	catalogpg "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/postgres"
+	simjobs "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/jobs"
+	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
 	"github.com/3laa-812/nex/backend/internal/platform/config"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
 	"github.com/3laa-812/nex/backend/internal/platform/events"
@@ -92,10 +94,12 @@ func run() error {
 	// The catalog jobs read the published snapshots and the roadmap review
 	// dates; they need no cache and no other module.
 	catalogStore := catalogpg.New()
+	simStore := simpg.NewStore(pool)
 
 	register := func(w *river.Workers) {
 		river.AddWorker(w, catalogjobs.NewReviewExpiry(runner, catalogStore.Roadmaps, log.With("job", catalogjobs.ReviewExpiryKind)))
 		river.AddWorker(w, catalogjobs.NewLinksCheck(runner, catalogStore.Roadmaps, nil, log.With("job", catalogjobs.LinksCheckKind)))
+		river.AddWorker(w, simjobs.NewAbandonStale(simStore, 24*time.Hour, log.With("job", simjobs.AbandonStaleKind)))
 		river.AddWorker(w, partitions.NewEnsureWorker(pool, plog))
 		river.AddWorker(w, retention.NewIdempotencyCleaner(pool, plog))
 		river.AddWorker(w, retention.NewOutboxCleaner(pool, plog))
@@ -174,6 +178,9 @@ func periodicJobs(withMedia bool) []*river.PeriodicJob {
 		river.NewPeriodicJob(river.PeriodicInterval(7*24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
 			return catalogjobs.LinksCheckArgs{}, bulk()
 		}, &river.PeriodicJobOpts{ID: catalogjobs.LinksCheckKind}),
+		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return simjobs.AbandonStaleArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: simjobs.AbandonStaleKind, RunOnStart: true}),
 	}
 	if withMedia {
 		out = append(out, river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) {

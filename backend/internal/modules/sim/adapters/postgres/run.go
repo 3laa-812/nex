@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -138,4 +139,10 @@ func (s *Store) CompleteRun(ctx context.Context, runID uuid.UUID, score int) err
 		ID:    runID,
 		Score: int32(score), //nolint:gosec
 	})
+}
+
+// AbandonStaleRuns marks stale in-progress runs as abandoned.
+// AbandonStaleRuns marks stale in-progress runs as abandoned.
+func (s *Store) AbandonStaleRuns(ctx context.Context, olderThan time.Time) (int64, error) {
+	return s.q.AbandonStaleRuns(ctx, olderThan)
 }

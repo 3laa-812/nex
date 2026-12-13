@@ -51,3 +51,9 @@ WHERE user_id = $1;
 UPDATE sim.simulation_runs
 SET status = 'completed', completed_at = now(), score = $2
 WHERE id = $1;
+
+-- name: AbandonStaleRuns :execrows
+UPDATE sim.simulation_runs
+SET status = 'abandoned', completed_at = now()
+WHERE status = 'in_progress' AND started_at < $1;
+

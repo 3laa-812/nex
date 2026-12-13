@@ -8,9 +8,24 @@ package simdb
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+const abandonStaleRuns = `-- name: AbandonStaleRuns :execrows
+UPDATE sim.simulation_runs
+SET status = 'abandoned', completed_at = now()
+WHERE status = 'in_progress' AND started_at < $1
+`
+
+func (q *Queries) AbandonStaleRuns(ctx context.Context, startedAt time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, abandonStaleRuns, startedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
 
 const completeSimulationRun = `-- name: CompleteSimulationRun :exec
 UPDATE sim.simulation_runs

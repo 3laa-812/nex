@@ -263,6 +263,9 @@ func run() error {
 	if err := seedRubric(ctx, tx); err != nil {
 		return err
 	}
+	if err := seedSimulations(ctx, tx); err != nil {
+		return err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
@@ -438,4 +441,47 @@ func mustJSON(v any) string {
 		panic(err)
 	}
 	return string(raw)
+}
+
+func seedSimulations(ctx context.Context, tx pgx.Tx) error {
+	simID := seedID(200)
+	trackID := seedID(1)
+	title := both("Backend incident", "Backend incident")
+	summary := both("Handle a small production incident.", "Handle a small production incident.")
+	_, err := tx.Exec(ctx, `
+INSERT INTO sim.simulations (id, slug, track_id, title, summary, status, version)
+VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, 'published', 1)
+ON CONFLICT DO NOTHING`,
+		simID, "backend-incident", trackID, mustJSON(title), mustJSON(summary))
+	if err != nil {
+		return fmt.Errorf("simulation: %w", err)
+	}
+	skillID := seedID(11)
+	weights := map[string]float64{skillID.String(): 1.0}
+	steps := []struct {
+		id       int
+		position int
+		prompt   domain.LocalizedText
+		options  []map[string]any
+	}{
+		{201, 1, both("The API returns 500. What do you check first?", "The API returns 500. What do you check first?"), []map[string]any{
+			{"id": "logs", "label": both("Check logs", "Check logs")},
+			{"id": "restart", "label": both("Restart service", "Restart service")},
+		}},
+		{202, 2, both("Logs show a DB timeout. Next step?", "Logs show a DB timeout. Next step?"), []map[string]any{
+			{"id": "pool", "label": both("Inspect connection pool", "Inspect connection pool")},
+			{"id": "scale", "label": both("Scale DB", "Scale DB")},
+		}},
+	}
+	for _, st := range steps {
+		_, err := tx.Exec(ctx, `
+INSERT INTO sim.simulation_steps (id, simulation_id, position, prompt, options, skill_weights)
+VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb)
+ON CONFLICT DO NOTHING`,
+			seedID(st.id), simID, st.position, mustJSON(st.prompt), mustJSON(st.options), mustJSON(weights))
+		if err != nil {
+			return fmt.Errorf("step %d: %w", st.id, err)
+		}
+	}
+	return nil
 }
