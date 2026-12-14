@@ -231,6 +231,41 @@ func (s *Store) ReadPrefix(ctx context.Context, key string, n int) ([]byte, erro
 	return buf[:read], nil
 }
 
+// Put writes an object with one signed request. The body is hashed before it is
+// sent, so the caller must pass a seekable reader. It is used by jobs that
+// produce an object, such as the repository snapshot.
+func (s *Store) Put(ctx context.Context, key, contentType string, body io.ReadSeeker, size int64) error {
+	if strings.TrimSpace(key) == "" {
+		return errors.New("media: key is required")
+	}
+	if strings.TrimSpace(contentType) == "" {
+		return errors.New("media: content type is required")
+	}
+	if body == nil {
+		return errors.New("media: body is required")
+	}
+	if size < 0 {
+		return errors.New("media: size must not be negative")
+	}
+	hash := sha256.New()
+	if _, err := io.Copy(hash, body); err != nil {
+		return fmt.Errorf("media: hash %s: %w", key, err)
+	}
+	if _, err := body.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("media: rewind %s: %w", key, err)
+	}
+	resp, err := s.doStream(ctx, http.MethodPut, s.objectPath(key),
+		map[string]string{"content-type": contentType}, body, size, hex.EncodeToString(hash.Sum(nil)))
+	if err != nil {
+		return err
+	}
+	defer drain(resp)
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusNoContent {
+		return statusError("put", key, resp)
+	}
+	return nil
+}
+
 // Delete removes an object. A missing object is not an error, so a repeated
 // sweep is harmless.
 func (s *Store) Delete(ctx context.Context, key string) error {
@@ -302,15 +337,24 @@ func (s *Store) presign(method, path string, headers map[string]string, ttl time
 	return s.scheme + "://" + s.host + path + "?" + query + "&X-Amz-Signature=" + signature, now.Add(ttl), nil
 }
 
-// do sends a request signed with the Authorization header. It is used for
-// HEAD, DELETE and bucket administration, where a URL is not shared.
+// do sends a request with a small body signed with the Authorization header. It
+// is used for HEAD, DELETE and bucket administration, where a URL is not
+// shared.
 func (s *Store) do(ctx context.Context, method, path string, headers map[string]string, body []byte) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, method, s.scheme+"://"+s.host+path, bytes.NewReader(body))
+	return s.doStream(ctx, method, path, headers, bytes.NewReader(body), int64(len(body)), sha256Hex(body))
+}
+
+// doStream signs and sends one request over a reader of a known length.
+func (s *Store) doStream(ctx context.Context, method, path string, headers map[string]string, body io.Reader, size int64, payloadHash string) (*http.Response, error) {
+	src := body
+	if src == nil {
+		src = http.NoBody
+	}
+	req, err := http.NewRequestWithContext(ctx, method, s.scheme+"://"+s.host+path, src)
 	if err != nil {
 		return nil, fmt.Errorf("media: new request: %w", err)
 	}
 
-	payloadHash := sha256Hex(body)
 	now := s.now().UTC()
 	amzDate := now.Format("20060102T150405Z")
 	dateStamp := now.Format("20060102")
@@ -335,7 +379,7 @@ func (s *Store) do(ctx context.Context, method, path string, headers map[string]
 		req.Header.Set(k, v)
 	}
 	// A nil body must not be sent as chunked.
-	req.ContentLength = int64(len(body))
+	req.ContentLength = size
 
 	resp, err := s.client.Do(req)
 	if err != nil {

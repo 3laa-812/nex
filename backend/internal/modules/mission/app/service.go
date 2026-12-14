@@ -52,12 +52,15 @@ type Repository interface {
 // Options carries the submission dependencies. Tests that only list missions
 // may leave them empty; the submission use cases then answer an internal error.
 type Options struct {
-	Tx          db.TxRunner
-	Submissions SubmissionRepository
-	Media       MediaLinker
-	Events      EventAppender
-	Clock       Clock
-	IDs         IDGenerator
+	Tx            db.TxRunner
+	Submissions   SubmissionRepository
+	Media         MediaLinker
+	Snapshots     SnapshotRepository
+	Archives      RepoArchiver
+	SnapshotStore SnapshotStore
+	Events        EventAppender
+	Clock         Clock
+	IDs           IDGenerator
 }
 
 // EventAppender appends a domain event inside the caller's transaction.

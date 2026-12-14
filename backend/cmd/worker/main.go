@@ -14,6 +14,10 @@ import (
 
 	catalogjobs "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/jobs"
 	catalogpg "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/postgres"
+	missionjobs "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/jobs"
+	missionpg "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/postgres"
+	"github.com/3laa-812/nex/backend/internal/modules/mission/adapters/repofetch"
+	missionapp "github.com/3laa-812/nex/backend/internal/modules/mission/app"
 	simjobs "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/jobs"
 	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
 	"github.com/3laa-812/nex/backend/internal/platform/config"
@@ -95,11 +99,22 @@ func run() error {
 	// dates; they need no cache and no other module.
 	catalogStore := catalogpg.New()
 	simStore := simpg.NewStore(pool)
+	missionStore := missionpg.NewStore(pool)
 
 	register := func(w *river.Workers) {
 		river.AddWorker(w, catalogjobs.NewReviewExpiry(runner, catalogStore.Roadmaps, log.With("job", catalogjobs.ReviewExpiryKind)))
 		river.AddWorker(w, catalogjobs.NewLinksCheck(runner, catalogStore.Roadmaps, nil, log.With("job", catalogjobs.LinksCheckKind)))
 		river.AddWorker(w, simjobs.NewAbandonStale(simStore, 24*time.Hour, log.With("job", simjobs.AbandonStaleKind)))
+		if store != nil {
+			// The repository snapshot lands in the same bucket as the uploads.
+			snapshots := missionapp.NewService(missionStore, missionapp.Options{
+				Tx:            runner,
+				Snapshots:     missionStore,
+				Archives:      repofetch.New(repofetch.Options{}),
+				SnapshotStore: store,
+			})
+			river.AddWorker(w, missionjobs.NewSnapshotWorker(snapshots, log.With("job", missionjobs.SnapshotKind)))
+		}
 		river.AddWorker(w, partitions.NewEnsureWorker(pool, plog))
 		river.AddWorker(w, retention.NewIdempotencyCleaner(pool, plog))
 		river.AddWorker(w, retention.NewOutboxCleaner(pool, plog))
@@ -127,6 +142,14 @@ func run() error {
 	})
 	if err != nil {
 		return err
+	}
+
+	// The snapshot consumer turns submission.created into a snapshot job. It
+	// needs object storage, so it registers only when the store exists.
+	if store != nil {
+		if err := missionjobs.Subscribe(registry, client); err != nil {
+			return fmt.Errorf("worker: mission snapshot consumer: %w", err)
+		}
 	}
 
 	if err := jobs.AddPeriodic(client, periodicJobs(store != nil)); err != nil {

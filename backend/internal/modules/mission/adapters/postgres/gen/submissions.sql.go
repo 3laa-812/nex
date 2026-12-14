@@ -230,3 +230,24 @@ func (q *Queries) MarkSubmissionResubmitted(ctx context.Context, id uuid.UUID) (
 	)
 	return i, err
 }
+
+const setSubmissionSnapshotKey = `-- name: SetSubmissionSnapshotKey :execrows
+UPDATE mission.submissions
+SET snapshot_key = $1, version = version + 1
+WHERE id = $2 AND snapshot_key IS NULL
+`
+
+type SetSubmissionSnapshotKeyParams struct {
+	SnapshotKey *string   `json:"snapshot_key"`
+	ID          uuid.UUID `json:"id"`
+}
+
+// The job writes the key once. A row that already has one keeps it, so a
+// retried job changes nothing.
+func (q *Queries) SetSubmissionSnapshotKey(ctx context.Context, arg SetSubmissionSnapshotKeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSubmissionSnapshotKey, arg.SnapshotKey, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

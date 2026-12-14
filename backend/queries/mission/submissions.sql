@@ -46,3 +46,10 @@ SET state = 'submitted', attempt = attempt + 1, submitted_at = now(),
     version = version + 1
 WHERE id = sqlc.arg('id') AND state = 'needs_revision'
 RETURNING *;
+
+-- name: SetSubmissionSnapshotKey :execrows
+-- The job writes the key once. A row that already has one keeps it, so a
+-- retried job changes nothing.
+UPDATE mission.submissions
+SET snapshot_key = sqlc.arg('snapshot_key'), version = version + 1
+WHERE id = sqlc.arg('id') AND snapshot_key IS NULL;

@@ -32,6 +32,15 @@ const (
 	MaxSummary = 2000
 )
 
+// SnapshotContentType is the type of the stored repository archive.
+const SnapshotContentType = "application/gzip"
+
+// SnapshotObjectKey is where the repository snapshot of one submission lives:
+// snapshots/{submission}/{commit}.tar.gz
+func SnapshotObjectKey(submissionID uuid.UUID, commitSHA string) string {
+	return fmt.Sprintf("snapshots/%s/%s.tar.gz", submissionID, strings.ToLower(strings.TrimSpace(commitSHA)))
+}
+
 // Artifact links one available upload to a mission deliverable.
 type Artifact struct {
 	MediaID        uuid.UUID
@@ -80,6 +89,9 @@ var (
 	ErrMediaInvalid        = errors.New("mission: an upload is not available for this submission")
 	ErrAttemptLimit        = errors.New("mission: attempt limit reached")
 	ErrResubmitState       = errors.New("mission: submission is not in needs_revision")
+	// ErrNoRepository means the submission names no repository commit, so the
+	// snapshot job has nothing to fetch and must not retry.
+	ErrNoRepository = errors.New("mission: the submission has no repository commit")
 )
 
 // allowedRepoHosts is the repository allowlist (05-domain-rules §6).

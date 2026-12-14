@@ -133,3 +133,16 @@ func toSubmission(r missiondb.MissionSubmission) domain.Submission {
 	}
 	return out
 }
+
+// SetSnapshotKey implements the app port. changed is false when the row
+// already had a snapshot key.
+func (s *Store) SetSnapshotKey(ctx context.Context, tx db.Tx, id uuid.UUID, key string) (bool, error) {
+	n, err := s.q.WithTx(tx).SetSubmissionSnapshotKey(ctx, missiondb.SetSubmissionSnapshotKeyParams{
+		ID:          id,
+		SnapshotKey: &key,
+	})
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
