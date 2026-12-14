@@ -30,7 +30,7 @@ func Translate(err error) error {
 		errors.Is(err, domain.ErrMediaInvalid):
 		return apperr.Wrap(apperr.KindValidation, "invalid_submission", "the submission does not meet the mission rules", err)
 	case errors.Is(err, domain.ErrSubmissionTooLarge):
-		return apperr.Wrap(apperr.KindValidation, "payload_too_large", "the submission files pass the 100 MB cap", err)
+		return apperr.Wrap(apperr.KindValidation, "payload_too_large", "the submission files are over the 100 MB cap", err)
 	case errors.Is(err, domain.ErrNotEnrolled):
 		return apperr.Conflict("not_enrolled", "Enroll in the mission first.")
 	case errors.Is(err, domain.ErrAttemptLimit), errors.Is(err, domain.ErrResubmitState):

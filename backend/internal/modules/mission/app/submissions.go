@@ -67,10 +67,6 @@ func (s *Service) CreateSubmission(ctx context.Context, in domain.CreateInput) (
 			RepoURL:     clean(in.RepoURL),
 			CommitSHA:   clean(in.CommitSHA),
 			Attempt:     1,
-			Version:     1,
-			CreatedAt:   now,
-			SubmittedAt: &now,
-			Artifacts:   in.Artifacts,
 		}
 		if sub, err = s.opts.Submissions.InsertSubmission(ctx, tx, sub); err != nil {
 			return err
@@ -93,6 +89,9 @@ func (s *Service) CreateSubmission(ctx context.Context, in domain.CreateInput) (
 				return err
 			}
 		}
+		// The insert returns the stored row, which has no artifacts: copy them
+		// back so the response and the event carry what the caller sent.
+		sub.Artifacts = in.Artifacts
 		if err := s.appendSubmissionCreated(ctx, tx, sub, mission, now); err != nil {
 			return err
 		}

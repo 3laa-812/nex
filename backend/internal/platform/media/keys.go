@@ -30,8 +30,8 @@ const (
 const MaxFileSize int64 = 25 << 20
 
 // MaxStagedBytes caps the total size of one owner's uploads that are not yet
-// part of a submission (design: 100 MB per submission). Until submissions land
-// in M6-T4, every pending or available upload of the owner counts as staged.
+// part of a submission (design: 100 MB per submission). A pending upload and an
+// available upload that no submission links both count as staged.
 const MaxStagedBytes int64 = 100 << 20
 
 // allowedTypes is the upload allowlist. A completion check still sniffs the

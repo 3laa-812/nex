@@ -151,6 +151,7 @@ func TestCreateSubmissionLinksMediaAndEmitsEvent(t *testing.T) {
 	require.Equal(t, 1, sub.Attempt)
 	require.Equal(t, []uuid.UUID{upload}, media.ids)
 	require.Len(t, subs.artifacts, 1)
+	require.Len(t, sub.Artifacts, 1, "the response carries the artifacts the caller sent")
 	require.Equal(t, []string{"submission.created"}, events.types)
 }
 
