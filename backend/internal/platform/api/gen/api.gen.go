@@ -528,6 +528,15 @@ type CreateRunRequest struct {
 	SimulationId openapi_types.UUID `json:"simulationId"`
 }
 
+// CreateSubmissionRequest defines model for CreateSubmissionRequest.
+type CreateSubmissionRequest struct {
+	Artifacts []SubmissionArtifact `json:"artifacts"`
+	CommitSha *string              `json:"commitSha,omitempty"`
+	MissionId openapi_types.UUID   `json:"missionId"`
+	RepoUrl   *string              `json:"repoUrl,omitempty"`
+	Summary   *string              `json:"summary,omitempty"`
+}
+
 // CreateTeamRequest defines model for CreateTeamRequest.
 type CreateTeamRequest struct {
 	Name string `json:"name"`
@@ -1186,6 +1195,27 @@ type StudentProfileInput struct {
 	WeeklyHours    nullable.Nullable[int]    `json:"weeklyHours,omitempty"`
 }
 
+// Submission defines model for Submission.
+type Submission struct {
+	Artifacts   *[]SubmissionArtifact `json:"artifacts,omitempty"`
+	Attempt     int                   `json:"attempt"`
+	CommitSha   *string               `json:"commitSha,omitempty"`
+	CreatedAt   time.Time             `json:"createdAt"`
+	Id          openapi_types.UUID    `json:"id"`
+	MissionId   openapi_types.UUID    `json:"missionId"`
+	RepoUrl     *string               `json:"repoUrl,omitempty"`
+	State       string                `json:"state"`
+	SubmittedAt *time.Time            `json:"submittedAt,omitempty"`
+	Summary     *string               `json:"summary,omitempty"`
+	TeamId      *openapi_types.UUID   `json:"teamId,omitempty"`
+}
+
+// SubmissionArtifact defines model for SubmissionArtifact.
+type SubmissionArtifact struct {
+	DeliverableKey string             `json:"deliverableKey"`
+	UploadId       openapi_types.UUID `json:"uploadId"`
+}
+
 // SubmitReviewRequest defines model for SubmitReviewRequest.
 type SubmitReviewRequest struct {
 	// ReviewedBy A user with the mentor role and a published mentor profile.
@@ -1469,6 +1499,12 @@ type ListSkillsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// CreateSubmissionParams defines parameters for CreateSubmission.
+type CreateSubmissionParams struct {
+	// IdempotencyKey Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // JoinTeamParams defines parameters for JoinTeam.
 type JoinTeamParams struct {
 	// IdempotencyKey Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h.
@@ -1540,6 +1576,9 @@ type CreateSimulationRunJSONRequestBody = CreateRunRequest
 
 // SubmitSimulationStepJSONRequestBody defines body for SubmitSimulationStep for application/json ContentType.
 type SubmitSimulationStepJSONRequestBody = SubmitStepRequest
+
+// CreateSubmissionJSONRequestBody defines body for CreateSubmission for application/json ContentType.
+type CreateSubmissionJSONRequestBody = CreateSubmissionRequest
 
 // PresignUploadJSONRequestBody defines body for PresignUpload for application/json ContentType.
 type PresignUploadJSONRequestBody = UploadPresignRequest
@@ -1699,6 +1738,15 @@ type ServerInterface interface {
 	// ListSkills Skills, optionally filtered by track.
 	// (GET /v1/skills)
 	ListSkills(w http.ResponseWriter, r *http.Request, params ListSkillsParams)
+	// CreateSubmission Submit a mission with its required deliverables.
+	// (POST /v1/submissions)
+	CreateSubmission(w http.ResponseWriter, r *http.Request, params CreateSubmissionParams)
+	// GetSubmission Read one submission.
+	// (GET /v1/submissions/{id})
+	GetSubmission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ResubmitSubmission Send a submission back for review after it needs revision.
+	// (POST /v1/submissions/{id}/resubmit)
+	ResubmitSubmission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// JoinTeam Claim a seat in a team.
 	// (POST /v1/teams/{id}/join)
 	JoinTeam(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params JoinTeamParams)
@@ -2023,6 +2071,24 @@ func (_ Unimplemented) GetSimulation(w http.ResponseWriter, r *http.Request, id 
 // ListSkills Skills, optionally filtered by track.
 // (GET /v1/skills)
 func (_ Unimplemented) ListSkills(w http.ResponseWriter, r *http.Request, params ListSkillsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateSubmission Submit a mission with its required deliverables.
+// (POST /v1/submissions)
+func (_ Unimplemented) CreateSubmission(w http.ResponseWriter, r *http.Request, params CreateSubmissionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSubmission Read one submission.
+// (GET /v1/submissions/{id})
+func (_ Unimplemented) GetSubmission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResubmitSubmission Send a submission back for review after it needs revision.
+// (POST /v1/submissions/{id}/resubmit)
+func (_ Unimplemented) ResubmitSubmission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3699,6 +3765,103 @@ func (siw *ServerInterfaceWrapper) ListSkills(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// CreateSubmission operation middleware
+func (siw *ServerInterfaceWrapper) CreateSubmission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateSubmissionParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSubmission(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSubmission operation middleware
+func (siw *ServerInterfaceWrapper) GetSubmission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSubmission(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResubmitSubmission operation middleware
+func (siw *ServerInterfaceWrapper) ResubmitSubmission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResubmitSubmission(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // JoinTeam operation middleware
 func (siw *ServerInterfaceWrapper) JoinTeam(w http.ResponseWriter, r *http.Request) {
 
@@ -4190,6 +4353,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/uploads/{id}/complete", wrapper.CompleteUpload)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/submissions", wrapper.CreateSubmission)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/submissions/{id}", wrapper.GetSubmission)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/submissions/{id}/resubmit", wrapper.ResubmitSubmission)
 	})
 
 	return r
@@ -8224,6 +8396,284 @@ func (response ListSkillsdefaultApplicationProblemPlusJSONResponse) VisitListSki
 	return err
 }
 
+type CreateSubmissionRequestObject struct {
+	Params CreateSubmissionParams
+	Body   *CreateSubmissionJSONRequestBody
+}
+
+type CreateSubmissionResponseObject interface {
+	VisitCreateSubmissionResponse(w http.ResponseWriter) error
+}
+
+type CreateSubmission201JSONResponse Submission
+
+func (response CreateSubmission201JSONResponse) VisitCreateSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSubmission400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSubmission400ApplicationProblemPlusJSONResponse) VisitCreateSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSubmission401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateSubmission401ApplicationProblemPlusJSONResponse) VisitCreateSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSubmission409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateSubmission409ApplicationProblemPlusJSONResponse) VisitCreateSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSubmissiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateSubmissiondefaultApplicationProblemPlusJSONResponse) VisitCreateSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubmissionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetSubmissionResponseObject interface {
+	VisitGetSubmissionResponse(w http.ResponseWriter) error
+}
+
+type GetSubmission200JSONResponse Submission
+
+func (response GetSubmission200JSONResponse) VisitGetSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubmission401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetSubmission401ApplicationProblemPlusJSONResponse) VisitGetSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubmission403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetSubmission403ApplicationProblemPlusJSONResponse) VisitGetSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubmission404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetSubmission404ApplicationProblemPlusJSONResponse) VisitGetSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubmissiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSubmissiondefaultApplicationProblemPlusJSONResponse) VisitGetSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResubmitSubmissionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ResubmitSubmissionResponseObject interface {
+	VisitResubmitSubmissionResponse(w http.ResponseWriter) error
+}
+
+type ResubmitSubmission200JSONResponse Submission
+
+func (response ResubmitSubmission200JSONResponse) VisitResubmitSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResubmitSubmission400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ResubmitSubmission400ApplicationProblemPlusJSONResponse) VisitResubmitSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResubmitSubmission401ApplicationProblemPlusJSONResponse Problem
+
+func (response ResubmitSubmission401ApplicationProblemPlusJSONResponse) VisitResubmitSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResubmitSubmission403ApplicationProblemPlusJSONResponse Problem
+
+func (response ResubmitSubmission403ApplicationProblemPlusJSONResponse) VisitResubmitSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResubmitSubmission404ApplicationProblemPlusJSONResponse Problem
+
+func (response ResubmitSubmission404ApplicationProblemPlusJSONResponse) VisitResubmitSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResubmitSubmission409ApplicationProblemPlusJSONResponse Problem
+
+func (response ResubmitSubmission409ApplicationProblemPlusJSONResponse) VisitResubmitSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResubmitSubmissiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ResubmitSubmissiondefaultApplicationProblemPlusJSONResponse) VisitResubmitSubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type JoinTeamRequestObject struct {
 	Id     openapi_types.UUID `json:"id"`
 	Params JoinTeamParams
@@ -8836,6 +9286,15 @@ type StrictServerInterface interface {
 	// ListSkills Skills, optionally filtered by track.
 	// (GET /v1/skills)
 	ListSkills(ctx context.Context, request ListSkillsRequestObject) (ListSkillsResponseObject, error)
+	// CreateSubmission Submit a mission with its required deliverables.
+	// (POST /v1/submissions)
+	CreateSubmission(ctx context.Context, request CreateSubmissionRequestObject) (CreateSubmissionResponseObject, error)
+	// GetSubmission Read one submission.
+	// (GET /v1/submissions/{id})
+	GetSubmission(ctx context.Context, request GetSubmissionRequestObject) (GetSubmissionResponseObject, error)
+	// ResubmitSubmission Send a submission back for review after it needs revision.
+	// (POST /v1/submissions/{id}/resubmit)
+	ResubmitSubmission(ctx context.Context, request ResubmitSubmissionRequestObject) (ResubmitSubmissionResponseObject, error)
 	// JoinTeam Claim a seat in a team.
 	// (POST /v1/teams/{id}/join)
 	JoinTeam(ctx context.Context, request JoinTeamRequestObject) (JoinTeamResponseObject, error)
@@ -10314,6 +10773,91 @@ func (sh *strictHandler) ListSkills(w http.ResponseWriter, r *http.Request, para
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListSkillsResponseObject); ok {
 		if err := validResponse.VisitListSkillsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSubmission operation middleware
+func (sh *strictHandler) CreateSubmission(w http.ResponseWriter, r *http.Request, params CreateSubmissionParams) {
+	var request CreateSubmissionRequestObject
+
+	request.Params = params
+
+	var body CreateSubmissionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSubmission(ctx, request.(CreateSubmissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSubmission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSubmissionResponseObject); ok {
+		if err := validResponse.VisitCreateSubmissionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSubmission operation middleware
+func (sh *strictHandler) GetSubmission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetSubmissionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSubmission(ctx, request.(GetSubmissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSubmission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSubmissionResponseObject); ok {
+		if err := validResponse.VisitGetSubmissionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResubmitSubmission operation middleware
+func (sh *strictHandler) ResubmitSubmission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ResubmitSubmissionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResubmitSubmission(ctx, request.(ResubmitSubmissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResubmitSubmission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResubmitSubmissionResponseObject); ok {
+		if err := validResponse.VisitResubmitSubmissionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

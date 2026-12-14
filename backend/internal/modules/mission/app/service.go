@@ -3,10 +3,12 @@ package app
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/3laa-812/nex/backend/internal/modules/mission/domain"
+	"github.com/3laa-812/nex/backend/internal/platform/db"
 	"github.com/3laa-812/nex/backend/internal/platform/httpx"
 )
 
@@ -47,14 +49,54 @@ type Repository interface {
 	LeaveTeam(ctx context.Context, teamID, studentID uuid.UUID) (domain.Team, error)
 }
 
+// Options carries the submission dependencies. Tests that only list missions
+// may leave them empty; the submission use cases then answer an internal error.
+type Options struct {
+	Tx          db.TxRunner
+	Submissions SubmissionRepository
+	Media       MediaLinker
+	Events      EventAppender
+	Clock       Clock
+	IDs         IDGenerator
+}
+
+// EventAppender appends a domain event inside the caller's transaction.
+type EventAppender interface {
+	Append(ctx context.Context, tx db.Tx, e Event) error
+}
+
+// Event is the subset of the platform envelope the mission module fills in.
+type Event struct {
+	ID          uuid.UUID
+	Type        string
+	Version     int
+	OccurredAt  time.Time
+	Aggregate   string
+	AggregateID uuid.UUID
+	AggVersion  int
+	Data        []byte
+	TraceID     string
+}
+
+// Clock is the time source.
+type Clock interface {
+	Now() time.Time
+}
+
+// IDGenerator mints UUIDv7 identifiers.
+type IDGenerator interface {
+	New() uuid.UUID
+}
+
 // Service implements the mission use cases.
 type Service struct {
 	repo Repository
+	opts Options
 }
 
 // NewService creates a Service.
-func NewService(repo Repository) *Service {
-	return &Service{repo: repo}
+func NewService(repo Repository, opts Options) *Service {
+	return &Service{repo: repo, opts: opts}
 }
 
 // ListMissions returns published missions and the next cursor.

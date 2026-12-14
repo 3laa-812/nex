@@ -58,6 +58,10 @@ var ErrQuotaExceeded = errors.New("media: upload quota exceeded")
 // ErrTooLarge is returned when a new upload would pass MaxStagedBytes.
 var ErrTooLarge = errors.New("media: staged uploads too large")
 
+// ErrMediaUnavailable is returned when a submission names an upload that is
+// not an available, unlinked upload of the caller.
+var ErrMediaUnavailable = errors.New("media: upload is not available for a submission")
+
 // Valid reports whether k is a known kind.
 func (k Kind) Valid() bool {
 	switch k {

@@ -165,6 +165,80 @@ func (h *Handler) LeaveTeam(ctx context.Context, req apigen.LeaveTeamRequestObje
 	return apigen.LeaveTeam200JSONResponse(toTeam(team)), nil
 }
 
+// CreateSubmission implements the port.
+func (h *Handler) CreateSubmission(ctx context.Context, req apigen.CreateSubmissionRequestObject) (apigen.CreateSubmissionResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	artifacts := make([]domain.Artifact, 0, len(req.Body.Artifacts))
+	for _, a := range req.Body.Artifacts {
+		artifacts = append(artifacts, domain.Artifact{MediaID: a.UploadId, DeliverableKey: a.DeliverableKey})
+	}
+	sub, err := h.svc.CreateSubmission(ctx, domain.CreateInput{
+		MissionID: req.Body.MissionId,
+		StudentID: uid,
+		Summary:   req.Body.Summary,
+		RepoURL:   req.Body.RepoUrl,
+		CommitSHA: req.Body.CommitSha,
+		Artifacts: artifacts,
+	})
+	if err != nil {
+		return nil, app.Translate(err)
+	}
+	return apigen.CreateSubmission201JSONResponse(toSubmission(sub)), nil
+}
+
+// GetSubmission implements the port.
+func (h *Handler) GetSubmission(ctx context.Context, req apigen.GetSubmissionRequestObject) (apigen.GetSubmissionResponseObject, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok || p.UserID == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	sub, err := h.svc.GetSubmission(ctx, req.Id, p.UserID, p.Has("admin"))
+	if err != nil {
+		return nil, app.Translate(err)
+	}
+	return apigen.GetSubmission200JSONResponse(toSubmission(sub)), nil
+}
+
+// ResubmitSubmission implements the port.
+func (h *Handler) ResubmitSubmission(ctx context.Context, req apigen.ResubmitSubmissionRequestObject) (apigen.ResubmitSubmissionResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	sub, err := h.svc.Resubmit(ctx, req.Id, uid)
+	if err != nil {
+		return nil, app.Translate(err)
+	}
+	return apigen.ResubmitSubmission200JSONResponse(toSubmission(sub)), nil
+}
+
+func toSubmission(s domain.Submission) apigen.Submission {
+	artifacts := make([]apigen.SubmissionArtifact, 0, len(s.Artifacts))
+	for _, a := range s.Artifacts {
+		artifacts = append(artifacts, apigen.SubmissionArtifact{UploadId: a.MediaID, DeliverableKey: a.DeliverableKey})
+	}
+	out := apigen.Submission{
+		Id:          s.ID,
+		MissionId:   s.MissionID,
+		TeamId:      s.TeamID,
+		State:       string(s.State),
+		Summary:     s.Summary,
+		RepoUrl:     s.RepoURL,
+		CommitSha:   s.CommitSHA,
+		Attempt:     s.Attempt,
+		SubmittedAt: s.SubmittedAt,
+		CreatedAt:   s.CreatedAt,
+		Artifacts:   &artifacts,
+	}
+	return out
+}
+
 func toTeam(t domain.Team) apigen.Team {
 	return apigen.Team{
 		Id:          t.ID,

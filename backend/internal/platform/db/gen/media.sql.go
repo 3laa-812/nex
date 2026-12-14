@@ -12,6 +12,25 @@ import (
 	"github.com/google/uuid"
 )
 
+const attachMediaToSubmission = `-- name: AttachMediaToSubmission :execrows
+UPDATE platform.media_objects
+SET submission_id = $1
+WHERE id = $2 AND submission_id IS NULL
+`
+
+type AttachMediaToSubmissionParams struct {
+	SubmissionID *uuid.UUID `json:"submission_id"`
+	ID           uuid.UUID  `json:"id"`
+}
+
+func (q *Queries) AttachMediaToSubmission(ctx context.Context, arg AttachMediaToSubmissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, attachMediaToSubmission, arg.SubmissionID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countMediaCreatedSince = `-- name: CountMediaCreatedSince :one
 SELECT count(*) FROM platform.media_objects
 WHERE owner_id = $1 AND created_at >= $2
@@ -32,7 +51,7 @@ func (q *Queries) CountMediaCreatedSince(ctx context.Context, arg CountMediaCrea
 }
 
 const getMediaObject = `-- name: GetMediaObject :one
-SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state FROM platform.media_objects WHERE id = $1
+SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id FROM platform.media_objects WHERE id = $1
 `
 
 func (q *Queries) GetMediaObject(ctx context.Context, id uuid.UUID) (PlatformMediaObject, error) {
@@ -50,12 +69,13 @@ func (q *Queries) GetMediaObject(ctx context.Context, id uuid.UUID) (PlatformMed
 		&i.CreatedAt,
 		&i.AvailableAt,
 		&i.ScanState,
+		&i.SubmissionID,
 	)
 	return i, err
 }
 
 const getMediaObjectByKey = `-- name: GetMediaObjectByKey :one
-SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state FROM platform.media_objects WHERE object_key = $1
+SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id FROM platform.media_objects WHERE object_key = $1
 `
 
 func (q *Queries) GetMediaObjectByKey(ctx context.Context, objectKey string) (PlatformMediaObject, error) {
@@ -73,6 +93,7 @@ func (q *Queries) GetMediaObjectByKey(ctx context.Context, objectKey string) (Pl
 		&i.CreatedAt,
 		&i.AvailableAt,
 		&i.ScanState,
+		&i.SubmissionID,
 	)
 	return i, err
 }
@@ -87,7 +108,7 @@ VALUES (
   $5,
   $6
 )
-RETURNING id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state
+RETURNING id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id
 `
 
 type InsertMediaObjectParams struct {
@@ -123,12 +144,13 @@ func (q *Queries) InsertMediaObject(ctx context.Context, arg InsertMediaObjectPa
 		&i.CreatedAt,
 		&i.AvailableAt,
 		&i.ScanState,
+		&i.SubmissionID,
 	)
 	return i, err
 }
 
 const listPendingMediaBefore = `-- name: ListPendingMediaBefore :many
-SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state FROM platform.media_objects
+SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id FROM platform.media_objects
 WHERE state = 'pending' AND created_at < $1
 ORDER BY created_at
 LIMIT $2
@@ -161,6 +183,7 @@ func (q *Queries) ListPendingMediaBefore(ctx context.Context, arg ListPendingMed
 			&i.CreatedAt,
 			&i.AvailableAt,
 			&i.ScanState,
+			&i.SubmissionID,
 		); err != nil {
 			return nil, err
 		}
@@ -170,6 +193,40 @@ func (q *Queries) ListPendingMediaBefore(ctx context.Context, arg ListPendingMed
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockMediaForSubmission = `-- name: LockMediaForSubmission :one
+SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id FROM platform.media_objects
+WHERE id = $1 AND owner_id = $2
+  AND state = 'available' AND submission_id IS NULL
+FOR UPDATE
+`
+
+type LockMediaForSubmissionParams struct {
+	ID      uuid.UUID `json:"id"`
+	OwnerID uuid.UUID `json:"owner_id"`
+}
+
+// The submission transaction locks the row, so two submissions cannot claim
+// the same upload. Only an available, unlinked upload of this owner matches.
+func (q *Queries) LockMediaForSubmission(ctx context.Context, arg LockMediaForSubmissionParams) (PlatformMediaObject, error) {
+	row := q.db.QueryRow(ctx, lockMediaForSubmission, arg.ID, arg.OwnerID)
+	var i PlatformMediaObject
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Kind,
+		&i.ObjectKey,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Sha256,
+		&i.State,
+		&i.CreatedAt,
+		&i.AvailableAt,
+		&i.ScanState,
+		&i.SubmissionID,
+	)
+	return i, err
 }
 
 const markMediaAvailable = `-- name: MarkMediaAvailable :execrows
@@ -229,10 +286,11 @@ func (q *Queries) MarkMediaRejected(ctx context.Context, arg MarkMediaRejectedPa
 const sumStagedMediaBytes = `-- name: SumStagedMediaBytes :one
 SELECT coalesce(sum(size_bytes), 0)::bigint FROM platform.media_objects
 WHERE owner_id = $1 AND state IN ('pending', 'available')
+  AND submission_id IS NULL
 `
 
-// Total size of the owner's uploads that could still join a submission. M6-T4
-// will also exclude media a submission already uses.
+// Total size of the owner's uploads that could still join a submission. Media
+// that a submission already uses is finished work: it stops counting.
 func (q *Queries) SumStagedMediaBytes(ctx context.Context, ownerID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, sumStagedMediaBytes, ownerID)
 	var column_1 int64

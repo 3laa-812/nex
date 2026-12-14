@@ -57,17 +57,18 @@ type PlatformIdempotencyKey struct {
 }
 
 type PlatformMediaObject struct {
-	ID          uuid.UUID          `json:"id"`
-	OwnerID     uuid.UUID          `json:"owner_id"`
-	Kind        string             `json:"kind"`
-	ObjectKey   string             `json:"object_key"`
-	ContentType string             `json:"content_type"`
-	SizeBytes   int64              `json:"size_bytes"`
-	Sha256      []byte             `json:"sha256"`
-	State       string             `json:"state"`
-	CreatedAt   time.Time          `json:"created_at"`
-	AvailableAt pgtype.Timestamptz `json:"available_at"`
-	ScanState   string             `json:"scan_state"`
+	ID           uuid.UUID          `json:"id"`
+	OwnerID      uuid.UUID          `json:"owner_id"`
+	Kind         string             `json:"kind"`
+	ObjectKey    string             `json:"object_key"`
+	ContentType  string             `json:"content_type"`
+	SizeBytes    int64              `json:"size_bytes"`
+	Sha256       []byte             `json:"sha256"`
+	State        string             `json:"state"`
+	CreatedAt    time.Time          `json:"created_at"`
+	AvailableAt  pgtype.Timestamptz `json:"available_at"`
+	ScanState    string             `json:"scan_state"`
+	SubmissionID *uuid.UUID         `json:"submission_id"`
 }
 
 type PlatformOutbox struct {

@@ -1287,6 +1287,73 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /v1/submissions:
+    post:
+      tags: [mission]
+      operationId: createSubmission
+      summary: Submit a mission with its required deliverables.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSubmissionRequest" }
+      responses:
+        "201":
+          description: Submission.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Submission" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/submissions/{id}:
+    get:
+      tags: [mission]
+      operationId: getSubmission
+      summary: Read one submission.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Submission.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Submission" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/submissions/{id}/resubmit:
+    post:
+      tags: [mission]
+      operationId: resubmitSubmission
+      summary: Send a submission back for review after it needs revision.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Submission.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Submission" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1634,6 +1701,41 @@ components:
         state: { type: string }
         scanState: { type: string }
         createdAt: { type: string, format: date-time }
+
+    SubmissionArtifact:
+      type: object
+      required: [uploadId, deliverableKey]
+      properties:
+        uploadId: { type: string, format: uuid }
+        deliverableKey: { type: string }
+    CreateSubmissionRequest:
+      type: object
+      required: [missionId, artifacts]
+      properties:
+        missionId: { type: string, format: uuid }
+        summary: { type: string, maxLength: 2000 }
+        repoUrl: { type: string }
+        commitSha: { type: string }
+        artifacts:
+          type: array
+          items: { $ref: "#/components/schemas/SubmissionArtifact" }
+    Submission:
+      type: object
+      required: [id, missionId, state, attempt, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        missionId: { type: string, format: uuid }
+        teamId: { type: string, format: uuid }
+        state: { type: string }
+        summary: { type: string }
+        repoUrl: { type: string }
+        commitSha: { type: string }
+        attempt: { type: integer }
+        submittedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        artifacts:
+          type: array
+          items: { $ref: "#/components/schemas/SubmissionArtifact" }
 
     Health:
       type: object

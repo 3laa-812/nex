@@ -42,6 +42,19 @@ WHERE state = 'pending' AND created_at < sqlc.arg('before')
 ORDER BY created_at
 LIMIT sqlc.arg('page_size');
 
+-- name: LockMediaForSubmission :one
+-- The submission transaction locks the row, so two submissions cannot claim
+-- the same upload. Only an available, unlinked upload of this owner matches.
+SELECT * FROM platform.media_objects
+WHERE id = sqlc.arg('id') AND owner_id = sqlc.arg('owner_id')
+  AND state = 'available' AND submission_id IS NULL
+FOR UPDATE;
+
+-- name: AttachMediaToSubmission :execrows
+UPDATE platform.media_objects
+SET submission_id = sqlc.arg('submission_id')
+WHERE id = sqlc.arg('id') AND submission_id IS NULL;
+
 -- name: CountMediaCreatedSince :one
 -- The presign quota counts every row created in the window, rejected ones too:
 -- each row is one presigned PUT the API already handed out.
@@ -49,7 +62,8 @@ SELECT count(*) FROM platform.media_objects
 WHERE owner_id = sqlc.arg('owner_id') AND created_at >= sqlc.arg('since');
 
 -- name: SumStagedMediaBytes :one
--- Total size of the owner's uploads that could still join a submission. M6-T4
--- will also exclude media a submission already uses.
+-- Total size of the owner's uploads that could still join a submission. Media
+-- that a submission already uses is finished work: it stops counting.
 SELECT coalesce(sum(size_bytes), 0)::bigint FROM platform.media_objects
-WHERE owner_id = sqlc.arg('owner_id') AND state IN ('pending', 'available');
+WHERE owner_id = sqlc.arg('owner_id') AND state IN ('pending', 'available')
+  AND submission_id IS NULL;

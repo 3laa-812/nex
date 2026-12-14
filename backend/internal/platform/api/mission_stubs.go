@@ -65,6 +65,33 @@ func (s *Server) JoinTeam(ctx context.Context, r apigen.JoinTeamRequestObject) (
 	return s.mission.JoinTeam(ctx, r)
 }
 
+// CreateSubmission delegates to the mission module.
+func (s *Server) CreateSubmission(ctx context.Context, r apigen.CreateSubmissionRequestObject) (apigen.CreateSubmissionResponseObject, error) {
+	if !s.delegMission() {
+		code, body := missionNotMounted()
+		return apigen.CreateSubmissiondefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.mission.CreateSubmission(ctx, r)
+}
+
+// GetSubmission delegates to the mission module.
+func (s *Server) GetSubmission(ctx context.Context, r apigen.GetSubmissionRequestObject) (apigen.GetSubmissionResponseObject, error) {
+	if !s.delegMission() {
+		code, body := missionNotMounted()
+		return apigen.GetSubmissiondefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.mission.GetSubmission(ctx, r)
+}
+
+// ResubmitSubmission delegates to the mission module.
+func (s *Server) ResubmitSubmission(ctx context.Context, r apigen.ResubmitSubmissionRequestObject) (apigen.ResubmitSubmissionResponseObject, error) {
+	if !s.delegMission() {
+		code, body := missionNotMounted()
+		return apigen.ResubmitSubmissiondefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.mission.ResubmitSubmission(ctx, r)
+}
+
 // LeaveTeam delegates to the mission module.
 func (s *Server) LeaveTeam(ctx context.Context, r apigen.LeaveTeamRequestObject) (apigen.LeaveTeamResponseObject, error) {
 	if !s.delegMission() {

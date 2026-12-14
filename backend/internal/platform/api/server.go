@@ -81,6 +81,9 @@ type Server struct {
 		CreateTeam(context.Context, apigen.CreateTeamRequestObject) (apigen.CreateTeamResponseObject, error)
 		JoinTeam(context.Context, apigen.JoinTeamRequestObject) (apigen.JoinTeamResponseObject, error)
 		LeaveTeam(context.Context, apigen.LeaveTeamRequestObject) (apigen.LeaveTeamResponseObject, error)
+		CreateSubmission(context.Context, apigen.CreateSubmissionRequestObject) (apigen.CreateSubmissionResponseObject, error)
+		GetSubmission(context.Context, apigen.GetSubmissionRequestObject) (apigen.GetSubmissionResponseObject, error)
+		ResubmitSubmission(context.Context, apigen.ResubmitSubmissionRequestObject) (apigen.ResubmitSubmissionResponseObject, error)
 	}
 	uploads Uploads
 }
@@ -184,6 +187,9 @@ func (s *Server) SetMission(h any) {
 		CreateTeam(context.Context, apigen.CreateTeamRequestObject) (apigen.CreateTeamResponseObject, error)
 		JoinTeam(context.Context, apigen.JoinTeamRequestObject) (apigen.JoinTeamResponseObject, error)
 		LeaveTeam(context.Context, apigen.LeaveTeamRequestObject) (apigen.LeaveTeamResponseObject, error)
+		CreateSubmission(context.Context, apigen.CreateSubmissionRequestObject) (apigen.CreateSubmissionResponseObject, error)
+		GetSubmission(context.Context, apigen.GetSubmissionRequestObject) (apigen.GetSubmissionResponseObject, error)
+		ResubmitSubmission(context.Context, apigen.ResubmitSubmissionRequestObject) (apigen.ResubmitSubmissionResponseObject, error)
 	}); ok {
 		s.mission = v
 	}

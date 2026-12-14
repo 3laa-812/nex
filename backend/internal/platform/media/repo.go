@@ -143,6 +143,47 @@ func (r *Repository) SumStagedBytes(ctx context.Context, tx db.Tx, ownerID uuid.
 	return n, nil
 }
 
+// AttachToSubmission links available uploads of owner to a submission inside
+// the caller's transaction and returns the total bytes. It locks each row, so
+// two submissions cannot claim the same upload, and it rejects a row that is
+// missing, not available, already linked or owned by someone else.
+func (r *Repository) AttachToSubmission(ctx context.Context, tx db.Tx, ownerID, submissionID uuid.UUID, ids []uuid.UUID) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	q := platformdb.New(tx)
+	var total int64
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	for _, id := range ids {
+		if id == uuid.Nil {
+			return 0, fmt.Errorf("%w: upload id is required", ErrInvalidUpload)
+		}
+		if _, dup := seen[id]; dup {
+			return 0, fmt.Errorf("%w: upload %s is listed twice", ErrInvalidUpload, id)
+		}
+		seen[id] = struct{}{}
+		row, err := q.LockMediaForSubmission(ctx, platformdb.LockMediaForSubmissionParams{ID: id, OwnerID: ownerID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, fmt.Errorf("%w: upload %s", ErrMediaUnavailable, id)
+		}
+		if err != nil {
+			return 0, fmt.Errorf("media: lock %s: %w", id, err)
+		}
+		n, err := q.AttachMediaToSubmission(ctx, platformdb.AttachMediaToSubmissionParams{
+			SubmissionID: &submissionID,
+			ID:           id,
+		})
+		if err != nil {
+			return 0, fmt.Errorf("media: attach %s: %w", id, err)
+		}
+		if n == 0 {
+			return 0, fmt.Errorf("%w: upload %s was linked by another request", ErrMediaUnavailable, id)
+		}
+		total += row.SizeBytes
+	}
+	return total, nil
+}
+
 // MarkAvailable flips a pending row to available and reports whether it
 // changed. A replayed job reads false and does nothing.
 func (r *Repository) MarkAvailable(ctx context.Context, id uuid.UUID, scan ScanState) (bool, error) {

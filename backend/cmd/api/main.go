@@ -32,6 +32,7 @@ import (
 	missionhttp "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/http"
 	missionpg "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/postgres"
 	missionapp "github.com/3laa-812/nex/backend/internal/modules/mission/app"
+	missiondomain "github.com/3laa-812/nex/backend/internal/modules/mission/domain"
 	simhttp "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/http"
 	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
 	simapp "github.com/3laa-812/nex/backend/internal/modules/sim/app"
@@ -192,8 +193,18 @@ func run() error {
 	simSvc := simapp.NewService(simStore, simStore, simSkillProvider)
 	simHandler := simhttp.New(log, simSvc)
 
+	// The media repository is needed even without object storage: a submission
+	// links stored uploads and releases their staged bytes.
+	mediaRepo := mediaplatform.NewRepository(pool)
 	missionStore := missionpg.NewStore(pool)
-	missionSvc := missionapp.NewService(missionStore)
+	missionSvc := missionapp.NewService(missionStore, missionapp.Options{
+		Tx:          txRunner,
+		Submissions: missionStore,
+		Media:       submissionMedia{repo: mediaRepo},
+		Events:      missionpg.NewEventAppender(),
+		Clock:       clock.System{},
+		IDs:         ids.V7{},
+	})
 	missionHandler := missionhttp.New(log, missionSvc)
 
 	var mediaHandler *mediaplatform.Handler
@@ -215,7 +226,7 @@ func run() error {
 		if err != nil {
 			return fmt.Errorf("api: media job client: %w", err)
 		}
-		mediaSvc := mediaplatform.NewService(txRunner, mediaplatform.NewRepository(pool), mediaStore, mediaJobs, cfg.UploadDailyLimit)
+		mediaSvc := mediaplatform.NewService(txRunner, mediaRepo, mediaStore, mediaJobs, cfg.UploadDailyLimit)
 		mediaHandler = mediaplatform.NewHandler(log, mediaSvc)
 	} else {
 		log.Warn("media: NEX_S3_ENDPOINT is empty, upload routes are disabled")
@@ -307,13 +318,16 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 	return r
 }
 
-// isIdempotentWrite reports the mission and upload writes that carry an
-// Idempotency-Key, so a retry replays the first response.
+// isIdempotentWrite reports the mission, submission and upload writes that
+// carry an Idempotency-Key, so a retry replays the first response.
 func isIdempotentWrite(r *http.Request) bool {
 	if r.Method != http.MethodPost {
 		return false
 	}
 	if strings.HasPrefix(r.URL.Path, "/v1/uploads/") {
+		return true
+	}
+	if r.URL.Path == "/v1/submissions" {
 		return true
 	}
 	if strings.HasPrefix(r.URL.Path, "/v1/teams/") && strings.HasSuffix(r.URL.Path, "/join") {
@@ -337,6 +351,22 @@ func isAdminCreate(r *http.Request) bool {
 	default:
 		return false
 	}
+}
+
+// submissionMedia adapts the platform media repository to the mission
+// MediaLinker port. An upload that cannot join the submission becomes a
+// mission rule error, so the handler shows a 400 instead of a 500.
+type submissionMedia struct{ repo *mediaplatform.Repository }
+
+func (m submissionMedia) Link(ctx context.Context, tx db.Tx, submissionID, ownerID uuid.UUID, ids []uuid.UUID) (int64, error) {
+	total, err := m.repo.AttachToSubmission(ctx, tx, ownerID, submissionID, ids)
+	if errors.Is(err, mediaplatform.ErrMediaUnavailable) || errors.Is(err, mediaplatform.ErrInvalidUpload) {
+		return 0, fmt.Errorf("%w: %w", missiondomain.ErrMediaInvalid, err)
+	}
+	if err != nil {
+		return 0, err
+	}
+	return total, nil
 }
 
 // reviewerDirectory adapts the identity module's mentor profile read to the

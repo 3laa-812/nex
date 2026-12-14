@@ -56,7 +56,7 @@ func (f *fakeRepo) LeaveTeam(_ context.Context, teamID, _ uuid.UUID) (domain.Tea
 
 func TestListMissionsClampsLimit(t *testing.T) {
 	repo := &fakeRepo{}
-	svc := NewService(repo)
+	svc := NewService(repo, Options{})
 	if _, err := svc.ListMissions(context.Background(), nil, nil, "", 500); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestListMissionsClampsLimit(t *testing.T) {
 
 func TestListMissionsPassesFilters(t *testing.T) {
 	repo := &fakeRepo{}
-	svc := NewService(repo)
+	svc := NewService(repo, Options{})
 	trackID, skillID := uuid.New(), uuid.New()
 	if _, err := svc.ListMissions(context.Background(), &trackID, &skillID, "", 10); err != nil {
 		t.Fatal(err)
@@ -92,7 +92,7 @@ func TestListMissionsReturnsNextCursor(t *testing.T) {
 		{ID: uuid.New(), Difficulty: 1},
 		{ID: second, Difficulty: 1},
 	}}
-	svc := NewService(repo)
+	svc := NewService(repo, Options{})
 	page, err := svc.ListMissions(context.Background(), nil, nil, "", 1)
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func TestListMissionsReturnsNextCursor(t *testing.T) {
 
 func TestEnrollChecksMission(t *testing.T) {
 	repo := &fakeRepo{err: domain.ErrNotFound}
-	svc := NewService(repo)
+	svc := NewService(repo, Options{})
 	_, err := svc.Enroll(context.Background(), uuid.New(), uuid.New())
 	if !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("err = %v, want not found", err)
@@ -127,7 +127,7 @@ func TestEnrollChecksMission(t *testing.T) {
 func TestEnrollCreatesEnrollment(t *testing.T) {
 	missionID, studentID := uuid.New(), uuid.New()
 	repo := &fakeRepo{missions: []domain.Mission{{ID: missionID}}}
-	svc := NewService(repo)
+	svc := NewService(repo, Options{})
 	e, err := svc.Enroll(context.Background(), missionID, studentID)
 	if err != nil {
 		t.Fatal(err)
