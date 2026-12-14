@@ -52,16 +52,17 @@ func TestRepositoryAgainstPostgres(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, in.ObjectKey, got.ObjectKey)
 
-	changed, err := repo.MarkAvailable(ctx, in.ID)
+	changed, err := repo.MarkAvailable(ctx, in.ID, media.ScanPassed)
 	require.NoError(t, err)
 	require.True(t, changed)
-	changed, err = repo.MarkAvailable(ctx, in.ID)
+	changed, err = repo.MarkAvailable(ctx, in.ID, media.ScanPassed)
 	require.NoError(t, err)
 	require.False(t, changed, "a second mark changes nothing")
 
 	got, err = repo.Get(ctx, in.ID)
 	require.NoError(t, err)
 	require.Equal(t, media.StateAvailable, got.State)
+	require.Equal(t, media.ScanPassed, got.ScanState)
 	require.NotNil(t, got.AvailableAt)
 
 	_, err = repo.Get(ctx, uuid.New())
@@ -78,10 +79,10 @@ func TestRepositoryRejectAndDelete(t *testing.T) {
 		_, err := repo.Create(ctx, tx, rejected)
 		return err
 	}))
-	changed, err := repo.MarkRejected(ctx, rejected.ID)
+	changed, err := repo.MarkRejected(ctx, rejected.ID, media.ScanFailed)
 	require.NoError(t, err)
 	require.True(t, changed)
-	changed, err = repo.MarkAvailable(ctx, rejected.ID)
+	changed, err = repo.MarkAvailable(ctx, rejected.ID, media.ScanPassed)
 	require.NoError(t, err)
 	require.False(t, changed, "a rejected row cannot become available")
 

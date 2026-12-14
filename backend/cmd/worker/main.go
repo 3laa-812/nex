@@ -106,7 +106,13 @@ func run() error {
 		river.AddWorker(w, retention.NewProcessedCleaner(pool, plog))
 		if store != nil {
 			repo := media.NewRepository(pool)
-			river.AddWorker(w, media.NewProcessor(repo, store, nil, plog))
+			proc := media.NewProcessor(repo, store, media.NewSniffVerifier(store), plog)
+			if cfg.ClamAVAddr != "" {
+				proc.WithScanner(media.NewClamAVScanner(store, cfg.ClamAVAddr))
+			} else {
+				plog.Warn("media: NEX_CLAMAV_ADDR is empty, upload scans are skipped")
+			}
+			river.AddWorker(w, proc)
 			river.AddWorker(w, media.NewSweeper(repo, store, plog))
 		}
 	}

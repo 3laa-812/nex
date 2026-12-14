@@ -74,6 +74,21 @@ type Server struct {
 		SubmitSimulationStep(context.Context, apigen.SubmitSimulationStepRequestObject) (apigen.SubmitSimulationStepResponseObject, error)
 		GetCareerFit(context.Context, apigen.GetCareerFitRequestObject) (apigen.GetCareerFitResponseObject, error)
 	}
+	mission interface {
+		ListMissions(context.Context, apigen.ListMissionsRequestObject) (apigen.ListMissionsResponseObject, error)
+		GetMission(context.Context, apigen.GetMissionRequestObject) (apigen.GetMissionResponseObject, error)
+		EnrollMission(context.Context, apigen.EnrollMissionRequestObject) (apigen.EnrollMissionResponseObject, error)
+		CreateTeam(context.Context, apigen.CreateTeamRequestObject) (apigen.CreateTeamResponseObject, error)
+		JoinTeam(context.Context, apigen.JoinTeamRequestObject) (apigen.JoinTeamResponseObject, error)
+		LeaveTeam(context.Context, apigen.LeaveTeamRequestObject) (apigen.LeaveTeamResponseObject, error)
+	}
+	uploads Uploads
+}
+
+// Uploads is the media upload HTTP adapter.
+type Uploads interface {
+	PresignUpload(context.Context, apigen.PresignUploadRequestObject) (apigen.PresignUploadResponseObject, error)
+	CompleteUpload(context.Context, apigen.CompleteUploadRequestObject) (apigen.CompleteUploadResponseObject, error)
 }
 
 // NewServer builds the platform ops handlers. jwks may be nil until auth keys
@@ -159,6 +174,23 @@ func (s *Server) SetSim(h any) {
 		s.sim = v
 	}
 }
+
+// SetMission mounts the mission HTTP adapter.
+func (s *Server) SetMission(h any) {
+	if v, ok := h.(interface {
+		ListMissions(context.Context, apigen.ListMissionsRequestObject) (apigen.ListMissionsResponseObject, error)
+		GetMission(context.Context, apigen.GetMissionRequestObject) (apigen.GetMissionResponseObject, error)
+		EnrollMission(context.Context, apigen.EnrollMissionRequestObject) (apigen.EnrollMissionResponseObject, error)
+		CreateTeam(context.Context, apigen.CreateTeamRequestObject) (apigen.CreateTeamResponseObject, error)
+		JoinTeam(context.Context, apigen.JoinTeamRequestObject) (apigen.JoinTeamResponseObject, error)
+		LeaveTeam(context.Context, apigen.LeaveTeamRequestObject) (apigen.LeaveTeamResponseObject, error)
+	}); ok {
+		s.mission = v
+	}
+}
+
+// SetUploads mounts the media upload HTTP adapter.
+func (s *Server) SetUploads(u Uploads) { s.uploads = u }
 
 // Mount registers every OpenAPI operation on r.
 func (s *Server) Mount(r chi.Router) {

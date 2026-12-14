@@ -186,6 +186,51 @@ func (s *Store) Stat(ctx context.Context, key string) (ObjectInfo, error) {
 	return info, nil
 }
 
+// Get opens the object for reading. The caller must close the body. The
+// ClamAV scanner streams the body to the daemon.
+func (s *Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
+	resp, err := s.do(ctx, http.MethodGet, s.objectPath(key), nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		_ = resp.Body.Close()
+		return nil, ErrNotFound
+	}
+	if resp.StatusCode != http.StatusOK {
+		defer drain(resp)
+		return nil, statusError("get", key, resp)
+	}
+	return resp.Body, nil
+}
+
+// ReadPrefix reads up to n bytes from the start of an object. The verifier
+// uses it to check the real content type.
+func (s *Store) ReadPrefix(ctx context.Context, key string, n int) ([]byte, error) {
+	if n < 1 || n > 4096 {
+		return nil, fmt.Errorf("media: read prefix size %d must be between 1 and 4096", n)
+	}
+	resp, err := s.do(ctx, http.MethodGet, s.objectPath(key), map[string]string{
+		"range": fmt.Sprintf("bytes=0-%d", n-1),
+	}, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer drain(resp)
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, ErrNotFound
+	}
+	if resp.StatusCode != http.StatusPartialContent && resp.StatusCode != http.StatusOK {
+		return nil, statusError("read prefix", key, resp)
+	}
+	buf := make([]byte, n)
+	read, err := io.ReadFull(resp.Body, buf)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	return buf[:read], nil
+}
+
 // Delete removes an object. A missing object is not an error, so a repeated
 // sweep is harmless.
 func (s *Store) Delete(ctx context.Context, key string) error {

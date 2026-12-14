@@ -7,7 +7,6 @@
 package media
 
 import (
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"path"
@@ -30,6 +29,11 @@ const (
 // MaxFileSize is the per-file cap from the design (25 MB).
 const MaxFileSize int64 = 25 << 20
 
+// MaxStagedBytes caps the total size of one owner's uploads that are not yet
+// part of a submission (design: 100 MB per submission). Until submissions land
+// in M6-T4, every pending or available upload of the owner counts as staged.
+const MaxStagedBytes int64 = 100 << 20
+
 // allowedTypes is the upload allowlist. A completion check still sniffs the
 // real type from magic bytes (M6-T3); this list only rejects obvious mistakes.
 var allowedTypes = map[string]struct{}{
@@ -47,6 +51,12 @@ var allowedTypes = map[string]struct{}{
 
 // ErrInvalidUpload is returned when an upload request breaks a rule.
 var ErrInvalidUpload = errors.New("media: invalid upload")
+
+// ErrQuotaExceeded is returned when the owner used the daily upload quota.
+var ErrQuotaExceeded = errors.New("media: upload quota exceeded")
+
+// ErrTooLarge is returned when a new upload would pass MaxStagedBytes.
+var ErrTooLarge = errors.New("media: staged uploads too large")
 
 // Valid reports whether k is a known kind.
 func (k Kind) Valid() bool {
@@ -94,7 +104,6 @@ type Upload struct {
 	Kind        Kind
 	ContentType string
 	SizeBytes   int64
-	SHA256      []byte
 }
 
 // Validate checks the upload against the allowlist and size caps.
@@ -108,8 +117,6 @@ func (u Upload) Validate() error {
 		return fmt.Errorf("%w: size must be positive", ErrInvalidUpload)
 	case u.SizeBytes > MaxFileSize:
 		return fmt.Errorf("%w: size %d exceeds the %d byte limit", ErrInvalidUpload, u.SizeBytes, MaxFileSize)
-	case len(u.SHA256) != 0 && len(u.SHA256) != sha256.Size:
-		return fmt.Errorf("%w: sha256 must be %d bytes", ErrInvalidUpload, sha256.Size)
 	}
 	if _, ok := allowedTypes[strings.ToLower(strings.TrimSpace(u.ContentType))]; !ok {
 		return fmt.Errorf("%w: content type %q is not allowed", ErrInvalidUpload, u.ContentType)

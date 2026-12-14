@@ -1,7 +1,6 @@
 package media
 
 import (
-	"crypto/sha256"
 	"net/url"
 	"testing"
 	"time"
@@ -39,8 +38,7 @@ func TestValidObjectKey(t *testing.T) {
 }
 
 func TestUploadValidate(t *testing.T) {
-	sum := sha256.Sum256([]byte("hello"))
-	ok := Upload{Kind: KindMissionArtifact, ContentType: "application/pdf", SizeBytes: 1024, SHA256: sum[:]}
+	ok := Upload{Kind: KindMissionArtifact, ContentType: "application/pdf", SizeBytes: 1024}
 	require.NoError(t, ok.Validate())
 
 	cases := map[string]Upload{
@@ -49,7 +47,6 @@ func TestUploadValidate(t *testing.T) {
 		"type not allowed": {Kind: KindAvatar, ContentType: "image/svg+xml", SizeBytes: 1},
 		"zero size":        {Kind: KindAvatar, ContentType: "image/png"},
 		"too large":        {Kind: KindAvatar, ContentType: "image/png", SizeBytes: MaxFileSize + 1},
-		"short hash":       {Kind: KindAvatar, ContentType: "image/png", SizeBytes: 1, SHA256: []byte{1, 2}},
 	}
 	for name, in := range cases {
 		require.ErrorIs(t, in.Validate(), ErrInvalidUpload, name)

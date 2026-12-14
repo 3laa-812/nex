@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/3laa-812/nex/backend/internal/platform/db"
 	"github.com/3laa-812/nex/backend/internal/platform/jobs"
@@ -28,8 +29,8 @@ func (ProcessArgs) Kind() string { return ProcessJobKind }
 // ObjectRepo is the part of Repository the processor needs.
 type ObjectRepo interface {
 	Get(ctx context.Context, id uuid.UUID) (Object, error)
-	MarkAvailable(ctx context.Context, id uuid.UUID) (bool, error)
-	MarkRejected(ctx context.Context, id uuid.UUID) (bool, error)
+	MarkAvailable(ctx context.Context, id uuid.UUID, scan ScanState) (bool, error)
+	MarkRejected(ctx context.Context, id uuid.UUID, scan ScanState) (bool, error)
 }
 
 // ObjectStore is the part of Store the processor needs.
@@ -40,11 +41,15 @@ type ObjectStore interface {
 // ErrRejected lets a Verifier reject an upload with a reason for the log.
 var ErrRejected = errors.New("media: upload rejected")
 
-// Verifier checks an object after it is uploaded. The skeleton accepts every
-// object; M6-T3 plugs in magic-byte sniffing, ClamAV and metadata stripping
-// without changing the job.
+// Verifier checks an object after it is uploaded, for example by sniffing its
+// real content type.
 type Verifier interface {
 	Verify(ctx context.Context, o Object, info ObjectInfo) error
+}
+
+// Scanner checks an object for malware. A hit must return ErrRejected.
+type Scanner interface {
+	Scan(ctx context.Context, key string) error
 }
 
 // VerifierFunc adapts a function to Verifier.
@@ -64,6 +69,7 @@ type Processor struct {
 	repo     ObjectRepo
 	store    ObjectStore
 	verifier Verifier
+	scanner  Scanner
 	log      *slog.Logger
 }
 
@@ -73,6 +79,12 @@ func NewProcessor(repo ObjectRepo, store ObjectStore, verifier Verifier, log *sl
 		log = slog.New(slog.DiscardHandler)
 	}
 	return &Processor{repo: repo, store: store, verifier: verifier, log: log}
+}
+
+// WithScanner attaches a malware scanner. Without one, scan state is skipped.
+func (p *Processor) WithScanner(s Scanner) *Processor {
+	p.scanner = s
+	return p
 }
 
 // Work implements river.Worker.
@@ -111,7 +123,18 @@ func (p *Processor) Work(ctx context.Context, job *river.Job[ProcessArgs]) error
 		}
 	}
 
-	changed, err := p.repo.MarkAvailable(ctx, id)
+	scan := ScanSkipped
+	if p.scanner != nil {
+		if err := p.scanner.Scan(ctx, o.ObjectKey); err != nil {
+			if errors.Is(err, ErrRejected) {
+				return p.reject(ctx, id, err.Error())
+			}
+			return fmt.Errorf("media: scan %s: %w", id, err)
+		}
+		scan = ScanPassed
+	}
+
+	changed, err := p.repo.MarkAvailable(ctx, id, scan)
 	if err != nil {
 		return err
 	}
@@ -124,17 +147,22 @@ func (p *Processor) Work(ctx context.Context, job *river.Job[ProcessArgs]) error
 // reject marks the row rejected and returns nil: a bad upload is not a job
 // failure, so River must not retry it.
 func (p *Processor) reject(ctx context.Context, id uuid.UUID, reason string) error {
-	if _, err := p.repo.MarkRejected(ctx, id); err != nil {
+	if _, err := p.repo.MarkRejected(ctx, id, ScanFailed); err != nil {
 		return err
 	}
 	p.log.WarnContext(ctx, "media: rejected", "media_id", id, "reason", reason)
 	return nil
 }
 
+// JobInserter inserts a River job inside the caller's transaction.
+type JobInserter interface {
+	InsertTx(ctx context.Context, tx db.Tx, args river.JobArgs, opts *river.InsertOpts) (*rivertype.JobInsertResult, error)
+}
+
 // EnqueueProcess schedules processing inside the caller's transaction, so the
 // job exists exactly when the completion row commits. Duplicate enqueues of the
 // same media id collapse into one job.
-func EnqueueProcess(ctx context.Context, client *jobs.Client, tx db.Tx, mediaID uuid.UUID) error {
+func EnqueueProcess(ctx context.Context, client JobInserter, tx db.Tx, mediaID uuid.UUID) error {
 	if mediaID == uuid.Nil {
 		return errors.New("media: media id is required")
 	}

@@ -28,20 +28,22 @@ func (f *fakeRepo) Get(_ context.Context, id uuid.UUID) (Object, error) {
 	return f.obj, nil
 }
 
-func (f *fakeRepo) MarkAvailable(_ context.Context, id uuid.UUID) (bool, error) {
+func (f *fakeRepo) MarkAvailable(_ context.Context, id uuid.UUID, scan ScanState) (bool, error) {
 	if f.obj.State != StatePending || f.obj.ID != id {
 		return false, nil
 	}
 	f.obj.State = StateAvailable
+	f.obj.ScanState = scan
 	f.available = true
 	return true, nil
 }
 
-func (f *fakeRepo) MarkRejected(_ context.Context, id uuid.UUID) (bool, error) {
+func (f *fakeRepo) MarkRejected(_ context.Context, id uuid.UUID, scan ScanState) (bool, error) {
 	if f.obj.State != StatePending || f.obj.ID != id {
 		return false, nil
 	}
 	f.obj.State = StateRejected
+	f.obj.ScanState = scan
 	f.rejected = true
 	return true, nil
 }
@@ -52,6 +54,16 @@ type fakeStore struct {
 }
 
 func (f *fakeStore) Stat(_ context.Context, _ string) (ObjectInfo, error) { return f.info, f.err }
+
+type fakeScanner struct {
+	err error
+	key string
+}
+
+func (f *fakeScanner) Scan(_ context.Context, key string) error {
+	f.key = key
+	return f.err
+}
 
 func pendingObject() Object {
 	return Object{
@@ -78,6 +90,7 @@ func TestProcessorMarksAvailable(t *testing.T) {
 
 	require.NoError(t, run(t, NewProcessor(repo, store, nil, nil), obj.ID))
 	require.Equal(t, StateAvailable, repo.obj.State)
+	require.Equal(t, ScanSkipped, repo.obj.ScanState)
 
 	// A replay reads the available row and changes nothing.
 	require.NoError(t, run(t, NewProcessor(repo, store, nil, nil), obj.ID))
@@ -111,6 +124,29 @@ func TestProcessorRejects(t *testing.T) {
 		require.NoError(t, run(t, NewProcessor(repo, store, verifier, nil), obj.ID))
 		require.Equal(t, StateRejected, repo.obj.State)
 	})
+}
+
+func TestProcessorRunsScanner(t *testing.T) {
+	obj := pendingObject()
+	repo := &fakeRepo{obj: obj}
+	store := &fakeStore{info: ObjectInfo{Size: obj.SizeBytes}}
+	scanner := &fakeScanner{}
+
+	require.NoError(t, run(t, NewProcessor(repo, store, nil, nil).WithScanner(scanner), obj.ID))
+	require.Equal(t, obj.ObjectKey, scanner.key)
+	require.Equal(t, StateAvailable, repo.obj.State)
+	require.Equal(t, ScanPassed, repo.obj.ScanState)
+}
+
+func TestProcessorRejectsVirus(t *testing.T) {
+	obj := pendingObject()
+	repo := &fakeRepo{obj: obj}
+	store := &fakeStore{info: ObjectInfo{Size: obj.SizeBytes}}
+	scanner := &fakeScanner{err: ErrRejected}
+
+	require.NoError(t, run(t, NewProcessor(repo, store, nil, nil).WithScanner(scanner), obj.ID))
+	require.Equal(t, StateRejected, repo.obj.State)
+	require.Equal(t, ScanFailed, repo.obj.ScanState)
 }
 
 func TestProcessorRetriesOnStorageError(t *testing.T) {

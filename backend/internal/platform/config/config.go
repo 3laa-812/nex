@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -66,6 +67,14 @@ type Config struct {
 	S3AccessKey  string        `env:"NEX_S3_ACCESS_KEY"`
 	S3SecretKey  string        `env:"NEX_S3_SECRET_KEY"`
 	S3PresignTTL time.Duration `env:"NEX_S3_PRESIGN_TTL" envDefault:"5m"`
+
+	// UploadDailyLimit is the number of presigned uploads one owner may make in
+	// 24 h (design: 40 per day).
+	UploadDailyLimit int `env:"NEX_UPLOAD_DAILY_LIMIT" envDefault:"40"`
+
+	// ClamAV scans uploads before they become available. With an empty address,
+	// uploads are type-checked but the scan state is skipped.
+	ClamAVAddr string `env:"NEX_CLAMAV_ADDR"`
 }
 
 // Load parses the environment and validates the result.
@@ -113,6 +122,14 @@ func (c Config) validate() error {
 		}
 		if c.S3PresignTTL < time.Second || c.S3PresignTTL > 7*24*time.Hour {
 			return errors.New("config: NEX_S3_PRESIGN_TTL must be between 1s and 168h")
+		}
+		if c.UploadDailyLimit < 1 || c.UploadDailyLimit > 1000 {
+			return errors.New("config: NEX_UPLOAD_DAILY_LIMIT must be between 1 and 1000")
+		}
+	}
+	if c.ClamAVAddr != "" {
+		if _, _, err := net.SplitHostPort(c.ClamAVAddr); err != nil {
+			return errors.New("config: NEX_CLAMAV_ADDR must be host:port")
 		}
 	}
 	return nil

@@ -19,7 +19,8 @@ var Order = []string{
 	"catalog",
 	"learning",
 	"sim",
-	// "mission", "verify",
+	"mission",
+	// "verify",
 	// "evidence", "mentoring", "rooms", "notify", "payment", "search",
 	// "admin", "employer",
 }

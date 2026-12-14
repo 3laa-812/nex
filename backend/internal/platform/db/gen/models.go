@@ -67,6 +67,7 @@ type PlatformMediaObject struct {
 	State       string             `json:"state"`
 	CreatedAt   time.Time          `json:"created_at"`
 	AvailableAt pgtype.Timestamptz `json:"available_at"`
+	ScanState   string             `json:"scan_state"`
 }
 
 type PlatformOutbox struct {

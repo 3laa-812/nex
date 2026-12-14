@@ -2,7 +2,6 @@ package media
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"time"
@@ -26,6 +25,17 @@ const (
 	StateDeleted   State = "deleted"
 )
 
+// ScanState is the result of the type check and scan.
+type ScanState string
+
+// Scan states the check constraint allows.
+const (
+	ScanPending ScanState = "pending"
+	ScanPassed  ScanState = "passed"
+	ScanFailed  ScanState = "failed"
+	ScanSkipped ScanState = "skipped"
+)
+
 // Object is one row of platform.media_objects.
 type Object struct {
 	ID          uuid.UUID
@@ -34,8 +44,8 @@ type Object struct {
 	ObjectKey   string
 	ContentType string
 	SizeBytes   int64
-	SHA256      []byte
 	State       State
+	ScanState   ScanState
 	CreatedAt   time.Time
 	AvailableAt *time.Time
 }
@@ -47,7 +57,6 @@ type CreateInput struct {
 	ObjectKey   string
 	ContentType string
 	SizeBytes   int64
-	SHA256      []byte
 	Kind        Kind
 }
 
@@ -60,8 +69,6 @@ func (in CreateInput) Validate() error {
 		return fmt.Errorf("%w: owner id is required", ErrInvalidUpload)
 	case !ValidObjectKey(in.ObjectKey):
 		return fmt.Errorf("%w: object key %q must look like u/{user}/{yyyy}/{mm}/{uuid}", ErrInvalidUpload, in.ObjectKey)
-	case in.SHA256 != nil && len(in.SHA256) != sha256.Size:
-		return fmt.Errorf("%w: sha256 must be %d bytes", ErrInvalidUpload, sha256.Size)
 	}
 	return Upload{Kind: in.Kind, ContentType: in.ContentType, SizeBytes: in.SizeBytes}.Validate()
 }
@@ -87,7 +94,6 @@ func (r *Repository) Create(ctx context.Context, tx db.Tx, in CreateInput) (Obje
 		ObjectKey:   in.ObjectKey,
 		ContentType: in.ContentType,
 		SizeBytes:   in.SizeBytes,
-		Sha256:      in.SHA256,
 	})
 	if err != nil {
 		return Object{}, fmt.Errorf("media: insert %s: %w", in.ID, err)
@@ -107,10 +113,40 @@ func (r *Repository) Get(ctx context.Context, id uuid.UUID) (Object, error) {
 	return fromRow(row), nil
 }
 
+// LockOwner serialises uploads for one owner, so a quota check and its insert
+// see the same rows. The lock ends with the transaction.
+func (r *Repository) LockOwner(ctx context.Context, tx db.Tx, ownerID uuid.UUID) error {
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ownerID.String()); err != nil {
+		return fmt.Errorf("media: lock owner %s: %w", ownerID, err)
+	}
+	return nil
+}
+
+// CountCreatedSince counts the owner's uploads created at or after since.
+func (r *Repository) CountCreatedSince(ctx context.Context, tx db.Tx, ownerID uuid.UUID, since time.Time) (int64, error) {
+	n, err := platformdb.New(tx).CountMediaCreatedSince(ctx, platformdb.CountMediaCreatedSinceParams{
+		OwnerID: ownerID,
+		Since:   since.UTC(),
+	})
+	if err != nil {
+		return 0, fmt.Errorf("media: count uploads of %s: %w", ownerID, err)
+	}
+	return n, nil
+}
+
+// SumStagedBytes totals the owner's pending and available uploads.
+func (r *Repository) SumStagedBytes(ctx context.Context, tx db.Tx, ownerID uuid.UUID) (int64, error) {
+	n, err := platformdb.New(tx).SumStagedMediaBytes(ctx, ownerID)
+	if err != nil {
+		return 0, fmt.Errorf("media: sum uploads of %s: %w", ownerID, err)
+	}
+	return n, nil
+}
+
 // MarkAvailable flips a pending row to available and reports whether it
 // changed. A replayed job reads false and does nothing.
-func (r *Repository) MarkAvailable(ctx context.Context, id uuid.UUID) (bool, error) {
-	n, err := platformdb.New(r.pool).MarkMediaAvailable(ctx, id)
+func (r *Repository) MarkAvailable(ctx context.Context, id uuid.UUID, scan ScanState) (bool, error) {
+	n, err := platformdb.New(r.pool).MarkMediaAvailable(ctx, platformdb.MarkMediaAvailableParams{ID: id, ScanState: string(scan)})
 	if err != nil {
 		return false, fmt.Errorf("media: mark %s available: %w", id, err)
 	}
@@ -118,8 +154,8 @@ func (r *Repository) MarkAvailable(ctx context.Context, id uuid.UUID) (bool, err
 }
 
 // MarkRejected rejects a pending row and reports whether it changed.
-func (r *Repository) MarkRejected(ctx context.Context, id uuid.UUID) (bool, error) {
-	n, err := platformdb.New(r.pool).MarkMediaRejected(ctx, id)
+func (r *Repository) MarkRejected(ctx context.Context, id uuid.UUID, scan ScanState) (bool, error) {
+	n, err := platformdb.New(r.pool).MarkMediaRejected(ctx, platformdb.MarkMediaRejectedParams{ID: id, ScanState: string(scan)})
 	if err != nil {
 		return false, fmt.Errorf("media: mark %s rejected: %w", id, err)
 	}
@@ -164,8 +200,8 @@ func fromRow(row platformdb.PlatformMediaObject) Object {
 		ObjectKey:   row.ObjectKey,
 		ContentType: row.ContentType,
 		SizeBytes:   row.SizeBytes,
-		SHA256:      row.Sha256,
 		State:       State(row.State),
+		ScanState:   ScanState(row.ScanState),
 		CreatedAt:   row.CreatedAt.UTC(),
 	}
 	if row.AvailableAt.Valid {

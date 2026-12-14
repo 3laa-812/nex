@@ -29,6 +29,9 @@ import (
 	learningpg "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/postgres"
 	learningapp "github.com/3laa-812/nex/backend/internal/modules/learning/app"
 	learningdomain "github.com/3laa-812/nex/backend/internal/modules/learning/domain"
+	missionhttp "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/http"
+	missionpg "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/postgres"
+	missionapp "github.com/3laa-812/nex/backend/internal/modules/mission/app"
 	simhttp "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/http"
 	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
 	simapp "github.com/3laa-812/nex/backend/internal/modules/sim/app"
@@ -39,10 +42,13 @@ import (
 	"github.com/3laa-812/nex/backend/internal/platform/clock"
 	"github.com/3laa-812/nex/backend/internal/platform/config"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
+	"github.com/3laa-812/nex/backend/internal/platform/events"
 	"github.com/3laa-812/nex/backend/internal/platform/flags"
 	"github.com/3laa-812/nex/backend/internal/platform/httpx"
 	"github.com/3laa-812/nex/backend/internal/platform/idempotency"
 	"github.com/3laa-812/nex/backend/internal/platform/ids"
+	"github.com/3laa-812/nex/backend/internal/platform/jobs"
+	mediaplatform "github.com/3laa-812/nex/backend/internal/platform/media"
 	"github.com/3laa-812/nex/backend/internal/platform/obs"
 	"github.com/3laa-812/nex/backend/internal/platform/ratelimit"
 	procrun "github.com/3laa-812/nex/backend/internal/platform/run"
@@ -186,6 +192,35 @@ func run() error {
 	simSvc := simapp.NewService(simStore, simStore, simSkillProvider)
 	simHandler := simhttp.New(log, simSvc)
 
+	missionStore := missionpg.NewStore(pool)
+	missionSvc := missionapp.NewService(missionStore)
+	missionHandler := missionhttp.New(log, missionSvc)
+
+	var mediaHandler *mediaplatform.Handler
+	if cfg.S3Endpoint != "" {
+		mediaStore, err := mediaplatform.NewStore(mediaplatform.StoreConfig{
+			Endpoint:   cfg.S3Endpoint,
+			Region:     cfg.S3Region,
+			Bucket:     cfg.S3Bucket,
+			AccessKey:  cfg.S3AccessKey,
+			SecretKey:  cfg.S3SecretKey,
+			PresignTTL: cfg.S3PresignTTL,
+		})
+		if err != nil {
+			return err
+		}
+		mediaJobs, err := jobs.NewClient(pool, events.NewRegistry(), txRunner, log, jobs.Config{
+			Queues: map[string]int{jobs.QueueBulk: 1},
+		})
+		if err != nil {
+			return fmt.Errorf("api: media job client: %w", err)
+		}
+		mediaSvc := mediaplatform.NewService(txRunner, mediaplatform.NewRepository(pool), mediaStore, mediaJobs, cfg.UploadDailyLimit)
+		mediaHandler = mediaplatform.NewHandler(log, mediaSvc)
+	} else {
+		log.Warn("media: NEX_S3_ENDPOINT is empty, upload routes are disabled")
+	}
+
 	ready := &httpx.Readiness{}
 	deps := map[string]httpx.Pinger{"postgres": pool}
 	if redisClient != nil {
@@ -196,12 +231,12 @@ func run() error {
 	idemStore := idempotency.NewStore(pool, 0)
 	return procrun.Notify(log, ready, cfg.ShutdownTimeout, func(ctx context.Context) error {
 		_ = flagManager.Start(ctx)
-		srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler, catalogHandler, learningHandler, simHandler, idemStore))
+		srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler, catalogHandler, learningHandler, simHandler, missionHandler, mediaHandler, idemStore))
 		return httpx.Serve(ctx, log, srv, ready, cfg.ShutdownTimeout)
 	})
 }
 
-func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler, catalogHandler *cataloghttp.Handler, learningHandler *learninghttp.Handler, simHandler *simhttp.Handler, idem *idempotency.Store) http.Handler {
+func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler, catalogHandler *cataloghttp.Handler, learningHandler *learninghttp.Handler, simHandler *simhttp.Handler, missionHandler *missionhttp.Handler, mediaHandler *mediaplatform.Handler, idem *idempotency.Store) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(httpx.Recoverer(log))
@@ -235,6 +270,10 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 			}
 			authMW(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if !strings.HasPrefix(r.URL.Path, "/v1/admin/") {
+					if idemMW != nil && isIdempotentWrite(r) {
+						idemMW(next).ServeHTTP(w, r)
+						return
+					}
 					next.ServeHTTP(w, r)
 					return
 				}
@@ -256,12 +295,34 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 	srv.SetCatalog(catalogHandler)
 	srv.SetLearning(learningHandler)
 	srv.SetSim(simHandler)
+	srv.SetMission(missionHandler)
+	if mediaHandler != nil {
+		srv.SetUploads(mediaHandler)
+	}
 	srv.Mount(r)
 
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
 		httpx.WriteProblem(w, req, httpx.ProblemNotFound)
 	})
 	return r
+}
+
+// isIdempotentWrite reports the mission and upload writes that carry an
+// Idempotency-Key, so a retry replays the first response.
+func isIdempotentWrite(r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		return false
+	}
+	if strings.HasPrefix(r.URL.Path, "/v1/uploads/") {
+		return true
+	}
+	if strings.HasPrefix(r.URL.Path, "/v1/teams/") && strings.HasSuffix(r.URL.Path, "/join") {
+		return true
+	}
+	if !strings.HasPrefix(r.URL.Path, "/v1/missions/") {
+		return false
+	}
+	return strings.HasSuffix(r.URL.Path, "/enrollments") || strings.HasSuffix(r.URL.Path, "/teams")
 }
 
 // isAdminCreate reports the admin routes that carry an Idempotency-Key. A

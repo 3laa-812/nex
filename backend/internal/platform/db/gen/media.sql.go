@@ -12,8 +12,27 @@ import (
 	"github.com/google/uuid"
 )
 
+const countMediaCreatedSince = `-- name: CountMediaCreatedSince :one
+SELECT count(*) FROM platform.media_objects
+WHERE owner_id = $1 AND created_at >= $2
+`
+
+type CountMediaCreatedSinceParams struct {
+	OwnerID uuid.UUID `json:"owner_id"`
+	Since   time.Time `json:"since"`
+}
+
+// The presign quota counts every row created in the window, rejected ones too:
+// each row is one presigned PUT the API already handed out.
+func (q *Queries) CountMediaCreatedSince(ctx context.Context, arg CountMediaCreatedSinceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countMediaCreatedSince, arg.OwnerID, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getMediaObject = `-- name: GetMediaObject :one
-SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at FROM platform.media_objects WHERE id = $1
+SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state FROM platform.media_objects WHERE id = $1
 `
 
 func (q *Queries) GetMediaObject(ctx context.Context, id uuid.UUID) (PlatformMediaObject, error) {
@@ -30,12 +49,13 @@ func (q *Queries) GetMediaObject(ctx context.Context, id uuid.UUID) (PlatformMed
 		&i.State,
 		&i.CreatedAt,
 		&i.AvailableAt,
+		&i.ScanState,
 	)
 	return i, err
 }
 
 const getMediaObjectByKey = `-- name: GetMediaObjectByKey :one
-SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at FROM platform.media_objects WHERE object_key = $1
+SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state FROM platform.media_objects WHERE object_key = $1
 `
 
 func (q *Queries) GetMediaObjectByKey(ctx context.Context, objectKey string) (PlatformMediaObject, error) {
@@ -52,22 +72,22 @@ func (q *Queries) GetMediaObjectByKey(ctx context.Context, objectKey string) (Pl
 		&i.State,
 		&i.CreatedAt,
 		&i.AvailableAt,
+		&i.ScanState,
 	)
 	return i, err
 }
 
 const insertMediaObject = `-- name: InsertMediaObject :one
-INSERT INTO platform.media_objects (id, owner_id, kind, object_key, content_type, size_bytes, sha256)
+INSERT INTO platform.media_objects (id, owner_id, kind, object_key, content_type, size_bytes)
 VALUES (
   $1,
   $2,
   $3,
   $4,
   $5,
-  $6,
-  $7
+  $6
 )
-RETURNING id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at
+RETURNING id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state
 `
 
 type InsertMediaObjectParams struct {
@@ -77,7 +97,6 @@ type InsertMediaObjectParams struct {
 	ObjectKey   string    `json:"object_key"`
 	ContentType string    `json:"content_type"`
 	SizeBytes   int64     `json:"size_bytes"`
-	Sha256      []byte    `json:"sha256"`
 }
 
 // The API writes the row before it presigns the upload, so an interrupted
@@ -90,7 +109,6 @@ func (q *Queries) InsertMediaObject(ctx context.Context, arg InsertMediaObjectPa
 		arg.ObjectKey,
 		arg.ContentType,
 		arg.SizeBytes,
-		arg.Sha256,
 	)
 	var i PlatformMediaObject
 	err := row.Scan(
@@ -104,12 +122,13 @@ func (q *Queries) InsertMediaObject(ctx context.Context, arg InsertMediaObjectPa
 		&i.State,
 		&i.CreatedAt,
 		&i.AvailableAt,
+		&i.ScanState,
 	)
 	return i, err
 }
 
 const listPendingMediaBefore = `-- name: ListPendingMediaBefore :many
-SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at FROM platform.media_objects
+SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state FROM platform.media_objects
 WHERE state = 'pending' AND created_at < $1
 ORDER BY created_at
 LIMIT $2
@@ -141,6 +160,7 @@ func (q *Queries) ListPendingMediaBefore(ctx context.Context, arg ListPendingMed
 			&i.State,
 			&i.CreatedAt,
 			&i.AvailableAt,
+			&i.ScanState,
 		); err != nil {
 			return nil, err
 		}
@@ -154,13 +174,18 @@ func (q *Queries) ListPendingMediaBefore(ctx context.Context, arg ListPendingMed
 
 const markMediaAvailable = `-- name: MarkMediaAvailable :execrows
 UPDATE platform.media_objects
-SET state = 'available', available_at = now()
-WHERE id = $1 AND state = 'pending'
+SET state = 'available', scan_state = $1, available_at = now()
+WHERE id = $2 AND state = 'pending'
 `
 
+type MarkMediaAvailableParams struct {
+	ScanState string    `json:"scan_state"`
+	ID        uuid.UUID `json:"id"`
+}
+
 // Only a pending row changes, so a replayed processing job changes nothing.
-func (q *Queries) MarkMediaAvailable(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, markMediaAvailable, id)
+func (q *Queries) MarkMediaAvailable(ctx context.Context, arg MarkMediaAvailableParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markMediaAvailable, arg.ScanState, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -184,14 +209,33 @@ func (q *Queries) MarkMediaDeleted(ctx context.Context, id uuid.UUID) (int64, er
 
 const markMediaRejected = `-- name: MarkMediaRejected :execrows
 UPDATE platform.media_objects
-SET state = 'rejected'
-WHERE id = $1 AND state = 'pending'
+SET state = 'rejected', scan_state = $1
+WHERE id = $2 AND state = 'pending'
 `
 
-func (q *Queries) MarkMediaRejected(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, markMediaRejected, id)
+type MarkMediaRejectedParams struct {
+	ScanState string    `json:"scan_state"`
+	ID        uuid.UUID `json:"id"`
+}
+
+func (q *Queries) MarkMediaRejected(ctx context.Context, arg MarkMediaRejectedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markMediaRejected, arg.ScanState, arg.ID)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const sumStagedMediaBytes = `-- name: SumStagedMediaBytes :one
+SELECT coalesce(sum(size_bytes), 0)::bigint FROM platform.media_objects
+WHERE owner_id = $1 AND state IN ('pending', 'available')
+`
+
+// Total size of the owner's uploads that could still join a submission. M6-T4
+// will also exclude media a submission already uses.
+func (q *Queries) SumStagedMediaBytes(ctx context.Context, ownerID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, sumStagedMediaBytes, ownerID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }

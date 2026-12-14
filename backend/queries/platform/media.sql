@@ -1,15 +1,14 @@
 -- name: InsertMediaObject :one
 -- The API writes the row before it presigns the upload, so an interrupted
 -- upload leaves a pending row for the sweep job, never an orphan object.
-INSERT INTO platform.media_objects (id, owner_id, kind, object_key, content_type, size_bytes, sha256)
+INSERT INTO platform.media_objects (id, owner_id, kind, object_key, content_type, size_bytes)
 VALUES (
   sqlc.arg('id'),
   sqlc.arg('owner_id'),
   sqlc.arg('kind'),
   sqlc.arg('object_key'),
   sqlc.arg('content_type'),
-  sqlc.arg('size_bytes'),
-  sqlc.narg('sha256')
+  sqlc.arg('size_bytes')
 )
 RETURNING *;
 
@@ -22,12 +21,12 @@ SELECT * FROM platform.media_objects WHERE object_key = sqlc.arg('object_key');
 -- name: MarkMediaAvailable :execrows
 -- Only a pending row changes, so a replayed processing job changes nothing.
 UPDATE platform.media_objects
-SET state = 'available', available_at = now()
+SET state = 'available', scan_state = sqlc.arg('scan_state'), available_at = now()
 WHERE id = sqlc.arg('id') AND state = 'pending';
 
 -- name: MarkMediaRejected :execrows
 UPDATE platform.media_objects
-SET state = 'rejected'
+SET state = 'rejected', scan_state = sqlc.arg('scan_state')
 WHERE id = sqlc.arg('id') AND state = 'pending';
 
 -- name: MarkMediaDeleted :execrows
@@ -42,3 +41,15 @@ SELECT * FROM platform.media_objects
 WHERE state = 'pending' AND created_at < sqlc.arg('before')
 ORDER BY created_at
 LIMIT sqlc.arg('page_size');
+
+-- name: CountMediaCreatedSince :one
+-- The presign quota counts every row created in the window, rejected ones too:
+-- each row is one presigned PUT the API already handed out.
+SELECT count(*) FROM platform.media_objects
+WHERE owner_id = sqlc.arg('owner_id') AND created_at >= sqlc.arg('since');
+
+-- name: SumStagedMediaBytes :one
+-- Total size of the owner's uploads that could still join a submission. M6-T4
+-- will also exclude media a submission already uses.
+SELECT coalesce(sum(size_bytes), 0)::bigint FROM platform.media_objects
+WHERE owner_id = sqlc.arg('owner_id') AND state IN ('pending', 'available');

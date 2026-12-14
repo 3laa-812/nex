@@ -1108,6 +1108,185 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /v1/missions:
+    get:
+      tags: [mission]
+      operationId: listMissions
+      summary: List published missions.
+      parameters:
+        - name: trackId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: skillId
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Mission list.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MissionList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/missions/{id}:
+    get:
+      tags: [mission]
+      operationId: getMission
+      summary: Read one published mission.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Mission.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mission" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/missions/{id}/enrollments:
+    post:
+      tags: [mission]
+      operationId: enrollMission
+      summary: Enroll the caller in a mission (idempotent).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: Enrollment.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MissionEnrollment" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/missions/{id}/teams:
+    post:
+      tags: [mission]
+      operationId: createTeam
+      summary: Create a team for a mission and enroll the caller.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTeamRequest" }
+      responses:
+        "201":
+          description: Team.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Team" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/teams/{id}/join:
+    post:
+      tags: [mission]
+      operationId: joinTeam
+      summary: Claim a seat in a team.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Team.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Team" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/teams/{id}/members/me:
+    delete:
+      tags: [mission]
+      operationId: leaveTeam
+      summary: Leave a team before its roster is frozen.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Team.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Team" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/uploads/presign:
+    post:
+      tags: [media]
+      operationId: presignUpload
+      summary: Register an upload and return a presigned PUT.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UploadPresignRequest" }
+      responses:
+        "201":
+          description: Presigned upload.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadPresigned" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/uploads/{id}/complete:
+    post:
+      tags: [media]
+      operationId: completeUpload
+      summary: Mark an upload complete and enqueue processing.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Upload state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadObject" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1353,6 +1532,108 @@ components:
       properties:
         skillId: { type: string, format: uuid }
         score: { type: number }
+
+    MissionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MissionSummary" }
+        nextCursor: { type: string }
+    MissionSummary:
+      type: object
+      required: [id, slug, title, kind, difficulty, estHours, skillIds]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        title: { type: string }
+        kind: { type: string, enum: [individual, team] }
+        difficulty: { type: integer }
+        estHours: { type: integer }
+        skillIds:
+          type: array
+          items: { type: string, format: uuid }
+    MissionDeliverable:
+      type: object
+      required: [key, type, required]
+      properties:
+        key: { type: string }
+        type: { type: string, enum: [repo, document, demo, file] }
+        required: { type: boolean }
+    Mission:
+      type: object
+      required: [id, slug, title, brief, kind, teamMin, teamMax, difficulty, estHours, skillIds, rubricId, deliverables]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        title: { type: string }
+        brief: { type: string }
+        kind: { type: string, enum: [individual, team] }
+        teamMin: { type: integer }
+        teamMax: { type: integer }
+        difficulty: { type: integer }
+        estHours: { type: integer }
+        skillIds:
+          type: array
+          items: { type: string, format: uuid }
+        rubricId: { type: string, format: uuid }
+        deliverables:
+          type: array
+          items: { $ref: "#/components/schemas/MissionDeliverable" }
+    MissionEnrollment:
+      type: object
+      required: [id, missionId, state, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        missionId: { type: string, format: uuid }
+        teamId: { type: string, format: uuid }
+        state: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateTeamRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+    Team:
+      type: object
+      required: [id, missionId, name, memberCount, maxMembers, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        missionId: { type: string, format: uuid }
+        name: { type: string }
+        memberCount: { type: integer }
+        maxMembers: { type: integer }
+        createdAt: { type: string, format: date-time }
+    UploadPresignRequest:
+      type: object
+      required: [kind, contentType, sizeBytes]
+      properties:
+        kind: { type: string, enum: [avatar, mission_artifact, attachment] }
+        contentType: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+    UploadPresigned:
+      type: object
+      required: [uploadId, url, method, headers, expiresAt]
+      properties:
+        uploadId: { type: string, format: uuid }
+        url: { type: string }
+        method: { type: string }
+        headers:
+          type: object
+          additionalProperties: { type: string }
+        expiresAt: { type: string, format: date-time }
+    UploadObject:
+      type: object
+      required: [id, kind, contentType, sizeBytes, state, scanState, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        state: { type: string }
+        scanState: { type: string }
+        createdAt: { type: string, format: date-time }
 
     Health:
       type: object
