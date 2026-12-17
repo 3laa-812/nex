@@ -49,11 +49,12 @@ type IDGenerator interface {
 
 // Options wires a Service.
 type Options struct {
-	Tx     db.TxRunner
-	Repo   Repository
-	Events EventAppender
-	Clock  Clock
-	IDs    IDGenerator
+	Tx         db.TxRunner
+	Repo       Repository
+	Confidence ConfidenceRepository
+	Events     EventAppender
+	Clock      Clock
+	IDs        IDGenerator
 }
 
 // Service implements the evidence use cases.

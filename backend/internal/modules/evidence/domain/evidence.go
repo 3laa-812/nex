@@ -42,13 +42,43 @@ const (
 	LevelMax Level = 4
 )
 
+// Confidence is the coarse confidence band of a skill projection.
+type Confidence string
+
+// The confidence values the projection check constraint allows.
+const (
+	ConfidenceHigh   Confidence = "high"
+	ConfidenceMedium Confidence = "medium"
+	ConfidenceLow    Confidence = "low"
+)
+
+// Visibility is an evidence.profile_settings.visibility value.
+type Visibility string
+
+// The visibility levels (05-domain-rules §8). private is the default.
+const (
+	VisibilityPrivate Visibility = "private"
+	VisibilityLink    Visibility = "link"
+	VisibilityPublic  Visibility = "public"
+)
+
+// Valid reports whether the visibility is one of the three levels.
+func (v Visibility) Valid() bool {
+	switch v {
+	case VisibilityPrivate, VisibilityLink, VisibilityPublic:
+		return true
+	}
+	return false
+}
+
 // Errors returned by the ledger rules.
 var (
-	ErrKindInvalid   = errors.New("evidence: kind is not allowed")
-	ErrLevelInvalid  = errors.New("evidence: level must be between 1 and 4")
-	ErrStudentFailed = errors.New("evidence: student id is required")
-	ErrSkillFailed   = errors.New("evidence: skill id is required")
-	ErrContentFailed = errors.New("evidence: content is required")
+	ErrKindInvalid      = errors.New("evidence: kind is not allowed")
+	ErrLevelInvalid     = errors.New("evidence: level must be between 1 and 4")
+	ErrStudentFailed    = errors.New("evidence: student id is required")
+	ErrSkillFailed      = errors.New("evidence: skill id is required")
+	ErrContentFailed    = errors.New("evidence: content is required")
+	ErrVisibilityFailed = errors.New("evidence: visibility must be private, link or public")
 )
 
 // Item is one immutable row of the proof ledger.
@@ -67,6 +97,29 @@ type Item struct {
 	ContentHash  []byte
 	SupersedesID *uuid.UUID
 	CreatedAt    time.Time
+}
+
+// ConfidenceState is the projection of one student's evidence for one skill
+// (evidence.skill_confidence). It is a pure function of the evidence set and
+// may be deleted and rebuilt at any time.
+type ConfidenceState struct {
+	StudentID  uuid.UUID
+	SkillID    uuid.UUID
+	Level      Level
+	Confidence Confidence
+	// Reasons carries the numbers behind the verdict (05-domain-rules §8):
+	// points, distinct reviewers, evidence count and whether the peer-only
+	// cap applied.
+	Reasons    map[string]any
+	ComputedAt time.Time
+}
+
+// ProfileSettings is one row of evidence.profile_settings.
+type ProfileSettings struct {
+	StudentID      uuid.UUID
+	Visibility     Visibility
+	HiddenSkillIDs []uuid.UUID
+	UpdatedAt      time.Time
 }
 
 // RecordInput is what Record receives from the review flow (M8-T3).
@@ -120,10 +173,11 @@ type Score struct {
 	Weight float64
 }
 
-// LevelFromScores maps rubric criterion scores to a ledger level. The
-// weighted mean of the 0..3 scores falls into one of four bands (05-domain-
-// rules §8). It reports false when no scored criterion exists, so the caller
-// can keep the level it computed instead.
+// LevelFromScores maps rubric criterion scores to a ledger level using the
+// evidence-creation table of 05-domain-rules §7: the weighted average of the
+// 0..3 criterion scores falls into the level bands, and levels below 2.0
+// produce no evidence at all (reported as false so the caller records
+// nothing).
 func LevelFromScores(scores []Score) (Level, bool) {
 	var totalWeight, weighted float64
 	for _, s := range scores {
@@ -138,11 +192,13 @@ func LevelFromScores(scores []Score) (Level, bool) {
 	}
 	mean := weighted / totalWeight
 	switch {
-	case mean < 0.75:
-		return LevelMin, true
-	case mean < 1.5:
+	case mean < 2.0:
+		return 0, false
+	case mean < 2.4:
+		return 1, true
+	case mean < 2.7:
 		return 2, true
-	case mean < 2.25:
+	case mean < 2.9:
 		return 3, true
 	default:
 		return LevelMax, true

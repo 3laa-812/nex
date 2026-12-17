@@ -11,6 +11,8 @@ func mustID() uuid.UUID  { return uuid.New() }
 func uuidNil() uuid.UUID { return uuid.Nil }
 
 func TestLevelFromScoresBands(t *testing.T) {
+	// Bands come from 05-domain-rules §7: no evidence below 2.0, then
+	// 1 (2.0-2.4), 2 (2.4-2.7), 3 (2.7-2.9), 4 (2.9+).
 	tests := []struct {
 		name   string
 		scores []Score
@@ -19,13 +21,14 @@ func TestLevelFromScoresBands(t *testing.T) {
 	}{
 		{"no scores keeps caller level", nil, 0, false},
 		{"zero weights keep caller level", []Score{{Score: 3, Weight: 0}}, 0, false},
-		{"all zeros is level 1", []Score{{Score: 0, Weight: 1}}, LevelMin, true},
-		{"mean 0.75 boundary is level 2", []Score{{Score: 1, Weight: 1}, {Score: 1, Weight: 1}, {Score: 0, Weight: 1}, {Score: 1, Weight: 1}}, 2, true},
-		{"mid scores land level 2", []Score{{Score: 1, Weight: 1}}, 2, true},
-		{"upper mid lands level 3", []Score{{Score: 2, Weight: 1}}, 3, true},
+		{"below 2.0 records nothing", []Score{{Score: 1, Weight: 1}}, 0, false},
+		{"2.0 is level 1", []Score{{Score: 2, Weight: 1}}, 1, true},
+		{"2.25 lands level 1", []Score{{Score: 2, Weight: 3}, {Score: 3, Weight: 1}}, 1, true},        // (6+3)/4 = 2.25
+		{"2.5 lands level 2", []Score{{Score: 2, Weight: 1}, {Score: 3, Weight: 1}}, 2, true},         // 5/2 = 2.5
+		{"2.7 lands level 3", []Score{{Score: 3, Weight: 7}, {Score: 2, Weight: 3}}, 3, true},         // (21+6)/10 = 2.7
+		{"2.9 lands level 4", []Score{{Score: 3, Weight: 10}, {Score: 2, Weight: 1}}, LevelMax, true}, // 32/11 = 2.909
 		{"top score is level 4", []Score{{Score: 3, Weight: 1}}, LevelMax, true},
-		{"weights decide the band", []Score{{Score: 0, Weight: 3}, {Score: 3, Weight: 1}}, 2, true},
-		{"out of range scores clamp", []Score{{Score: 9, Weight: 1}, {Score: -2, Weight: 1}}, 3, true},
+		{"out of range scores clamp", []Score{{Score: 9, Weight: 1}, {Score: 3, Weight: 1}}, LevelMax, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

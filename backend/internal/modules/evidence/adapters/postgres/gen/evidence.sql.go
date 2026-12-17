@@ -74,6 +74,40 @@ func (q *Queries) InsertEvidenceItem(ctx context.Context, arg InsertEvidenceItem
 	return i, err
 }
 
+const listConfidenceByStudent = `-- name: ListConfidenceByStudent :many
+SELECT student_id, skill_id, level, confidence, reasons, computed_at
+FROM evidence.skill_confidence
+WHERE student_id = $1
+`
+
+// The projection rows of one student, for the /me/skills read.
+func (q *Queries) ListConfidenceByStudent(ctx context.Context, studentID uuid.UUID) ([]EvidenceSkillConfidence, error) {
+	rows, err := q.db.Query(ctx, listConfidenceByStudent, studentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EvidenceSkillConfidence{}
+	for rows.Next() {
+		var i EvidenceSkillConfidence
+		if err := rows.Scan(
+			&i.StudentID,
+			&i.SkillID,
+			&i.Level,
+			&i.Confidence,
+			&i.Reasons,
+			&i.ComputedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEvidenceByStudent = `-- name: ListEvidenceByStudent :many
 SELECT id, student_id, skill_id, kind, review_id, submission_id,
        reviewer_id, level, occurred_at, content_hash, supersedes_id, created_at
@@ -162,4 +196,90 @@ func (q *Queries) ListEvidenceByStudentSkill(ctx context.Context, arg ListEviden
 		return nil, err
 	}
 	return items, nil
+}
+
+const listStudentsWithEvidence = `-- name: ListStudentsWithEvidence :many
+SELECT DISTINCT student_id
+FROM evidence.evidence_items
+WHERE ($1::uuid IS NULL OR student_id > $1::uuid)
+ORDER BY student_id
+LIMIT $2
+`
+
+type ListStudentsWithEvidenceParams struct {
+	After    *uuid.UUID `json:"after"`
+	PageSize int32      `json:"page_size"`
+}
+
+// Keyset over (student_id) of the distinct students holding evidence, for
+// the nightly decay job and the admin rebuild. Passing a nil uuid for
+// 'after' starts from the beginning.
+func (q *Queries) ListStudentsWithEvidence(ctx context.Context, arg ListStudentsWithEvidenceParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listStudentsWithEvidence, arg.After, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var student_id uuid.UUID
+		if err := rows.Scan(&student_id); err != nil {
+			return nil, err
+		}
+		items = append(items, student_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockConfidencePair = `-- name: LockConfidencePair :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1, 0))
+`
+
+// Serialises recomputation for one (student, skill) while keeping the lock
+// for the whole transaction (05-domain-rules §8: advisory lock per pair).
+func (q *Queries) LockConfidencePair(ctx context.Context, lockKey string) error {
+	_, err := q.db.Exec(ctx, lockConfidencePair, lockKey)
+	return err
+}
+
+const upsertSkillConfidence = `-- name: UpsertSkillConfidence :exec
+INSERT INTO evidence.skill_confidence (
+  student_id, skill_id, level, confidence, reasons, computed_at
+) VALUES (
+  $1, $2, $3,
+  $4, $5, $6
+)
+ON CONFLICT (student_id, skill_id) DO UPDATE SET
+  level       = EXCLUDED.level,
+  confidence  = EXCLUDED.confidence,
+  reasons     = EXCLUDED.reasons,
+  computed_at = EXCLUDED.computed_at
+WHERE EXCLUDED.computed_at > evidence.skill_confidence.computed_at
+`
+
+type UpsertSkillConfidenceParams struct {
+	StudentID  uuid.UUID `json:"student_id"`
+	SkillID    uuid.UUID `json:"skill_id"`
+	Level      int16     `json:"level"`
+	Confidence string    `json:"confidence"`
+	Reasons    []byte    `json:"reasons"`
+	ComputedAt time.Time `json:"computed_at"`
+}
+
+// The confidence projection (evidence.skill_confidence). Natural
+// idempotency: recomputation overwrites, and the row is guarded by the
+// computed_at check in the application so an older recompute never wins.
+func (q *Queries) UpsertSkillConfidence(ctx context.Context, arg UpsertSkillConfidenceParams) error {
+	_, err := q.db.Exec(ctx, upsertSkillConfidence,
+		arg.StudentID,
+		arg.SkillID,
+		arg.Level,
+		arg.Confidence,
+		arg.Reasons,
+		arg.ComputedAt,
+	)
+	return err
 }

@@ -24,3 +24,12 @@ type EvidenceEvidenceItem struct {
 	SupersedesID *uuid.UUID `json:"supersedes_id"`
 	CreatedAt    time.Time  `json:"created_at"`
 }
+
+type EvidenceSkillConfidence struct {
+	StudentID  uuid.UUID `json:"student_id"`
+	SkillID    uuid.UUID `json:"skill_id"`
+	Level      int16     `json:"level"`
+	Confidence string    `json:"confidence"`
+	Reasons    []byte    `json:"reasons"`
+	ComputedAt time.Time `json:"computed_at"`
+}

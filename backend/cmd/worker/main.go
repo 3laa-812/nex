@@ -14,16 +14,21 @@ import (
 
 	catalogjobs "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/jobs"
 	catalogpg "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/postgres"
+	evidencejobs "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/jobs"
+	evidencepg "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/postgres"
+	evidenceapp "github.com/3laa-812/nex/backend/internal/modules/evidence/app"
 	missionjobs "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/jobs"
 	missionpg "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/postgres"
 	"github.com/3laa-812/nex/backend/internal/modules/mission/adapters/repofetch"
 	missionapp "github.com/3laa-812/nex/backend/internal/modules/mission/app"
 	simjobs "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/jobs"
 	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
+	"github.com/3laa-812/nex/backend/internal/platform/clock"
 	"github.com/3laa-812/nex/backend/internal/platform/config"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
 	"github.com/3laa-812/nex/backend/internal/platform/events"
 	"github.com/3laa-812/nex/backend/internal/platform/httpx"
+	"github.com/3laa-812/nex/backend/internal/platform/ids"
 	"github.com/3laa-812/nex/backend/internal/platform/jobs"
 	"github.com/3laa-812/nex/backend/internal/platform/media"
 	"github.com/3laa-812/nex/backend/internal/platform/obs"
@@ -100,11 +105,21 @@ func run() error {
 	catalogStore := catalogpg.New()
 	simStore := simpg.NewStore(pool)
 	missionStore := missionpg.NewStore(pool)
+	evidenceStore := evidencepg.NewStore(pool)
+	evidenceSvc := evidenceapp.NewService(evidenceapp.Options{
+		Tx:         runner,
+		Repo:       evidenceStore,
+		Confidence: evidenceStore,
+		Clock:      clock.System{},
+		IDs:        ids.V7{},
+	})
 
 	register := func(w *river.Workers) {
 		river.AddWorker(w, catalogjobs.NewReviewExpiry(runner, catalogStore.Roadmaps, log.With("job", catalogjobs.ReviewExpiryKind)))
 		river.AddWorker(w, catalogjobs.NewLinksCheck(runner, catalogStore.Roadmaps, nil, log.With("job", catalogjobs.LinksCheckKind)))
 		river.AddWorker(w, simjobs.NewAbandonStale(simStore, 24*time.Hour, log.With("job", simjobs.AbandonStaleKind)))
+		river.AddWorker(w, evidencejobs.NewConfidenceRebuildWorker(evidenceSvc))
+		river.AddWorker(w, evidencejobs.NewConfidenceDecayWorker(evidenceStore, evidenceSvc.RecomputeConfidence, runner, log.With("job", evidencejobs.ConfidenceDecayKind)))
 		if store != nil {
 			// The repository snapshot lands in the same bucket as the uploads.
 			snapshots := missionapp.NewService(missionStore, missionapp.Options{
@@ -150,6 +165,12 @@ func run() error {
 		if err := missionjobs.Subscribe(registry, client); err != nil {
 			return fmt.Errorf("worker: mission snapshot consumer: %w", err)
 		}
+	}
+
+	// The confidence consumer recomputes the projection inline: it is a pure
+	// function of the ledger, so no job is enqueued.
+	if err := evidencejobs.Subscribe(registry, evidenceSvc); err != nil {
+		return fmt.Errorf("worker: evidence confidence consumer: %w", err)
 	}
 
 	if err := jobs.AddPeriodic(client, periodicJobs(store != nil)); err != nil {
@@ -210,6 +231,12 @@ func periodicJobs(withMedia bool) []*river.PeriodicJob {
 		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
 			return simjobs.AbandonStaleArgs{}, bulk()
 		}, &river.PeriodicJobOpts{ID: simjobs.AbandonStaleKind, RunOnStart: true}),
+		// The nightly decay sweep (06-events-and-jobs §8). River's simple
+		// schedule has no wall-clock time, so it runs on a 24 h interval
+		// from the leader's start, like the other daily jobs.
+		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return evidencejobs.ConfidenceDecayArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: evidencejobs.ConfidenceDecayKind}),
 	}
 	if withMedia {
 		out = append(out, river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) {
