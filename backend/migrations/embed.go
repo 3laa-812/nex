@@ -21,6 +21,7 @@ var Order = []string{
 	"sim",
 	"mission",
 	// "verify",
-	// "evidence", "mentoring", "rooms", "notify", "payment", "search",
+	"evidence",
+	// "mentoring", "rooms", "notify", "payment", "search",
 	// "admin", "employer",
 }
