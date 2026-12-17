@@ -35,6 +35,10 @@ func Translate(err error) error {
 		return apperr.Conflict("not_enrolled", "Enroll in the mission first.")
 	case errors.Is(err, domain.ErrAttemptLimit), errors.Is(err, domain.ErrResubmitState):
 		return apperr.Conflict("invalid_state", "The submission cannot be resubmitted.")
+	case errors.Is(err, domain.ErrProcessLogClosed):
+		return apperr.Conflict("log_closed", "The submission is verified; its process log is closed.")
+	case errors.Is(err, domain.ErrProcessLogKindInvalid), errors.Is(err, domain.ErrProcessLogTextInvalid):
+		return apperr.Wrap(apperr.KindValidation, "invalid_process_log", "the process log entry does not meet the rules", err)
 	case errors.Is(err, domain.ErrTeamFull):
 		return apperr.Conflict("team_full", "This team is full.")
 	case errors.Is(err, domain.ErrRosterFrozen), errors.Is(err, domain.ErrNotTeamMember):

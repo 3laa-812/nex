@@ -92,6 +92,24 @@ func (s *Server) ResubmitSubmission(ctx context.Context, r apigen.ResubmitSubmis
 	return s.mission.ResubmitSubmission(ctx, r)
 }
 
+// AppendProcessLog delegates to the mission module.
+func (s *Server) AppendProcessLog(ctx context.Context, r apigen.AppendProcessLogRequestObject) (apigen.AppendProcessLogResponseObject, error) {
+	if !s.delegMission() {
+		code, body := missionNotMounted()
+		return apigen.AppendProcessLogdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.mission.AppendProcessLog(ctx, r)
+}
+
+// ListProcessLog delegates to the mission module.
+func (s *Server) ListProcessLog(ctx context.Context, r apigen.ListProcessLogRequestObject) (apigen.ListProcessLogResponseObject, error) {
+	if !s.delegMission() {
+		code, body := missionNotMounted()
+		return apigen.ListProcessLogdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.mission.ListProcessLog(ctx, r)
+}
+
 // LeaveTeam delegates to the mission module.
 func (s *Server) LeaveTeam(ctx context.Context, r apigen.LeaveTeamRequestObject) (apigen.LeaveTeamResponseObject, error) {
 	if !s.delegMission() {

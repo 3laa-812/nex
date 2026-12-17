@@ -58,6 +58,7 @@ type Options struct {
 	Snapshots     SnapshotRepository
 	Archives      RepoArchiver
 	SnapshotStore SnapshotStore
+	ProcessLog    ProcessLogRepository
 	Events        EventAppender
 	Clock         Clock
 	IDs           IDGenerator

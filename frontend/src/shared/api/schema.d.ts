@@ -1022,6 +1022,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/submissions/{id}/process-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a submission's process log, oldest first.
+         * @description Readable by the owner or an admin. The assigned reviewer path arrives with the M8 assignments.
+         */
+        get: operations["listProcessLog"];
+        put?: never;
+        /**
+         * Append one process-log entry (idempotent by clientId).
+         * @description Entries are append-only. The same clientId replays the first entry instead of writing a second one. Allowed from enrollment until the submission is verified.
+         */
+        post: operations["appendProcessLog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1280,6 +1304,36 @@ export interface components {
             repoUrl?: string;
             commitSha?: string;
             artifacts: components["schemas"]["SubmissionArtifact"][];
+        };
+        ProcessLogRequest: {
+            /** Format: uuid */
+            clientId: string;
+            /** @enum {string} */
+            kind: "decision" | "attempt" | "blocker" | "note" | "tradeoff";
+            body: {
+                text: string;
+            };
+        };
+        ProcessLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            submissionId: string;
+            /** Format: uuid */
+            authorId: string;
+            /** Format: uuid */
+            clientId: string;
+            /** @enum {string} */
+            kind: "decision" | "attempt" | "blocker" | "note" | "tradeoff";
+            body: {
+                text: string;
+            };
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ProcessLogList: {
+            items: components["schemas"]["ProcessLogEntry"][];
+            nextCursor?: string;
         };
         Submission: {
             /** Format: uuid */
@@ -3457,6 +3511,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Submission"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProcessLog: {
+        parameters: {
+            query?: {
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Process-log page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessLogList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    appendProcessLog: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessLogRequest"];
+            };
+        };
+        responses: {
+            /** @description The stored entry (a replay returns the first entry). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessLogEntry"];
                 };
             };
             400: components["responses"]["Problem"];

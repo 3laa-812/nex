@@ -1354,6 +1354,61 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /v1/submissions/{id}/process-log:
+    post:
+      tags: [mission]
+      operationId: appendProcessLog
+      summary: Append one process-log entry (idempotent by clientId).
+      description: Entries are append-only. The same clientId replays the first
+        entry instead of writing a second one. Allowed from enrollment until
+        the submission is verified.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProcessLogRequest" }
+      responses:
+        "201":
+          description: The stored entry (a replay returns the first entry).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProcessLogEntry" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    get:
+      tags: [mission]
+      operationId: listProcessLog
+      summary: Read a submission's process log, oldest first.
+      description: Readable by the owner or an admin. The assigned reviewer
+        path arrives with the M8 assignments.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Process-log page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProcessLogList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1719,6 +1774,40 @@ components:
         artifacts:
           type: array
           items: { $ref: "#/components/schemas/SubmissionArtifact" }
+    ProcessLogRequest:
+      type: object
+      required: [clientId, kind, body]
+      properties:
+        clientId: { type: string, format: uuid }
+        kind: { type: string, enum: [decision, attempt, blocker, note, tradeoff] }
+        body:
+          type: object
+          required: [text]
+          properties:
+            text: { type: string, minLength: 1, maxLength: 4000 }
+    ProcessLogEntry:
+      type: object
+      required: [id, submissionId, authorId, clientId, kind, body, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        submissionId: { type: string, format: uuid }
+        authorId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        kind: { type: string, enum: [decision, attempt, blocker, note, tradeoff] }
+        body:
+          type: object
+          required: [text]
+          properties:
+            text: { type: string }
+        createdAt: { type: string, format: date-time }
+    ProcessLogList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProcessLogEntry" }
+        nextCursor: { type: string }
     Submission:
       type: object
       required: [id, missionId, state, attempt, createdAt]

@@ -84,6 +84,8 @@ type Server struct {
 		CreateSubmission(context.Context, apigen.CreateSubmissionRequestObject) (apigen.CreateSubmissionResponseObject, error)
 		GetSubmission(context.Context, apigen.GetSubmissionRequestObject) (apigen.GetSubmissionResponseObject, error)
 		ResubmitSubmission(context.Context, apigen.ResubmitSubmissionRequestObject) (apigen.ResubmitSubmissionResponseObject, error)
+		AppendProcessLog(context.Context, apigen.AppendProcessLogRequestObject) (apigen.AppendProcessLogResponseObject, error)
+		ListProcessLog(context.Context, apigen.ListProcessLogRequestObject) (apigen.ListProcessLogResponseObject, error)
 	}
 	uploads Uploads
 }
@@ -190,6 +192,8 @@ func (s *Server) SetMission(h any) {
 		CreateSubmission(context.Context, apigen.CreateSubmissionRequestObject) (apigen.CreateSubmissionResponseObject, error)
 		GetSubmission(context.Context, apigen.GetSubmissionRequestObject) (apigen.GetSubmissionResponseObject, error)
 		ResubmitSubmission(context.Context, apigen.ResubmitSubmissionRequestObject) (apigen.ResubmitSubmissionResponseObject, error)
+		AppendProcessLog(context.Context, apigen.AppendProcessLogRequestObject) (apigen.AppendProcessLogResponseObject, error)
+		ListProcessLog(context.Context, apigen.ListProcessLogRequestObject) (apigen.ListProcessLogResponseObject, error)
 	}); ok {
 		s.mission = v
 	}

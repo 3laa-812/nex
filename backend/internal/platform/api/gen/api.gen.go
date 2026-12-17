@@ -261,6 +261,60 @@ func (e MissionSummaryKind) Valid() bool {
 	}
 }
 
+// Defines values for ProcessLogEntryKind.
+const (
+	ProcessLogEntryKindAttempt  ProcessLogEntryKind = "attempt"
+	ProcessLogEntryKindBlocker  ProcessLogEntryKind = "blocker"
+	ProcessLogEntryKindDecision ProcessLogEntryKind = "decision"
+	ProcessLogEntryKindNote     ProcessLogEntryKind = "note"
+	ProcessLogEntryKindTradeoff ProcessLogEntryKind = "tradeoff"
+)
+
+// Valid indicates whether the value is a known member of the ProcessLogEntryKind enum.
+func (e ProcessLogEntryKind) Valid() bool {
+	switch e {
+	case ProcessLogEntryKindAttempt:
+		return true
+	case ProcessLogEntryKindBlocker:
+		return true
+	case ProcessLogEntryKindDecision:
+		return true
+	case ProcessLogEntryKindNote:
+		return true
+	case ProcessLogEntryKindTradeoff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProcessLogRequestKind.
+const (
+	ProcessLogRequestKindAttempt  ProcessLogRequestKind = "attempt"
+	ProcessLogRequestKindBlocker  ProcessLogRequestKind = "blocker"
+	ProcessLogRequestKindDecision ProcessLogRequestKind = "decision"
+	ProcessLogRequestKindNote     ProcessLogRequestKind = "note"
+	ProcessLogRequestKindTradeoff ProcessLogRequestKind = "tradeoff"
+)
+
+// Valid indicates whether the value is a known member of the ProcessLogRequestKind enum.
+func (e ProcessLogRequestKind) Valid() bool {
+	switch e {
+	case ProcessLogRequestKindAttempt:
+		return true
+	case ProcessLogRequestKindBlocker:
+		return true
+	case ProcessLogRequestKindDecision:
+		return true
+	case ProcessLogRequestKindNote:
+		return true
+	case ProcessLogRequestKindTradeoff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RoadmapStatus.
 const (
 	RoadmapStatusArchived  RoadmapStatus = "archived"
@@ -825,6 +879,40 @@ type Problem struct {
 	Title     string  `json:"title"`
 	Type      string  `json:"type"`
 }
+
+// ProcessLogEntry defines model for ProcessLogEntry.
+type ProcessLogEntry struct {
+	AuthorId openapi_types.UUID `json:"authorId"`
+	Body     struct {
+		Text string `json:"text"`
+	} `json:"body"`
+	ClientId     openapi_types.UUID  `json:"clientId"`
+	CreatedAt    time.Time           `json:"createdAt"`
+	Id           openapi_types.UUID  `json:"id"`
+	Kind         ProcessLogEntryKind `json:"kind"`
+	SubmissionId openapi_types.UUID  `json:"submissionId"`
+}
+
+// ProcessLogEntryKind defines model for ProcessLogEntry.Kind.
+type ProcessLogEntryKind string
+
+// ProcessLogList defines model for ProcessLogList.
+type ProcessLogList struct {
+	Items      []ProcessLogEntry `json:"items"`
+	NextCursor *string           `json:"nextCursor,omitempty"`
+}
+
+// ProcessLogRequest defines model for ProcessLogRequest.
+type ProcessLogRequest struct {
+	Body struct {
+		Text string `json:"text"`
+	} `json:"body"`
+	ClientId openapi_types.UUID    `json:"clientId"`
+	Kind     ProcessLogRequestKind `json:"kind"`
+}
+
+// ProcessLogRequestKind defines model for ProcessLogRequest.Kind.
+type ProcessLogRequestKind string
 
 // ProfileLink defines model for ProfileLink.
 type ProfileLink struct {
@@ -1505,6 +1593,19 @@ type CreateSubmissionParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// ListProcessLogParams defines parameters for ListProcessLog.
+type ListProcessLogParams struct {
+	// Cursor Opaque keyset cursor from nextCursor. Never offsets.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// AppendProcessLogParams defines parameters for AppendProcessLog.
+type AppendProcessLogParams struct {
+	// IdempotencyKey Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // JoinTeamParams defines parameters for JoinTeam.
 type JoinTeamParams struct {
 	// IdempotencyKey Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h.
@@ -1579,6 +1680,9 @@ type SubmitSimulationStepJSONRequestBody = SubmitStepRequest
 
 // CreateSubmissionJSONRequestBody defines body for CreateSubmission for application/json ContentType.
 type CreateSubmissionJSONRequestBody = CreateSubmissionRequest
+
+// AppendProcessLogJSONRequestBody defines body for AppendProcessLog for application/json ContentType.
+type AppendProcessLogJSONRequestBody = ProcessLogRequest
 
 // PresignUploadJSONRequestBody defines body for PresignUpload for application/json ContentType.
 type PresignUploadJSONRequestBody = UploadPresignRequest
@@ -1744,6 +1848,12 @@ type ServerInterface interface {
 	// GetSubmission Read one submission.
 	// (GET /v1/submissions/{id})
 	GetSubmission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListProcessLog Read a submission's process log, oldest first.
+	// (GET /v1/submissions/{id}/process-log)
+	ListProcessLog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListProcessLogParams)
+	// AppendProcessLog Append one process-log entry (idempotent by clientId).
+	// (POST /v1/submissions/{id}/process-log)
+	AppendProcessLog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params AppendProcessLogParams)
 	// ResubmitSubmission Send a submission back for review after it needs revision.
 	// (POST /v1/submissions/{id}/resubmit)
 	ResubmitSubmission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -2083,6 +2193,18 @@ func (_ Unimplemented) CreateSubmission(w http.ResponseWriter, r *http.Request, 
 // GetSubmission Read one submission.
 // (GET /v1/submissions/{id})
 func (_ Unimplemented) GetSubmission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListProcessLog Read a submission's process log, oldest first.
+// (GET /v1/submissions/{id}/process-log)
+func (_ Unimplemented) ListProcessLog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListProcessLogParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AppendProcessLog Append one process-log entry (idempotent by clientId).
+// (POST /v1/submissions/{id}/process-log)
+func (_ Unimplemented) AppendProcessLog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params AppendProcessLogParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3836,6 +3958,115 @@ func (siw *ServerInterfaceWrapper) GetSubmission(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListProcessLog operation middleware
+func (siw *ServerInterfaceWrapper) ListProcessLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProcessLogParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProcessLog(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AppendProcessLog operation middleware
+func (siw *ServerInterfaceWrapper) AppendProcessLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AppendProcessLogParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AppendProcessLog(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ResubmitSubmission operation middleware
 func (siw *ServerInterfaceWrapper) ResubmitSubmission(w http.ResponseWriter, r *http.Request) {
 
@@ -4362,6 +4593,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/submissions/{id}/resubmit", wrapper.ResubmitSubmission)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/submissions/{id}/process-log", wrapper.ListProcessLog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/submissions/{id}/process-log", wrapper.AppendProcessLog)
 	})
 
 	return r
@@ -8563,6 +8800,203 @@ func (response GetSubmissiondefaultApplicationProblemPlusJSONResponse) VisitGetS
 	return err
 }
 
+type ListProcessLogRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params ListProcessLogParams
+}
+
+type ListProcessLogResponseObject interface {
+	VisitListProcessLogResponse(w http.ResponseWriter) error
+}
+
+type ListProcessLog200JSONResponse ProcessLogList
+
+func (response ListProcessLog200JSONResponse) VisitListProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProcessLog401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListProcessLog401ApplicationProblemPlusJSONResponse) VisitListProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProcessLog403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProcessLog403ApplicationProblemPlusJSONResponse) VisitListProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProcessLog404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProcessLog404ApplicationProblemPlusJSONResponse) VisitListProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProcessLogdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListProcessLogdefaultApplicationProblemPlusJSONResponse) VisitListProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendProcessLogRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params AppendProcessLogParams
+	Body   *AppendProcessLogJSONRequestBody
+}
+
+type AppendProcessLogResponseObject interface {
+	VisitAppendProcessLogResponse(w http.ResponseWriter) error
+}
+
+type AppendProcessLog201JSONResponse ProcessLogEntry
+
+func (response AppendProcessLog201JSONResponse) VisitAppendProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendProcessLog400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response AppendProcessLog400ApplicationProblemPlusJSONResponse) VisitAppendProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendProcessLog401ApplicationProblemPlusJSONResponse Problem
+
+func (response AppendProcessLog401ApplicationProblemPlusJSONResponse) VisitAppendProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendProcessLog403ApplicationProblemPlusJSONResponse Problem
+
+func (response AppendProcessLog403ApplicationProblemPlusJSONResponse) VisitAppendProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendProcessLog404ApplicationProblemPlusJSONResponse Problem
+
+func (response AppendProcessLog404ApplicationProblemPlusJSONResponse) VisitAppendProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendProcessLog409ApplicationProblemPlusJSONResponse Problem
+
+func (response AppendProcessLog409ApplicationProblemPlusJSONResponse) VisitAppendProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendProcessLogdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AppendProcessLogdefaultApplicationProblemPlusJSONResponse) VisitAppendProcessLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ResubmitSubmissionRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -9292,6 +9726,12 @@ type StrictServerInterface interface {
 	// GetSubmission Read one submission.
 	// (GET /v1/submissions/{id})
 	GetSubmission(ctx context.Context, request GetSubmissionRequestObject) (GetSubmissionResponseObject, error)
+	// ListProcessLog Read a submission's process log, oldest first.
+	// (GET /v1/submissions/{id}/process-log)
+	ListProcessLog(ctx context.Context, request ListProcessLogRequestObject) (ListProcessLogResponseObject, error)
+	// AppendProcessLog Append one process-log entry (idempotent by clientId).
+	// (POST /v1/submissions/{id}/process-log)
+	AppendProcessLog(ctx context.Context, request AppendProcessLogRequestObject) (AppendProcessLogResponseObject, error)
 	// ResubmitSubmission Send a submission back for review after it needs revision.
 	// (POST /v1/submissions/{id}/resubmit)
 	ResubmitSubmission(ctx context.Context, request ResubmitSubmissionRequestObject) (ResubmitSubmissionResponseObject, error)
@@ -10832,6 +11272,67 @@ func (sh *strictHandler) GetSubmission(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSubmissionResponseObject); ok {
 		if err := validResponse.VisitGetSubmissionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProcessLog operation middleware
+func (sh *strictHandler) ListProcessLog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListProcessLogParams) {
+	var request ListProcessLogRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProcessLog(ctx, request.(ListProcessLogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProcessLog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProcessLogResponseObject); ok {
+		if err := validResponse.VisitListProcessLogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AppendProcessLog operation middleware
+func (sh *strictHandler) AppendProcessLog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params AppendProcessLogParams) {
+	var request AppendProcessLogRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body AppendProcessLogJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AppendProcessLog(ctx, request.(AppendProcessLogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AppendProcessLog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AppendProcessLogResponseObject); ok {
+		if err := validResponse.VisitAppendProcessLogResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

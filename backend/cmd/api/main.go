@@ -201,6 +201,7 @@ func run() error {
 		Tx:          txRunner,
 		Submissions: missionStore,
 		Media:       submissionMedia{repo: mediaRepo},
+		ProcessLog:  missionStore,
 		Events:      missionpg.NewEventAppender(),
 		Clock:       clock.System{},
 		IDs:         ids.V7{},
@@ -328,6 +329,9 @@ func isIdempotentWrite(r *http.Request) bool {
 		return true
 	}
 	if r.URL.Path == "/v1/submissions" {
+		return true
+	}
+	if strings.HasSuffix(r.URL.Path, "/process-log") {
 		return true
 	}
 	if strings.HasPrefix(r.URL.Path, "/v1/teams/") && strings.HasSuffix(r.URL.Path, "/join") {
