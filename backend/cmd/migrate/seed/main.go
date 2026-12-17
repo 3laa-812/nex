@@ -1,6 +1,7 @@
 // Command seed loads the development and pilot catalog: tracks, skills, job
-// roles with their skills, one published roadmap per software track and a
-// published rubric (backend design §16, M3-T4).
+// roles with their skills, one published roadmap per software track, published
+// rubrics (backend design §16, M3-T4), one simulation (M5-T4) and the pilot
+// mission set with its rubrics and deliverables (M6-T6).
 //
 // Every statement is idempotent: a second run changes nothing. The command
 // refuses to run when NEX_ENV=production, unless NEX_SEED_ALLOW_PRODUCTION=true.
@@ -266,11 +267,17 @@ func run() error {
 	if err := seedSimulations(ctx, tx); err != nil {
 		return err
 	}
+	if err := seedMissionRubrics(ctx, tx); err != nil {
+		return err
+	}
+	if err := seedMissions(ctx, tx); err != nil {
+		return err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
 	log.Info("catalog seed applied", "tracks", len(tracks), "skills", len(skills), "roles", len(roles),
-		"roadmaps", len(roadmaps), "rubrics", 1)
+		"roadmaps", len(roadmaps), "rubrics", 1+len(missions), "missions", len(missions))
 	return nil
 }
 
