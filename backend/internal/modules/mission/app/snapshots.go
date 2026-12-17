@@ -34,7 +34,7 @@ type SnapshotStore interface {
 // key. A submission that already has one is left alone, so a retried job
 // changes nothing.
 func (s *Service) SnapshotSubmission(ctx context.Context, id uuid.UUID) (bool, error) {
-	if s.opts.Tx == nil || s.opts.Snapshots == nil {
+	if s.opts.Tx == nil || s.opts.Snapshots == nil || s.opts.Archives == nil || s.opts.SnapshotStore == nil {
 		return false, apperr.Wrap(apperr.KindInternal, "internal_error", "snapshots are not configured", nil)
 	}
 	var sub domain.Submission
@@ -52,10 +52,6 @@ func (s *Service) SnapshotSubmission(ctx context.Context, id uuid.UUID) (bool, e
 	if sub.RepoURL == nil || sub.CommitSHA == nil {
 		return false, domain.ErrNoRepository
 	}
-	if s.opts.Archives == nil || s.opts.SnapshotStore == nil {
-		return false, apperr.Wrap(apperr.KindInternal, "internal_error", "snapshot storage is not configured", nil)
-	}
-
 	// The download runs outside a transaction: it is slow and it must not hold
 	// a row lock.
 	body, size, err := s.opts.Archives.Archive(ctx, *sub.RepoURL, *sub.CommitSHA)

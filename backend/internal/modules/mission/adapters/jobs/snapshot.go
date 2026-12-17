@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
@@ -27,6 +28,10 @@ const ConsumerSnapshot = "mission.snapshot"
 
 // submissionCreated is the event this consumer subscribes to.
 const submissionCreated = "submission.created"
+
+// snapshotTimeout bounds one snapshot job. The default River timeout of one
+// minute is too short for a download of up to 100 MB plus its upload.
+const snapshotTimeout = 10 * time.Minute
 
 // SnapshotArgs names the submission to snapshot.
 type SnapshotArgs struct {
@@ -56,6 +61,9 @@ func NewSnapshotWorker(snap Snapshotter, log *slog.Logger) *SnapshotWorker {
 	}
 	return &SnapshotWorker{snap: snap, log: log}
 }
+
+// Timeout implements river.Worker.
+func (*SnapshotWorker) Timeout(*river.Job[SnapshotArgs]) time.Duration { return snapshotTimeout }
 
 // Work implements river.Worker.
 func (w *SnapshotWorker) Work(ctx context.Context, job *river.Job[SnapshotArgs]) error {
