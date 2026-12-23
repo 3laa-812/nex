@@ -2352,6 +2352,114 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /v1/admin/reports:
+    get:
+      tags: [admin]
+      operationId: listAdminReports
+      summary: List moderation reports.
+      description: Admin only. Keyset paginated, newest first.
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema: { type: string, enum: [open, reviewing, actioned, dismissed] }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of reports.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportPage" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/admin/reports/{id}/resolve:
+    post:
+      tags: [admin]
+      operationId: resolveAdminReport
+      summary: Resolve a moderation report.
+      description: Admin only. Audited.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResolveReportRequest" }
+      responses:
+        "200":
+          description: The updated report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/admin/flags:
+    get:
+      tags: [admin]
+      operationId: listAdminFlags
+      summary: List feature flags.
+      description: Admin only.
+      responses:
+        "200":
+          description: All flags.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FlagList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/admin/flags/{key}:
+    put:
+      tags: [admin]
+      operationId: updateAdminFlag
+      summary: Update a feature flag.
+      description: Admin only. Audited.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateFlagRequest" }
+      responses:
+        "200":
+          description: The updated flag.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Flag" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/admin/audit-log:
+    get:
+      tags: [admin]
+      operationId: listAdminAuditLog
+      summary: List audit log entries.
+      description: Admin only.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of audit entries.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditEntryPage" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /v1/rooms/{id}/sessions:
     post:
       tags: [rooms]
@@ -4087,8 +4195,78 @@ components:
         id: { type: string, format: uuid }
         targetType: { type: string, enum: [user, room, message, review, submission] }
         targetId: { type: string, format: uuid }
-        state: { type: string, enum: [open, resolved, dismissed] }
+        state: { type: string, enum: [open, reviewing, actioned, dismissed] }
+        reporterId: { type: string, format: uuid }
+        handledBy: { type: [string, "null"], format: uuid }
+        handledAt: { type: [string, "null"], format: date-time }
         createdAt: { type: string, format: date-time }
+    ResolveReportRequest:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [review, dismiss, suspend_user, close_room] }
+        note: { type: string, maxLength: 2000 }
+    ReportPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Report" } }
+        nextCursor: { type: [string, "null"] }
+    FlagRule:
+      type: object
+      properties:
+        allow: { type: boolean }
+        users: { type: array, items: { type: string } }
+        roles: { type: array, items: { type: string } }
+        orgs: { type: array, items: { type: string } }
+        tracks: { type: array, items: { type: string } }
+        locales: { type: array, items: { type: string } }
+        plans: { type: array, items: { type: string } }
+    Flag:
+      type: object
+      required: [key, kind, enabled, rolloutBps, owner, version, updatedAt]
+      properties:
+        key: { type: string }
+        kind: { type: string, enum: [release, ops, experiment] }
+        enabled: { type: boolean }
+        rolloutBps: { type: integer }
+        rules: { type: array, items: { $ref: "#/components/schemas/FlagRule" } }
+        owner: { type: string }
+        expiresAt: { type: [string, "null"], format: date-time }
+        version: { type: integer }
+        updatedAt: { type: string, format: date-time }
+    FlagList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Flag" } }
+    UpdateFlagRequest:
+      type: object
+      properties:
+        kind: { type: string, enum: [release, ops, experiment] }
+        enabled: { type: boolean }
+        rolloutBps: { type: integer }
+        rules: { type: array, items: { $ref: "#/components/schemas/FlagRule" } }
+        owner: { type: string }
+        expiresAt: { type: [string, "null"], format: date-time }
+    AuditEntry:
+      type: object
+      required: [id, action, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        actorId: { type: [string, "null"], format: uuid }
+        action: { type: string }
+        targetType: { type: [string, "null"] }
+        targetId: { type: [string, "null"], format: uuid }
+        meta: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+    AuditEntryPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
+        nextCursor: { type: [string, "null"] }
+
     RoomSessionState:
       type: string
       enum: [scheduled, running, ended, cancelled]

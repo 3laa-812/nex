@@ -292,6 +292,27 @@ func (s *Service) CloseRoom(ctx context.Context, callerID, roomID uuid.UUID) (do
 	return out, nil
 }
 
+// CloseRoomAdmin closes a room without requiring the caller to be its host.
+// It exists for the admin module, which acts on reports targeting rooms.
+func (s *Service) CloseRoomAdmin(ctx context.Context, roomID uuid.UUID) (domain.Room, error) {
+	var out domain.Room
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		if _, err := s.repo.GetRoom(ctx, tx, roomID); err != nil {
+			return err
+		}
+		room, err := s.repo.CloseRoom(ctx, tx, roomID)
+		if err != nil {
+			return err
+		}
+		out = room
+		return nil
+	})
+	if err != nil {
+		return domain.Room{}, err
+	}
+	return out, err
+}
+
 // LeaveRoom removes a member and frees the seat. The host cannot leave.
 func (s *Service) LeaveRoom(ctx context.Context, userID, roomID uuid.UUID) error {
 	return s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {

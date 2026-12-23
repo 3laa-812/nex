@@ -1695,6 +1695,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List moderation reports.
+         * @description Admin only. Keyset paginated, newest first.
+         */
+        get: operations["listAdminReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/reports/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a moderation report.
+         * @description Admin only. Audited.
+         */
+        post: operations["resolveAdminReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List feature flags.
+         * @description Admin only.
+         */
+        get: operations["listAdminFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/flags/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a feature flag.
+         * @description Admin only. Audited.
+         */
+        put: operations["updateAdminFlag"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List audit log entries.
+         * @description Admin only.
+         */
+        get: operations["listAdminAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{id}/sessions": {
         parameters: {
             query?: never;
@@ -3016,9 +3116,79 @@ export interface components {
             /** Format: uuid */
             targetId: string;
             /** @enum {string} */
-            state: "open" | "resolved" | "dismissed";
+            state: "open" | "reviewing" | "actioned" | "dismissed";
+            /** Format: uuid */
+            reporterId?: string;
+            /** Format: uuid */
+            handledBy?: string | null;
+            /** Format: date-time */
+            handledAt?: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        ResolveReportRequest: {
+            /** @enum {string} */
+            action: "review" | "dismiss" | "suspend_user" | "close_room";
+            note?: string;
+        };
+        ReportPage: {
+            items: components["schemas"]["Report"][];
+            nextCursor?: string | null;
+        };
+        FlagRule: {
+            allow?: boolean;
+            users?: string[];
+            roles?: string[];
+            orgs?: string[];
+            tracks?: string[];
+            locales?: string[];
+            plans?: string[];
+        };
+        Flag: {
+            key: string;
+            /** @enum {string} */
+            kind: "release" | "ops" | "experiment";
+            enabled: boolean;
+            rolloutBps: number;
+            rules?: components["schemas"]["FlagRule"][];
+            owner: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            version: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        FlagList: {
+            items: components["schemas"]["Flag"][];
+        };
+        UpdateFlagRequest: {
+            /** @enum {string} */
+            kind?: "release" | "ops" | "experiment";
+            enabled?: boolean;
+            rolloutBps?: number;
+            rules?: components["schemas"]["FlagRule"][];
+            owner?: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
+        AuditEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            actorId?: string | null;
+            action: string;
+            targetType?: string | null;
+            /** Format: uuid */
+            targetId?: string | null;
+            meta?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AuditEntryPage: {
+            items: components["schemas"]["AuditEntry"][];
+            nextCursor?: string | null;
         };
         /** @enum {string} */
         RoomSessionState: "scheduled" | "running" | "ended" | "cancelled";
@@ -6045,6 +6215,144 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAdminReports: {
+        parameters: {
+            query?: {
+                state?: "open" | "reviewing" | "actioned" | "dismissed";
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of reports. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    resolveAdminReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveReportRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAdminFlags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All flags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlagList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateAdminFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFlagRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated flag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Flag"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAdminAuditLog: {
+        parameters: {
+            query?: {
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of audit entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

@@ -279,6 +279,27 @@ func (e ExchangeRequestProvider) Valid() bool {
 	}
 }
 
+// Defines values for FlagKind.
+const (
+	FlagKindExperiment FlagKind = "experiment"
+	FlagKindOps        FlagKind = "ops"
+	FlagKindRelease    FlagKind = "release"
+)
+
+// Valid indicates whether the value is a known member of the FlagKind enum.
+func (e FlagKind) Valid() bool {
+	switch e {
+	case FlagKindExperiment:
+		return true
+	case FlagKindOps:
+		return true
+	case FlagKindRelease:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Goal.
 const (
 	Explore           Goal = "explore"
@@ -608,19 +629,22 @@ func (e PublicSkillConfidence) Valid() bool {
 
 // Defines values for ReportState.
 const (
+	ReportStateActioned  ReportState = "actioned"
 	ReportStateDismissed ReportState = "dismissed"
 	ReportStateOpen      ReportState = "open"
-	ReportStateResolved  ReportState = "resolved"
+	ReportStateReviewing ReportState = "reviewing"
 )
 
 // Valid indicates whether the value is a known member of the ReportState enum.
 func (e ReportState) Valid() bool {
 	switch e {
+	case ReportStateActioned:
+		return true
 	case ReportStateDismissed:
 		return true
 	case ReportStateOpen:
 		return true
-	case ReportStateResolved:
+	case ReportStateReviewing:
 		return true
 	default:
 		return false
@@ -648,6 +672,30 @@ func (e ReportTargetType) Valid() bool {
 	case ReportTargetTypeSubmission:
 		return true
 	case ReportTargetTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResolveReportRequestAction.
+const (
+	ResolveReportRequestActionCloseRoom   ResolveReportRequestAction = "close_room"
+	ResolveReportRequestActionDismiss     ResolveReportRequestAction = "dismiss"
+	ResolveReportRequestActionReview      ResolveReportRequestAction = "review"
+	ResolveReportRequestActionSuspendUser ResolveReportRequestAction = "suspend_user"
+)
+
+// Valid indicates whether the value is a known member of the ResolveReportRequestAction enum.
+func (e ResolveReportRequestAction) Valid() bool {
+	switch e {
+	case ResolveReportRequestActionCloseRoom:
+		return true
+	case ResolveReportRequestActionDismiss:
+		return true
+	case ResolveReportRequestActionReview:
+		return true
+	case ResolveReportRequestActionSuspendUser:
 		return true
 	default:
 		return false
@@ -1122,6 +1170,27 @@ func (e TrackFamily) Valid() bool {
 	}
 }
 
+// Defines values for UpdateFlagRequestKind.
+const (
+	UpdateFlagRequestKindExperiment UpdateFlagRequestKind = "experiment"
+	UpdateFlagRequestKindOps        UpdateFlagRequestKind = "ops"
+	UpdateFlagRequestKindRelease    UpdateFlagRequestKind = "release"
+)
+
+// Valid indicates whether the value is a known member of the UpdateFlagRequestKind enum.
+func (e UpdateFlagRequestKind) Valid() bool {
+	switch e {
+	case UpdateFlagRequestKindExperiment:
+		return true
+	case UpdateFlagRequestKindOps:
+		return true
+	case UpdateFlagRequestKindRelease:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UploadPresignRequestKind.
 const (
 	Attachment      UploadPresignRequestKind = "attachment"
@@ -1179,6 +1248,30 @@ func (e ListMentorApplicationsParamsState) Valid() bool {
 	case ListMentorApplicationsParamsStateRejected:
 		return true
 	case ListMentorApplicationsParamsStateSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAdminReportsParamsState.
+const (
+	ListAdminReportsParamsStateActioned  ListAdminReportsParamsState = "actioned"
+	ListAdminReportsParamsStateDismissed ListAdminReportsParamsState = "dismissed"
+	ListAdminReportsParamsStateOpen      ListAdminReportsParamsState = "open"
+	ListAdminReportsParamsStateReviewing ListAdminReportsParamsState = "reviewing"
+)
+
+// Valid indicates whether the value is a known member of the ListAdminReportsParamsState enum.
+func (e ListAdminReportsParamsState) Valid() bool {
+	switch e {
+	case ListAdminReportsParamsStateActioned:
+		return true
+	case ListAdminReportsParamsStateDismissed:
+		return true
+	case ListAdminReportsParamsStateOpen:
+		return true
+	case ListAdminReportsParamsStateReviewing:
 		return true
 	default:
 		return false
@@ -1295,6 +1388,23 @@ type AdvisorRequest struct {
 
 // ApplicationState defines model for ApplicationState.
 type ApplicationState string
+
+// AuditEntry defines model for AuditEntry.
+type AuditEntry struct {
+	Action     string                                `json:"action"`
+	ActorId    nullable.Nullable[openapi_types.UUID] `json:"actorId,omitempty"`
+	CreatedAt  time.Time                             `json:"createdAt"`
+	Id         openapi_types.UUID                    `json:"id"`
+	Meta       *map[string]any                       `json:"meta,omitempty"`
+	TargetId   nullable.Nullable[openapi_types.UUID] `json:"targetId,omitempty"`
+	TargetType nullable.Nullable[string]             `json:"targetType,omitempty"`
+}
+
+// AuditEntryPage defines model for AuditEntryPage.
+type AuditEntryPage struct {
+	Items      []AuditEntry              `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor,omitempty"`
+}
 
 // AvailabilityResponse defines model for AvailabilityResponse.
 type AvailabilityResponse struct {
@@ -1550,6 +1660,38 @@ type Feedback struct {
 	CreatedAt   time.Time          `json:"createdAt"`
 	Rating      int                `json:"rating"`
 	WouldRebook *bool              `json:"wouldRebook,omitempty"`
+}
+
+// Flag defines model for Flag.
+type Flag struct {
+	Enabled    bool                         `json:"enabled"`
+	ExpiresAt  nullable.Nullable[time.Time] `json:"expiresAt,omitempty"`
+	Key        string                       `json:"key"`
+	Kind       FlagKind                     `json:"kind"`
+	Owner      string                       `json:"owner"`
+	RolloutBps int                          `json:"rolloutBps"`
+	Rules      *[]FlagRule                  `json:"rules,omitempty"`
+	UpdatedAt  time.Time                    `json:"updatedAt"`
+	Version    int                          `json:"version"`
+}
+
+// FlagKind defines model for Flag.Kind.
+type FlagKind string
+
+// FlagList defines model for FlagList.
+type FlagList struct {
+	Items []Flag `json:"items"`
+}
+
+// FlagRule defines model for FlagRule.
+type FlagRule struct {
+	Allow   *bool     `json:"allow,omitempty"`
+	Locales *[]string `json:"locales,omitempty"`
+	Orgs    *[]string `json:"orgs,omitempty"`
+	Plans   *[]string `json:"plans,omitempty"`
+	Roles   *[]string `json:"roles,omitempty"`
+	Tracks  *[]string `json:"tracks,omitempty"`
+	Users   *[]string `json:"users,omitempty"`
 }
 
 // GapItem defines model for GapItem.
@@ -1969,11 +2111,14 @@ type RejectRequest struct {
 
 // Report defines model for Report.
 type Report struct {
-	CreatedAt  time.Time          `json:"createdAt"`
-	Id         openapi_types.UUID `json:"id"`
-	State      ReportState        `json:"state"`
-	TargetId   openapi_types.UUID `json:"targetId"`
-	TargetType ReportTargetType   `json:"targetType"`
+	CreatedAt  time.Time                             `json:"createdAt"`
+	HandledAt  nullable.Nullable[time.Time]          `json:"handledAt,omitempty"`
+	HandledBy  nullable.Nullable[openapi_types.UUID] `json:"handledBy,omitempty"`
+	Id         openapi_types.UUID                    `json:"id"`
+	ReporterId *openapi_types.UUID                   `json:"reporterId,omitempty"`
+	State      ReportState                           `json:"state"`
+	TargetId   openapi_types.UUID                    `json:"targetId"`
+	TargetType ReportTargetType                      `json:"targetType"`
 }
 
 // ReportState defines model for Report.State.
@@ -1981,6 +2126,21 @@ type ReportState string
 
 // ReportTargetType defines model for Report.TargetType.
 type ReportTargetType string
+
+// ReportPage defines model for ReportPage.
+type ReportPage struct {
+	Items      []Report                  `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor,omitempty"`
+}
+
+// ResolveReportRequest defines model for ResolveReportRequest.
+type ResolveReportRequest struct {
+	Action ResolveReportRequestAction `json:"action"`
+	Note   *string                    `json:"note,omitempty"`
+}
+
+// ResolveReportRequestAction defines model for ResolveReportRequest.Action.
+type ResolveReportRequestAction string
 
 // ReviewInput defines model for ReviewInput.
 type ReviewInput struct {
@@ -2748,6 +2908,19 @@ type TrackList struct {
 	Items []Track `json:"items"`
 }
 
+// UpdateFlagRequest defines model for UpdateFlagRequest.
+type UpdateFlagRequest struct {
+	Enabled    *bool                        `json:"enabled,omitempty"`
+	ExpiresAt  nullable.Nullable[time.Time] `json:"expiresAt,omitempty"`
+	Kind       *UpdateFlagRequestKind       `json:"kind,omitempty"`
+	Owner      *string                      `json:"owner,omitempty"`
+	RolloutBps *int                         `json:"rolloutBps,omitempty"`
+	Rules      *[]FlagRule                  `json:"rules,omitempty"`
+}
+
+// UpdateFlagRequestKind defines model for UpdateFlagRequest.Kind.
+type UpdateFlagRequestKind string
+
 // UpdateMeRequest defines model for UpdateMeRequest.
 type UpdateMeRequest struct {
 	DisplayName *string `json:"displayName,omitempty"`
@@ -2810,6 +2983,13 @@ type IfMatch = string
 // Limit defines model for Limit.
 type Limit = int
 
+// ListAdminAuditLogParams defines parameters for ListAdminAuditLog.
+type ListAdminAuditLogParams struct {
+	// Cursor Opaque keyset cursor from nextCursor. Never offsets.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListMentorApplicationsParams defines parameters for ListMentorApplications.
 type ListMentorApplicationsParams struct {
 	State *ListMentorApplicationsParamsState `form:"state,omitempty" json:"state,omitempty"`
@@ -2821,6 +3001,18 @@ type ListMentorApplicationsParams struct {
 
 // ListMentorApplicationsParamsState defines parameters for ListMentorApplications.
 type ListMentorApplicationsParamsState string
+
+// ListAdminReportsParams defines parameters for ListAdminReports.
+type ListAdminReportsParams struct {
+	State *ListAdminReportsParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Cursor Opaque keyset cursor from nextCursor. Never offsets.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListAdminReportsParamsState defines parameters for ListAdminReports.
+type ListAdminReportsParamsState string
 
 // ListAdminRoadmapsParams defines parameters for ListAdminRoadmaps.
 type ListAdminRoadmapsParams struct {
@@ -3064,8 +3256,14 @@ type CompleteUploadParams struct {
 // PatchActionItemJSONRequestBody defines body for PatchActionItem for application/json ContentType.
 type PatchActionItemJSONRequestBody = PatchActionItemRequest
 
+// UpdateAdminFlagJSONRequestBody defines body for UpdateAdminFlag for application/json ContentType.
+type UpdateAdminFlagJSONRequestBody = UpdateFlagRequest
+
 // RejectMentorApplicationJSONRequestBody defines body for RejectMentorApplication for application/json ContentType.
 type RejectMentorApplicationJSONRequestBody = RejectRequest
+
+// ResolveAdminReportJSONRequestBody defines body for ResolveAdminReport for application/json ContentType.
+type ResolveAdminReportJSONRequestBody = ResolveReportRequest
 
 // CreateRoadmapJSONRequestBody defines body for CreateRoadmap for application/json ContentType.
 type CreateRoadmapJSONRequestBody = RoadmapInput
@@ -3198,6 +3396,15 @@ type ServerInterface interface {
 	// PatchActionItem Update an action item.
 	// (PATCH /v1/action-items/{id})
 	PatchActionItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListAdminAuditLog List audit log entries.
+	// (GET /v1/admin/audit-log)
+	ListAdminAuditLog(w http.ResponseWriter, r *http.Request, params ListAdminAuditLogParams)
+	// ListAdminFlags List feature flags.
+	// (GET /v1/admin/flags)
+	ListAdminFlags(w http.ResponseWriter, r *http.Request)
+	// UpdateAdminFlag Update a feature flag.
+	// (PUT /v1/admin/flags/{key})
+	UpdateAdminFlag(w http.ResponseWriter, r *http.Request, key string)
 	// ListMentorApplications The mentor application review queue.
 	// (GET /v1/admin/mentor-applications)
 	ListMentorApplications(w http.ResponseWriter, r *http.Request, params ListMentorApplicationsParams)
@@ -3207,6 +3414,12 @@ type ServerInterface interface {
 	// RejectMentorApplication Reject a mentor application.
 	// (POST /v1/admin/mentor-applications/{id}/reject)
 	RejectMentorApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListAdminReports List moderation reports.
+	// (GET /v1/admin/reports)
+	ListAdminReports(w http.ResponseWriter, r *http.Request, params ListAdminReportsParams)
+	// ResolveAdminReport Resolve a moderation report.
+	// (POST /v1/admin/reports/{id}/resolve)
+	ResolveAdminReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListAdminRoadmaps Working copies of every roadmap.
 	// (GET /v1/admin/roadmaps)
 	ListAdminRoadmaps(w http.ResponseWriter, r *http.Request, params ListAdminRoadmapsParams)
@@ -3540,6 +3753,24 @@ func (_ Unimplemented) PatchActionItem(w http.ResponseWriter, r *http.Request, i
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAdminAuditLog List audit log entries.
+// (GET /v1/admin/audit-log)
+func (_ Unimplemented) ListAdminAuditLog(w http.ResponseWriter, r *http.Request, params ListAdminAuditLogParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAdminFlags List feature flags.
+// (GET /v1/admin/flags)
+func (_ Unimplemented) ListAdminFlags(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAdminFlag Update a feature flag.
+// (PUT /v1/admin/flags/{key})
+func (_ Unimplemented) UpdateAdminFlag(w http.ResponseWriter, r *http.Request, key string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMentorApplications The mentor application review queue.
 // (GET /v1/admin/mentor-applications)
 func (_ Unimplemented) ListMentorApplications(w http.ResponseWriter, r *http.Request, params ListMentorApplicationsParams) {
@@ -3555,6 +3786,18 @@ func (_ Unimplemented) ApproveMentorApplication(w http.ResponseWriter, r *http.R
 // RejectMentorApplication Reject a mentor application.
 // (POST /v1/admin/mentor-applications/{id}/reject)
 func (_ Unimplemented) RejectMentorApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAdminReports List moderation reports.
+// (GET /v1/admin/reports)
+func (_ Unimplemented) ListAdminReports(w http.ResponseWriter, r *http.Request, params ListAdminReportsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResolveAdminReport Resolve a moderation report.
+// (POST /v1/admin/reports/{id}/resolve)
+func (_ Unimplemented) ResolveAdminReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4247,6 +4490,92 @@ func (siw *ServerInterfaceWrapper) PatchActionItem(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListAdminAuditLog operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminAuditLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminAuditLogParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminAuditLog(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminFlags operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminFlags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminFlags(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAdminFlag operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAdminFlag(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAdminFlag(w, r, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMentorApplications operation middleware
 func (siw *ServerInterfaceWrapper) ListMentorApplications(w http.ResponseWriter, r *http.Request) {
 
@@ -4349,6 +4678,91 @@ func (siw *ServerInterfaceWrapper) RejectMentorApplication(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RejectMentorApplication(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminReports operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminReports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminReportsParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminReports(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResolveAdminReport operation middleware
+func (siw *ServerInterfaceWrapper) ResolveAdminReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResolveAdminReport(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8050,6 +8464,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/reports", wrapper.CreateReport)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/admin/reports", wrapper.ListAdminReports)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/reports/{id}/resolve", wrapper.ResolveAdminReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/admin/flags", wrapper.ListAdminFlags)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/admin/flags/{key}", wrapper.UpdateAdminFlag)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/admin/audit-log", wrapper.ListAdminAuditLog)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/rooms/{id}/sessions", wrapper.ScheduleRoomSession)
 	})
 	r.Group(func(r chi.Router) {
@@ -8237,6 +8666,227 @@ type PatchActionItemdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response PatchActionItemdefaultApplicationProblemPlusJSONResponse) VisitPatchActionItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAuditLogRequestObject struct {
+	Params ListAdminAuditLogParams
+}
+
+type ListAdminAuditLogResponseObject interface {
+	VisitListAdminAuditLogResponse(w http.ResponseWriter) error
+}
+
+type ListAdminAuditLog200JSONResponse AuditEntryPage
+
+func (response ListAdminAuditLog200JSONResponse) VisitListAdminAuditLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAuditLog401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAdminAuditLog401ApplicationProblemPlusJSONResponse) VisitListAdminAuditLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAuditLog403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAdminAuditLog403ApplicationProblemPlusJSONResponse) VisitListAdminAuditLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAuditLogdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAdminAuditLogdefaultApplicationProblemPlusJSONResponse) VisitListAdminAuditLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminFlagsRequestObject struct {
+}
+
+type ListAdminFlagsResponseObject interface {
+	VisitListAdminFlagsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminFlags200JSONResponse FlagList
+
+func (response ListAdminFlags200JSONResponse) VisitListAdminFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminFlags401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAdminFlags401ApplicationProblemPlusJSONResponse) VisitListAdminFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminFlags403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAdminFlags403ApplicationProblemPlusJSONResponse) VisitListAdminFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminFlagsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAdminFlagsdefaultApplicationProblemPlusJSONResponse) VisitListAdminFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminFlagRequestObject struct {
+	Key  string `json:"key"`
+	Body *UpdateAdminFlagJSONRequestBody
+}
+
+type UpdateAdminFlagResponseObject interface {
+	VisitUpdateAdminFlagResponse(w http.ResponseWriter) error
+}
+
+type UpdateAdminFlag200JSONResponse Flag
+
+func (response UpdateAdminFlag200JSONResponse) VisitUpdateAdminFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminFlag401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAdminFlag401ApplicationProblemPlusJSONResponse) VisitUpdateAdminFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminFlag403ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAdminFlag403ApplicationProblemPlusJSONResponse) VisitUpdateAdminFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminFlag404ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAdminFlag404ApplicationProblemPlusJSONResponse) VisitUpdateAdminFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminFlagdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateAdminFlagdefaultApplicationProblemPlusJSONResponse) VisitUpdateAdminFlagResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -8529,6 +9179,159 @@ type RejectMentorApplicationdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response RejectMentorApplicationdefaultApplicationProblemPlusJSONResponse) VisitRejectMentorApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminReportsRequestObject struct {
+	Params ListAdminReportsParams
+}
+
+type ListAdminReportsResponseObject interface {
+	VisitListAdminReportsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminReports200JSONResponse ReportPage
+
+func (response ListAdminReports200JSONResponse) VisitListAdminReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminReports401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAdminReports401ApplicationProblemPlusJSONResponse) VisitListAdminReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminReports403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAdminReports403ApplicationProblemPlusJSONResponse) VisitListAdminReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminReportsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAdminReportsdefaultApplicationProblemPlusJSONResponse) VisitListAdminReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAdminReportRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *ResolveAdminReportJSONRequestBody
+}
+
+type ResolveAdminReportResponseObject interface {
+	VisitResolveAdminReportResponse(w http.ResponseWriter) error
+}
+
+type ResolveAdminReport200JSONResponse Report
+
+func (response ResolveAdminReport200JSONResponse) VisitResolveAdminReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAdminReport401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ResolveAdminReport401ApplicationProblemPlusJSONResponse) VisitResolveAdminReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAdminReport403ApplicationProblemPlusJSONResponse Problem
+
+func (response ResolveAdminReport403ApplicationProblemPlusJSONResponse) VisitResolveAdminReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAdminReport404ApplicationProblemPlusJSONResponse Problem
+
+func (response ResolveAdminReport404ApplicationProblemPlusJSONResponse) VisitResolveAdminReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAdminReportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ResolveAdminReportdefaultApplicationProblemPlusJSONResponse) VisitResolveAdminReportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -16988,6 +17791,15 @@ type StrictServerInterface interface {
 	// PatchActionItem Update an action item.
 	// (PATCH /v1/action-items/{id})
 	PatchActionItem(ctx context.Context, request PatchActionItemRequestObject) (PatchActionItemResponseObject, error)
+	// ListAdminAuditLog List audit log entries.
+	// (GET /v1/admin/audit-log)
+	ListAdminAuditLog(ctx context.Context, request ListAdminAuditLogRequestObject) (ListAdminAuditLogResponseObject, error)
+	// ListAdminFlags List feature flags.
+	// (GET /v1/admin/flags)
+	ListAdminFlags(ctx context.Context, request ListAdminFlagsRequestObject) (ListAdminFlagsResponseObject, error)
+	// UpdateAdminFlag Update a feature flag.
+	// (PUT /v1/admin/flags/{key})
+	UpdateAdminFlag(ctx context.Context, request UpdateAdminFlagRequestObject) (UpdateAdminFlagResponseObject, error)
 	// ListMentorApplications The mentor application review queue.
 	// (GET /v1/admin/mentor-applications)
 	ListMentorApplications(ctx context.Context, request ListMentorApplicationsRequestObject) (ListMentorApplicationsResponseObject, error)
@@ -16997,6 +17809,12 @@ type StrictServerInterface interface {
 	// RejectMentorApplication Reject a mentor application.
 	// (POST /v1/admin/mentor-applications/{id}/reject)
 	RejectMentorApplication(ctx context.Context, request RejectMentorApplicationRequestObject) (RejectMentorApplicationResponseObject, error)
+	// ListAdminReports List moderation reports.
+	// (GET /v1/admin/reports)
+	ListAdminReports(ctx context.Context, request ListAdminReportsRequestObject) (ListAdminReportsResponseObject, error)
+	// ResolveAdminReport Resolve a moderation report.
+	// (POST /v1/admin/reports/{id}/resolve)
+	ResolveAdminReport(ctx context.Context, request ResolveAdminReportRequestObject) (ResolveAdminReportResponseObject, error)
 	// ListAdminRoadmaps Working copies of every roadmap.
 	// (GET /v1/admin/roadmaps)
 	ListAdminRoadmaps(ctx context.Context, request ListAdminRoadmapsRequestObject) (ListAdminRoadmapsResponseObject, error)
@@ -17452,6 +18270,89 @@ func (sh *strictHandler) PatchActionItem(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// ListAdminAuditLog operation middleware
+func (sh *strictHandler) ListAdminAuditLog(w http.ResponseWriter, r *http.Request, params ListAdminAuditLogParams) {
+	var request ListAdminAuditLogRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminAuditLog(ctx, request.(ListAdminAuditLogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminAuditLog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminAuditLogResponseObject); ok {
+		if err := validResponse.VisitListAdminAuditLogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminFlags operation middleware
+func (sh *strictHandler) ListAdminFlags(w http.ResponseWriter, r *http.Request) {
+	var request ListAdminFlagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminFlags(ctx, request.(ListAdminFlagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminFlags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminFlagsResponseObject); ok {
+		if err := validResponse.VisitListAdminFlagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAdminFlag operation middleware
+func (sh *strictHandler) UpdateAdminFlag(w http.ResponseWriter, r *http.Request, key string) {
+	var request UpdateAdminFlagRequestObject
+
+	request.Key = key
+
+	var body UpdateAdminFlagJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAdminFlag(ctx, request.(UpdateAdminFlagRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAdminFlag")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAdminFlagResponseObject); ok {
+		if err := validResponse.VisitUpdateAdminFlagResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListMentorApplications operation middleware
 func (sh *strictHandler) ListMentorApplications(w http.ResponseWriter, r *http.Request, params ListMentorApplicationsParams) {
 	var request ListMentorApplicationsRequestObject
@@ -17530,6 +18431,65 @@ func (sh *strictHandler) RejectMentorApplication(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RejectMentorApplicationResponseObject); ok {
 		if err := validResponse.VisitRejectMentorApplicationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminReports operation middleware
+func (sh *strictHandler) ListAdminReports(w http.ResponseWriter, r *http.Request, params ListAdminReportsParams) {
+	var request ListAdminReportsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminReports(ctx, request.(ListAdminReportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminReports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminReportsResponseObject); ok {
+		if err := validResponse.VisitListAdminReportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResolveAdminReport operation middleware
+func (sh *strictHandler) ResolveAdminReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ResolveAdminReportRequestObject
+
+	request.Id = id
+
+	var body ResolveAdminReportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResolveAdminReport(ctx, request.(ResolveAdminReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResolveAdminReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResolveAdminReportResponseObject); ok {
+		if err := validResponse.VisitResolveAdminReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

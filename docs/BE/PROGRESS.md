@@ -103,9 +103,9 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (merged, `make check` green).
 - [ ] M12-T3 query endpoints
 
 ## M13 Admin and moderation
-- [ ] M13-T1 reports and queue
-- [ ] M13-T2 flags admin and kill switches
-- [ ] M13-T3 read-only mode
+- [x] M13-T1 reports and queue
+- [x] M13-T2 flags admin and kill switches
+- [x] M13-T3 read-only mode
 
 ## M14 Hardening and release gate
 - [ ] M14-T1 load tests

@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"crypto/ed25519"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,8 +16,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/redis/go-redis/v9"
 
+	adminhttp "github.com/3laa-812/nex/backend/internal/modules/admin/adapters/http"
+	adminpg "github.com/3laa-812/nex/backend/internal/modules/admin/adapters/postgres"
+	adminapp "github.com/3laa-812/nex/backend/internal/modules/admin/app"
 	cataloghttp "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/http"
 	catalogpg "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/postgres"
 	catalogapp "github.com/3laa-812/nex/backend/internal/modules/catalog/app"
@@ -56,10 +61,12 @@ import (
 	"github.com/3laa-812/nex/backend/internal/platform/api"
 	apigen "github.com/3laa-812/nex/backend/internal/platform/api/gen"
 	"github.com/3laa-812/nex/backend/internal/platform/apperr"
+	"github.com/3laa-812/nex/backend/internal/platform/audit"
 	"github.com/3laa-812/nex/backend/internal/platform/auth"
 	"github.com/3laa-812/nex/backend/internal/platform/clock"
 	"github.com/3laa-812/nex/backend/internal/platform/config"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
+	platformdb "github.com/3laa-812/nex/backend/internal/platform/db/gen"
 	"github.com/3laa-812/nex/backend/internal/platform/events"
 	"github.com/3laa-812/nex/backend/internal/platform/flags"
 	"github.com/3laa-812/nex/backend/internal/platform/httpx"
@@ -262,6 +269,22 @@ func run() error {
 	})
 	roomsHandler := roomshttp.New(log, roomsSvc)
 
+	adminStore := adminpg.New()
+	adminSvc := adminapp.NewService(adminapp.Deps{
+		Tx:          txRunner,
+		Reports:     adminStore.Reports,
+		Identity:    adminIdentityAdapter{svc: idSvc},
+		Rooms:       adminRoomAdapter{svc: roomsSvc},
+		Flags:       flags.NewPostgres(pool),
+		FlagWriter:  flags.NewPostgres(pool),
+		FlagManager: flagManager,
+		Audit:       audit.NewAppender(),
+		AuditReader: adminAuditReader{},
+		Clock:       clock.System{},
+		IDs:         ids.V7{},
+	})
+	adminHandler := adminhttp.New(log, adminSvc)
+
 	// Verify: reviewer settings, capacity and assignment. The mission adapter
 	// below reads the review-facing submission facts through the mission app
 	// API, never its schema.
@@ -335,12 +358,12 @@ func run() error {
 	idemStore := idempotency.NewStore(pool, 0)
 	return procrun.Notify(log, ready, cfg.ShutdownTimeout, func(ctx context.Context) error {
 		_ = flagManager.Start(ctx)
-		srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler, catalogHandler, learningHandler, simHandler, missionHandler, evidenceHandler, verifyHandler, mentoringHandler, roomsHandler, mediaHandler, idemStore))
+		srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler, catalogHandler, learningHandler, simHandler, missionHandler, evidenceHandler, verifyHandler, mentoringHandler, roomsHandler, mediaHandler, idemStore, flagManager, adminHandler))
 		return httpx.Serve(ctx, log, srv, ready, cfg.ShutdownTimeout)
 	})
 }
 
-func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler, catalogHandler *cataloghttp.Handler, learningHandler *learninghttp.Handler, simHandler *simhttp.Handler, missionHandler *missionhttp.Handler, evidenceHandler *evidencehttp.Handler, verifyHandler *verifyhttp.Handler, mentoringHandler *mentoringhttp.Handler, roomsHandler *roomshttp.Handler, mediaHandler *mediaplatform.Handler, idem *idempotency.Store) http.Handler {
+func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler, catalogHandler *cataloghttp.Handler, learningHandler *learninghttp.Handler, simHandler *simhttp.Handler, missionHandler *missionhttp.Handler, evidenceHandler *evidencehttp.Handler, verifyHandler *verifyhttp.Handler, mentoringHandler *mentoringhttp.Handler, roomsHandler *roomshttp.Handler, mediaHandler *mediaplatform.Handler, idem *idempotency.Store, flagManager *flags.Manager, adminHandler *adminhttp.Handler) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(httpx.Recoverer(log))
@@ -374,6 +397,22 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 				return
 			}
 			authMW(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				// Read-only mode: block writes for non-admins. Admins can still
+				// toggle the flag off.
+				if flagManager != nil {
+					p, _ := auth.PrincipalFrom(r.Context())
+					if !p.HasAny("admin") && flagManager.Bool(r.Context(), "api.read_only", flags.Subject{}, false) {
+						switch r.Method {
+						case http.MethodGet, http.MethodHead, http.MethodOptions:
+						default:
+							detail := "read only mode"
+							w.Header().Set("Content-Type", "application/problem+json")
+							w.WriteHeader(http.StatusServiceUnavailable)
+							_, _ = w.Write([]byte(`{"type":"about:blank","title":"Service Unavailable","status":503,"code":"read_only_mode","detail":"` + detail + `"}`))
+							return
+						}
+					}
+				}
 				if isReviewerOnly(r) {
 					reviewerMW(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 						if idemMW != nil && isIdempotentWrite(r) {
@@ -415,6 +454,7 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 	srv.SetVerify(verifyHandler)
 	srv.SetMentoring(mentoringHandler)
 	srv.SetRooms(roomsHandler)
+	srv.SetAdmin(adminHandler)
 	if mediaHandler != nil {
 		srv.SetUploads(mediaHandler)
 	}
@@ -964,6 +1004,61 @@ func (t roomTicketIssuer) IssueRoomTicket(ctx context.Context, userID, roomID uu
 		return "", time.Time{}, err
 	}
 	return ticket.Value, ticket.ExpiresAt, nil
+}
+
+// adminIdentityAdapter adapts identity to admin's IdentityPort.
+type adminIdentityAdapter struct{ svc *identityapp.Service }
+
+func (a adminIdentityAdapter) SuspendUser(ctx context.Context, userID uuid.UUID) error {
+	return a.svc.SuspendUser(ctx, userID)
+}
+
+// adminRoomAdapter adapts rooms to admin's RoomPort.
+type adminRoomAdapter struct{ svc *roomsapp.Service }
+
+func (a adminRoomAdapter) CloseRoom(ctx context.Context, roomID uuid.UUID) error {
+	_, err := a.svc.CloseRoomAdmin(ctx, roomID)
+	return err
+}
+
+// adminAuditReader reads platform.audit_log for the admin module.
+type adminAuditReader struct{}
+
+func (adminAuditReader) List(ctx context.Context, tx db.Tx, limit int, cursorCreated *time.Time, cursorID *uuid.UUID) ([]audit.Entry, error) {
+	params := platformdb.ListAuditEntriesParams{Limit: int32(limit)} // #nosec G115 -- limit is bounded by httpx
+	if cursorCreated != nil {
+		params.CursorCreated = pgtype.Timestamptz{Time: cursorCreated.UTC(), Valid: true}
+	}
+	params.CursorID = cursorID
+	rows, err := platformdb.New(tx).ListAuditEntries(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]audit.Entry, 0, len(rows))
+	for _, r := range rows {
+		e := audit.Entry{
+			ID:     r.ID,
+			Action: r.Action,
+			TargetType: func() string {
+				if r.TargetType != nil {
+					return *r.TargetType
+				}
+				return ""
+			}(),
+			TargetID:  r.TargetID,
+			CreatedAt: r.CreatedAt.UTC(),
+			Meta:      map[string]any{},
+		}
+		if r.ActorID != nil {
+			a := *r.ActorID
+			e.ActorID = &a
+		}
+		if len(r.Meta) > 0 {
+			_ = json.Unmarshal(r.Meta, &e.Meta)
+		}
+		out = append(out, e)
+	}
+	return out, nil
 }
 
 // ticketAdapter adapts the platform wsticket issuer to the identity port.

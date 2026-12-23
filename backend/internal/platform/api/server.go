@@ -100,6 +100,7 @@ type Server struct {
 	verify    Verify
 	mentoring Mentoring
 	rooms     Rooms
+	admin     Admin
 }
 
 // Rooms is the rooms module HTTP adapter.
@@ -113,7 +114,6 @@ type Rooms interface {
 	LeaveRoom(context.Context, apigen.LeaveRoomRequestObject) (apigen.LeaveRoomResponseObject, error)
 	MuteRoomMember(context.Context, apigen.MuteRoomMemberRequestObject) (apigen.MuteRoomMemberResponseObject, error)
 	RemoveRoomMember(context.Context, apigen.RemoveRoomMemberRequestObject) (apigen.RemoveRoomMemberResponseObject, error)
-	CreateReport(context.Context, apigen.CreateReportRequestObject) (apigen.CreateReportResponseObject, error)
 	ScheduleRoomSession(context.Context, apigen.ScheduleRoomSessionRequestObject) (apigen.ScheduleRoomSessionResponseObject, error)
 	StartRoomSession(context.Context, apigen.StartRoomSessionRequestObject) (apigen.StartRoomSessionResponseObject, error)
 	EndRoomSession(context.Context, apigen.EndRoomSessionRequestObject) (apigen.EndRoomSessionResponseObject, error)
@@ -161,6 +161,16 @@ type Evidence interface {
 type Uploads interface {
 	PresignUpload(context.Context, apigen.PresignUploadRequestObject) (apigen.PresignUploadResponseObject, error)
 	CompleteUpload(context.Context, apigen.CompleteUploadRequestObject) (apigen.CompleteUploadResponseObject, error)
+}
+
+// Admin is the admin module HTTP adapter.
+type Admin interface {
+	CreateReport(context.Context, apigen.CreateReportRequestObject) (apigen.CreateReportResponseObject, error)
+	ListAdminReports(context.Context, apigen.ListAdminReportsRequestObject) (apigen.ListAdminReportsResponseObject, error)
+	ResolveAdminReport(context.Context, apigen.ResolveAdminReportRequestObject) (apigen.ResolveAdminReportResponseObject, error)
+	ListAdminFlags(context.Context, apigen.ListAdminFlagsRequestObject) (apigen.ListAdminFlagsResponseObject, error)
+	UpdateAdminFlag(context.Context, apigen.UpdateAdminFlagRequestObject) (apigen.UpdateAdminFlagResponseObject, error)
+	ListAdminAuditLog(context.Context, apigen.ListAdminAuditLogRequestObject) (apigen.ListAdminAuditLogResponseObject, error)
 }
 
 // NewServer builds the platform ops handlers. jwks may be nil until auth keys
@@ -289,6 +299,9 @@ func (s *Server) SetMentoring(v Mentoring) { s.mentoring = v }
 // SetRooms mounts the rooms HTTP adapter.
 func (s *Server) SetRooms(v Rooms) { s.rooms = v }
 
+// SetAdmin mounts the admin HTTP adapter.
+func (s *Server) SetAdmin(v Admin) { s.admin = v }
+
 // ListRooms delegates to the rooms handler when mounted.
 func (s *Server) ListRooms(ctx context.Context, r apigen.ListRoomsRequestObject) (apigen.ListRoomsResponseObject, error) {
 	if s.rooms == nil {
@@ -361,12 +374,52 @@ func (s *Server) RemoveRoomMember(ctx context.Context, r apigen.RemoveRoomMember
 	return s.rooms.RemoveRoomMember(ctx, r)
 }
 
-// CreateReport delegates to the rooms handler when mounted.
+// CreateReport delegates to the admin handler when mounted.
 func (s *Server) CreateReport(ctx context.Context, r apigen.CreateReportRequestObject) (apigen.CreateReportResponseObject, error) {
-	if s.rooms == nil {
-		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	if s.admin == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "admin is not mounted", nil)
 	}
-	return s.rooms.CreateReport(ctx, r)
+	return s.admin.CreateReport(ctx, r)
+}
+
+// ListAdminReports delegates to the admin handler when mounted.
+func (s *Server) ListAdminReports(ctx context.Context, r apigen.ListAdminReportsRequestObject) (apigen.ListAdminReportsResponseObject, error) {
+	if s.admin == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "admin is not mounted", nil)
+	}
+	return s.admin.ListAdminReports(ctx, r)
+}
+
+// ResolveAdminReport delegates to the admin handler when mounted.
+func (s *Server) ResolveAdminReport(ctx context.Context, r apigen.ResolveAdminReportRequestObject) (apigen.ResolveAdminReportResponseObject, error) {
+	if s.admin == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "admin is not mounted", nil)
+	}
+	return s.admin.ResolveAdminReport(ctx, r)
+}
+
+// ListAdminFlags delegates to the admin handler when mounted.
+func (s *Server) ListAdminFlags(ctx context.Context, r apigen.ListAdminFlagsRequestObject) (apigen.ListAdminFlagsResponseObject, error) {
+	if s.admin == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "admin is not mounted", nil)
+	}
+	return s.admin.ListAdminFlags(ctx, r)
+}
+
+// UpdateAdminFlag delegates to the admin handler when mounted.
+func (s *Server) UpdateAdminFlag(ctx context.Context, r apigen.UpdateAdminFlagRequestObject) (apigen.UpdateAdminFlagResponseObject, error) {
+	if s.admin == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "admin is not mounted", nil)
+	}
+	return s.admin.UpdateAdminFlag(ctx, r)
+}
+
+// ListAdminAuditLog delegates to the admin handler when mounted.
+func (s *Server) ListAdminAuditLog(ctx context.Context, r apigen.ListAdminAuditLogRequestObject) (apigen.ListAdminAuditLogResponseObject, error) {
+	if s.admin == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "admin is not mounted", nil)
+	}
+	return s.admin.ListAdminAuditLog(ctx, r)
 }
 
 // ScheduleRoomSession delegates to the rooms handler when mounted.
