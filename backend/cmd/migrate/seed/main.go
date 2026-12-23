@@ -396,7 +396,7 @@ func buildStages(rm roadmapSeed) ([]domain.Stage, domain.Snapshot) {
 		}
 		stages = append(stages, out)
 	}
-	return stages, domain.Snapshot{Stages: stages}
+	return stages, domain.Snapshot{Title: rm.title, Summary: rm.summary, Stages: stages}
 }
 
 func seedStages(ctx context.Context, tx pgx.Tx, roadmapID uuid.UUID, stages []domain.Stage) error {
@@ -451,43 +451,110 @@ func mustJSON(v any) string {
 }
 
 func seedSimulations(ctx context.Context, tx pgx.Tx) error {
-	simID := seedID(200)
-	trackID := seedID(1)
-	title := both("Backend incident", "Backend incident")
-	summary := both("Handle a small production incident.", "Handle a small production incident.")
-	_, err := tx.Exec(ctx, `
-INSERT INTO sim.simulations (id, slug, track_id, title, summary, status, version)
-VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, 'published', 1)
-ON CONFLICT DO NOTHING`,
-		simID, "backend-incident", trackID, mustJSON(title), mustJSON(summary))
-	if err != nil {
-		return fmt.Errorf("simulation: %w", err)
-	}
-	skillID := seedID(11)
-	weights := map[string]float64{skillID.String(): 1.0}
-	steps := []struct {
+	type seedSimStep = struct {
 		id       int
 		position int
 		prompt   domain.LocalizedText
 		options  []map[string]any
-	}{
-		{201, 1, both("The API returns 500. What do you check first?", "The API returns 500. What do you check first?"), []map[string]any{
-			{"id": "logs", "label": both("Check logs", "Check logs")},
-			{"id": "restart", "label": both("Restart service", "Restart service")},
-		}},
-		{202, 2, both("Logs show a DB timeout. Next step?", "Logs show a DB timeout. Next step?"), []map[string]any{
-			{"id": "pool", "label": both("Inspect connection pool", "Inspect connection pool")},
-			{"id": "scale", "label": both("Scale DB", "Scale DB")},
-		}},
+		terminal bool
+		next     map[string]int
 	}
-	for _, st := range steps {
+	type simSeed struct {
+		id          int
+		slug        string
+		track       int
+		situation   string
+		difficulty  int
+		durationMin int
+		title       domain.LocalizedText
+		summary     domain.LocalizedText
+		steps       []seedSimStep
+	}
+	skills := []int{11, 12, 13}
+	seeds := []simSeed{
+		{
+			200, "backend-incident", 1, "incident", 2, 30,
+			both("Backend incident", "Backend incident"),
+			both("Handle a small production incident.", "Handle a small production incident."),
+			[]seedSimStep{
+				{201, 1, both("The API returns 500. What do you check first?", "The API returns 500. What do you check first?"), []map[string]any{
+					{"id": "logs", "label": both("Check logs", "Check logs")},
+					{"id": "restart", "label": both("Restart service", "Restart service")},
+				}, false, map[string]int{"logs": 202, "restart": 203}},
+				{202, 2, both("Logs show a DB timeout. Next step?", "Logs show a DB timeout. Next step?"), []map[string]any{
+					{"id": "pool", "label": both("Inspect connection pool", "Inspect connection pool")},
+					{"id": "scale", "label": both("Scale DB", "Scale DB")},
+				}, true, nil},
+				{203, 3, both("Restart hides the error. What now?", "Restart hides the error. What now?"), []map[string]any{
+					{"id": "logs", "label": both("Check logs before restarting", "Check logs before restarting")},
+				}, true, nil},
+			},
+		},
+		{
+			210, "sql-debugging", 2, "debugging", 1, 20,
+			both("SQL debugging", "SQL debugging"),
+			both("Track down a slow query step by step.", "Track down a slow query step by step."),
+			[]seedSimStep{
+				{211, 1, both("A query is slow in production. First step?", "A query is slow in production. First step?"), []map[string]any{
+					{"id": "plan", "label": both("Read the query plan", "Read the query plan")},
+					{"id": "index", "label": both("Add an index blindly", "Add an index blindly")},
+				}, false, map[string]int{"plan": 212, "index": 213}},
+				{212, 2, both("The plan shows a sequential scan. What do you do?", "The plan shows a sequential scan. What do you do?"), []map[string]any{
+					{"id": "measure", "label": both("Measure before indexing", "Measure before indexing")},
+					{"id": "index", "label": both("Index the filter column", "Index the filter column")},
+				}, true, nil},
+				{213, 3, both("The index did not help. What now?", "The index did not help. What now?"), []map[string]any{
+					{"id": "plan", "label": both("Read the query plan", "Read the query plan")},
+				}, true, nil},
+			},
+		},
+		{
+			220, "api-code-review", 3, "code_review", 2, 25,
+			both("API code review", "API code review"),
+			both("Review a pull request for correctness and safety.", "Review a pull request for correctness and safety."),
+			[]seedSimStep{
+				{221, 1, both("The PR changes authentication middleware. Where do you start?", "The PR changes authentication middleware. Where do you start?"), []map[string]any{
+					{"id": "tests", "label": both("Read the tests first", "Read the tests first")},
+					{"id": "style", "label": both("Comment on formatting", "Comment on formatting")},
+				}, false, map[string]int{"tests": 222, "style": 223}},
+				{222, 2, both("A test is skipped with no reason. What do you do?", "A test is skipped with no reason. What do you do?"), []map[string]any{
+					{"id": "ask", "label": both("Ask for the reason in the review", "Ask for the reason in the review")},
+					{"id": "merge", "label": both("Merge and follow up later", "Merge and follow up later")},
+				}, true, nil},
+				{223, 3, both("Formatting is fixed. What is left to review?", "Formatting is fixed. What is left to review?"), []map[string]any{
+					{"id": "logic", "label": both("Review the auth logic", "Review the auth logic")},
+				}, true, nil},
+			},
+		},
+	}
+	for i, sd := range seeds {
+		simID := seedID(sd.id)
+		skillID := seedID(skills[i])
+		skillIDs := []uuid.UUID{seedID(skills[(i+1)%len(skills)]), seedID(skills[(i+2)%len(skills)])}
 		_, err := tx.Exec(ctx, `
-INSERT INTO sim.simulation_steps (id, simulation_id, position, prompt, options, skill_weights)
-VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb)
+INSERT INTO sim.simulations (id, slug, track_id, title, summary, status, version, situation, difficulty, duration_min, skill_ids)
+VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, 'published', 1, $6, $7, $8, $9)
 ON CONFLICT DO NOTHING`,
-			seedID(st.id), simID, st.position, mustJSON(st.prompt), mustJSON(st.options), mustJSON(weights))
+			simID, sd.slug, seedID(sd.track), mustJSON(sd.title), mustJSON(sd.summary),
+			sd.situation, sd.difficulty, sd.durationMin, skillIDs)
 		if err != nil {
-			return fmt.Errorf("step %d: %w", st.id, err)
+			return fmt.Errorf("simulation %s: %w", sd.slug, err)
+		}
+		weights := map[string]float64{skillID.String(): 1.0}
+		for _, st := range sd.steps {
+			nextIDs := map[string]string{}
+			for choice, nextSeedID := range st.next {
+				nextIDs[choice] = seedID(nextSeedID).String()
+			}
+			_, err := tx.Exec(ctx, `
+INSERT INTO sim.simulation_steps (id, simulation_id, position, prompt, options, skill_weights, terminal, next)
+VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb, $7, $8::jsonb)
+ON CONFLICT DO NOTHING`,
+				seedID(st.id), simID, st.position, mustJSON(st.prompt), mustJSON(st.options),
+				mustJSON(weights), st.terminal, mustJSON(nextIDs))
+			if err != nil {
+				return fmt.Errorf("step %d: %w", st.id, err)
+			}
 		}
 	}
 	return nil

@@ -58,6 +58,15 @@ type AdvisorMeta struct {
 	WeeklyHoursIdeal int            `json:"weeklyHoursIdeal"`
 }
 
+// AdvisorCandidate is a published roadmap with the metadata the advisor scores.
+type AdvisorCandidate struct {
+	ID          uuid.UUID
+	TrackID     uuid.UUID
+	Slug        string
+	Title       LocalizedText
+	AdvisorMeta AdvisorMeta
+}
+
 // Resource is one external learning link of a topic.
 type Resource struct {
 	Title LocalizedText `json:"title"`
@@ -100,7 +109,9 @@ type Stage struct {
 // Snapshot is the immutable payload stored in catalog.roadmap_versions.
 // Clients read this shape, never the working tables.
 type Snapshot struct {
-	Stages []Stage `json:"stages"`
+	Title   LocalizedText `json:"title,omitempty"`
+	Summary LocalizedText `json:"summary,omitempty"`
+	Stages  []Stage       `json:"stages"`
 }
 
 // ReviewWindowMonths is how long a published roadmap stays reviewed before it

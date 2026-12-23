@@ -3,234 +3,399 @@ package app
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/3laa-812/nex/backend/internal/modules/sim/domain"
+	"github.com/3laa-812/nex/backend/internal/platform/clock"
+	"github.com/3laa-812/nex/backend/internal/platform/db"
+	"github.com/3laa-812/nex/backend/internal/platform/events"
+)
+
+// Event types emitted by the sim module.
+const (
+	EventRunCompleted   = "simulation.run.completed"
+	EventCareerFitReady = "career_fit.updated"
 )
 
 // SimulationRepository is the persistence port for simulations.
 type SimulationRepository interface {
-	ListSimulations(ctx context.Context) ([]domain.Simulation, error)
-	GetSimulation(ctx context.Context, id uuid.UUID) (domain.Simulation, error)
+	ListSimulations(ctx context.Context, tx db.Tx) ([]domain.Simulation, error)
+	GetSimulation(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Simulation, error)
 }
 
-// RunRepository is the persistence port for runs.
+// RunRepository is the persistence port for runs, reflections and reports.
 type RunRepository interface {
-	CreateRun(ctx context.Context, userID, simulationID uuid.UUID) (domain.Run, error)
-	GetRun(ctx context.Context, id uuid.UUID) (domain.Run, error)
-	ListRunSteps(ctx context.Context, runID uuid.UUID) ([]domain.RunStep, error)
-	SubmitStep(ctx context.Context, runID, stepID uuid.UUID, clientStepID, choice string) (domain.RunStep, error)
-	CompleteRun(ctx context.Context, runID uuid.UUID, score int) error
-	ListCompletedRuns(ctx context.Context, userID uuid.UUID) ([]domain.Run, error)
+	CreateRun(ctx context.Context, tx db.Tx, run domain.Run) (domain.Run, error)
+	GetRun(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Run, error)
+	ListRunSteps(ctx context.Context, tx db.Tx, runID uuid.UUID) ([]domain.RunStep, error)
+	SubmitStep(ctx context.Context, tx db.Tx, step domain.RunStep) (domain.RunStep, bool, error)
+	CompleteRun(ctx context.Context, tx db.Tx, runID uuid.UUID, score int) error
+	ListReflectedRuns(ctx context.Context, tx db.Tx, userID uuid.UUID) ([]domain.ReflectedRun, error)
+	SaveReflection(ctx context.Context, tx db.Tx, refl domain.Reflection) error
+	SaveCareerFit(ctx context.Context, tx db.Tx, userID uuid.UUID, rc domain.CareerFit) error
+	GetCareerFit(ctx context.Context, tx db.Tx, userID uuid.UUID) (domain.CareerFit, bool, error)
 }
 
-// SkillProvider supplies the caller's skill levels for career fit.
+// SkillProvider supplies the caller's skill levels (kept for cross-module
+// wiring compatibility; the Career Fit Report v1 is rules-based on reflections).
 type SkillProvider interface {
 	SkillScores(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]float64, error)
 }
 
+// EventAppender is the outbox port; it appends inside the caller's transaction.
+type EventAppender interface {
+	Append(ctx context.Context, tx db.Tx, e events.Event) error
+}
+
+// Options wires optional service dependencies.
+type Options struct {
+	Tx     db.TxRunner
+	Events EventAppender
+	Clock  clock.Clock
+}
+
 // Service implements the sim use cases.
 type Service struct {
+	tx     db.TxRunner
 	sims   SimulationRepository
 	runs   RunRepository
 	skills SkillProvider
+	events EventAppender
+	clock  func() time.Time
 }
 
 // NewService creates a Service.
-func NewService(sims SimulationRepository, runs RunRepository, skills SkillProvider) *Service {
-	return &Service{sims: sims, runs: runs, skills: skills}
+func NewService(sims SimulationRepository, runs RunRepository, skills SkillProvider, opts Options) *Service {
+	now := time.Now
+	if opts.Clock != nil {
+		now = opts.Clock.Now
+	}
+	return &Service{tx: opts.Tx, sims: sims, runs: runs, skills: skills, events: opts.Events, clock: now}
 }
 
 // ListSimulations returns published simulations.
 func (s *Service) ListSimulations(ctx context.Context) ([]domain.Simulation, error) {
-	return s.sims.ListSimulations(ctx)
+	var out []domain.Simulation
+	err := s.withTx(ctx, func(ctx context.Context, tx db.Tx) error {
+		var err error
+		out, err = s.sims.ListSimulations(ctx, tx)
+		return err
+	})
+	return out, err
 }
 
-// GetSimulation returns one simulation.
+// GetSimulation returns one published simulation.
 func (s *Service) GetSimulation(ctx context.Context, id uuid.UUID) (domain.Simulation, error) {
-	return s.sims.GetSimulation(ctx, id)
+	var out domain.Simulation
+	err := s.withTx(ctx, func(ctx context.Context, tx db.Tx) error {
+		var err error
+		out, err = s.sims.GetSimulation(ctx, tx, id)
+		return err
+	})
+	return out, err
 }
 
-// CreateRun starts a run.
+// CreateRun starts a run and abandons any previous in-progress run for the same
+// simulation (docs/BE/05-domain-rules.md section 5).
 func (s *Service) CreateRun(ctx context.Context, userID, simulationID uuid.UUID) (domain.Run, error) {
-	if _, err := s.sims.GetSimulation(ctx, simulationID); err != nil {
-		return domain.Run{}, err
-	}
-	return s.runs.CreateRun(ctx, userID, simulationID)
-}
-
-// GetRun returns a run.
-func (s *Service) GetRun(ctx context.Context, id uuid.UUID) (domain.Run, error) {
-	return s.runs.GetRun(ctx, id)
-}
-
-// GetRunSteps returns run steps.
-func (s *Service) GetRunSteps(ctx context.Context, runID uuid.UUID) ([]domain.RunStep, error) {
-	if _, err := s.runs.GetRun(ctx, runID); err != nil {
-		return nil, err
-	}
-	return s.runs.ListRunSteps(ctx, runID)
-}
-
-// SubmitStep submits a step choice idempotently.
-func (s *Service) SubmitStep(ctx context.Context, runID uuid.UUID, clientStepID, choice string) (domain.RunStep, error) {
-	run, err := s.runs.GetRun(ctx, runID)
-	if err != nil {
-		return domain.RunStep{}, err
-	}
-	sim, err := s.sims.GetSimulation(ctx, run.SimulationID)
-	if err != nil {
-		return domain.RunStep{}, err
-	}
-	var stepID uuid.UUID
-	found := false
-	for _, st := range sim.Steps {
-		// match by clientStepID? We don't have step id from client. Use position?
-		_ = st
-	}
-	// For idempotency, find existing by clientStepID
-	steps, _ := s.runs.ListRunSteps(ctx, runID)
-	for _, rs := range steps {
-		if rs.ClientStepID == clientStepID {
-			return rs, nil
+	var out domain.Run
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		sim, err := s.sims.GetSimulation(ctx, tx, simulationID)
+		if err != nil {
+			return err
 		}
-	}
-	// need step id; if choice references a step? We accept clientStepID as step id too
-	parsed, err := uuid.Parse(clientStepID)
-	if err == nil {
-		stepID = parsed
-		found = true
-	}
-	if !found {
-		// fallback: first step not yet answered
-		answered := map[uuid.UUID]bool{}
-		for _, rs := range steps {
-			answered[rs.StepID] = true
+		out, err = s.runs.CreateRun(ctx, tx, domain.Run{
+			ID: uuid.New(), UserID: userID, SimulationID: simulationID,
+			SimVersion: sim.Version, Status: domain.RunInProgress, StartedAt: s.clock().UTC(),
+		})
+		return err
+	})
+	return out, Translate(err)
+}
+
+// GetRun returns a run owned by userID.
+func (s *Service) GetRun(ctx context.Context, userID, id uuid.UUID) (domain.Run, error) {
+	var out domain.Run
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		run, err := s.runs.GetRun(ctx, tx, id)
+		if err != nil {
+			return err
 		}
-		for _, st := range sim.Steps {
-			if !answered[st.ID] {
-				stepID = st.ID
-				found = true
-				break
+		if run.UserID != userID {
+			return domain.ErrRunNotFound
+		}
+		out = run
+		return nil
+	})
+	return out, Translate(err)
+}
+
+// GetRunSteps returns the steps of a run owned by userID.
+func (s *Service) GetRunSteps(ctx context.Context, userID, runID uuid.UUID) ([]domain.RunStep, error) {
+	var out []domain.RunStep
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		run, err := s.runs.GetRun(ctx, tx, runID)
+		if err != nil {
+			return err
+		}
+		if run.UserID != userID {
+			return domain.ErrRunNotFound
+		}
+		out, err = s.runs.ListRunSteps(ctx, tx, runID)
+		return err
+	})
+	return out, Translate(err)
+}
+
+// SubmitStep submits one decision idempotently by stepKey. The server owns the
+// script logic: it derives the expected step from the previous decision and
+// validates the choice against that step.
+func (s *Service) SubmitStep(ctx context.Context, userID, runID uuid.UUID, stepKey, choice string) (domain.RunStep, error) {
+	var out domain.RunStep
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		run, err := s.runs.GetRun(ctx, tx, runID)
+		if err != nil {
+			return err
+		}
+		if run.UserID != userID {
+			return domain.ErrRunNotFound
+		}
+		steps, err := s.runs.ListRunSteps(ctx, tx, runID)
+		if err != nil {
+			return err
+		}
+		for _, existing := range steps {
+			if existing.StepKey == stepKey {
+				out = existing
+				return nil
 			}
 		}
-	}
-	if !found {
-		return domain.RunStep{}, domain.ErrStepNotFound
-	}
-	// validate choice against step options
-	var step *domain.Step
-	for i := range sim.Steps {
-		if sim.Steps[i].ID == stepID {
-			step = &sim.Steps[i]
-			break
+		if run.Status != domain.RunInProgress {
+			return domain.ErrRunNotActive
 		}
+		sim, err := s.sims.GetSimulation(ctx, tx, run.SimulationID)
+		if err != nil {
+			return err
+		}
+		if err := sim.ValidateScript(); err != nil {
+			return err
+		}
+		var lastStep uuid.UUID
+		var lastChoice string
+		if len(steps) > 0 {
+			last := steps[len(steps)-1]
+			lastStep, lastChoice = last.StepID, last.Choice
+		}
+		expected, err := sim.NextStepAfter(lastStep, lastChoice)
+		if err != nil {
+			return err
+		}
+		if !hasOption(expected, choice) {
+			return domain.ErrInvalidChoice
+		}
+		result := map[string]any{"accepted": true, "terminal": expected.Terminal}
+		out, created, err := s.runs.SubmitStep(ctx, tx, domain.RunStep{
+			ID: uuid.New(), RunID: runID, StepID: expected.ID,
+			StepKey: stepKey, Choice: choice, Result: result, CreatedAt: s.clock().UTC(),
+		})
+		if err != nil {
+			return err
+		}
+		if !created {
+			return nil
+		}
+		if expected.Terminal {
+			return s.completeRun(ctx, tx, sim, run, append(steps, out))
+		}
+		return nil
+	})
+	return out, Translate(err)
+}
+
+// CompleteRun ends a run that reached a terminal step.
+func (s *Service) CompleteRun(ctx context.Context, userID, runID uuid.UUID) (domain.Run, error) {
+	var out domain.Run
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		run, err := s.runs.GetRun(ctx, tx, runID)
+		if err != nil {
+			return err
+		}
+		if run.UserID != userID {
+			return domain.ErrRunNotFound
+		}
+		out = run
+		if run.Status == domain.RunCompleted {
+			return nil
+		}
+		if run.Status != domain.RunInProgress {
+			return domain.ErrRunNotActive
+		}
+		steps, err := s.runs.ListRunSteps(ctx, tx, runID)
+		if err != nil {
+			return err
+		}
+		if len(steps) == 0 {
+			return domain.ErrTerminalNotReached
+		}
+		sim, err := s.sims.GetSimulation(ctx, tx, run.SimulationID)
+		if err != nil {
+			return err
+		}
+		last := steps[len(steps)-1]
+		if !sim.IsTerminalStep(last.StepID) {
+			return domain.ErrTerminalNotReached
+		}
+		if err := s.completeRun(ctx, tx, sim, run, steps); err != nil {
+			return err
+		}
+		out, err = s.runs.GetRun(ctx, tx, runID)
+		return err
+	})
+	return out, Translate(err)
+}
+
+func (s *Service) completeRun(ctx context.Context, tx db.Tx, sim domain.Simulation, run domain.Run, steps []domain.RunStep) error {
+	answered := make(map[uuid.UUID]bool, len(steps))
+	for _, st := range steps {
+		answered[st.StepID] = true
 	}
-	if step == nil {
-		return domain.RunStep{}, domain.ErrStepNotFound
+	score := domain.RunScore(sim, answered)
+	if err := s.runs.CompleteRun(ctx, tx, run.ID, score); err != nil {
+		return err
 	}
-	if choice != "" {
-		ok := false
-		for _, opt := range step.Options {
-			if opt.ID == choice {
-				ok = true
-				break
+	now := s.clock().UTC()
+	payload, _ := json.Marshal(map[string]any{
+		"runId": run.ID, "simulationId": sim.ID, "trackId": sim.TrackID,
+		"situation": sim.Situation, "score": score, "completedAt": now,
+	})
+	if err := s.appendEvent(ctx, tx, EventRunCompleted, "simulation_run", run.ID, payload); err != nil {
+		return err
+	}
+	_, err := s.recomputeCareerFit(ctx, tx, run.UserID)
+	return err
+}
+
+// SubmitReflection records the one reflection for a completed run and updates
+// the Career Fit Report.
+func (s *Service) SubmitReflection(ctx context.Context, userID, runID uuid.UUID, refl domain.Reflection) (domain.Reflection, error) {
+	if err := refl.Validate(); err != nil {
+		return domain.Reflection{}, Translate(err)
+	}
+	var out domain.Reflection
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		run, err := s.runs.GetRun(ctx, tx, runID)
+		if err != nil {
+			return err
+		}
+		if run.UserID != userID {
+			return domain.ErrRunNotFound
+		}
+		if run.Status != domain.RunCompleted {
+			return domain.ErrRunNotCompleted
+		}
+		refl.RunID = runID
+		refl.CreatedAt = s.clock().UTC()
+		if err := s.runs.SaveReflection(ctx, tx, refl); err != nil {
+			return err
+		}
+		out = refl
+		_, err = s.recomputeCareerFit(ctx, tx, userID)
+		return err
+	})
+	return out, Translate(err)
+}
+
+// CareerFit returns the rules-based Career Fit Report. It is not ready until
+// the student has at least three completed runs with reflections.
+func (s *Service) CareerFit(ctx context.Context, userID uuid.UUID) (domain.CareerFit, error) {
+	var out domain.CareerFit
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		runs, err := s.runs.ListReflectedRuns(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		out = domain.BuildCareerFit(runs)
+		if out.Ready {
+			if err := s.runs.SaveCareerFit(ctx, tx, userID, out); err != nil {
+				return err
 			}
 		}
-		if !ok {
-			return domain.RunStep{}, errors.New("invalid choice")
-		}
-	}
-	rs, err := s.runs.SubmitStep(ctx, runID, stepID, clientStepID, choice)
+		return nil
+	})
+	return out, Translate(err)
+}
+
+func (s *Service) recomputeCareerFit(ctx context.Context, tx db.Tx, userID uuid.UUID) (domain.CareerFit, error) {
+	runs, err := s.runs.ListReflectedRuns(ctx, tx, userID)
 	if err != nil {
-		return domain.RunStep{}, err
+		return domain.CareerFit{}, err
 	}
-	// auto-complete when all steps answered
-	steps, _ = s.runs.ListRunSteps(ctx, runID)
-	answered := map[uuid.UUID]bool{}
-	for _, r := range steps {
-		answered[r.StepID] = true
+	fit := domain.BuildCareerFit(runs)
+	if !fit.Ready {
+		return fit, nil
 	}
-	if len(sim.Steps) > 0 && len(answered) >= len(sim.Steps) {
-		_ = s.runs.CompleteRun(ctx, runID, len(answered))
+	if err := s.runs.SaveCareerFit(ctx, tx, userID, fit); err != nil {
+		return domain.CareerFit{}, err
 	}
-	return rs, nil
+	payload, _ := json.Marshal(map[string]any{
+		"studentId": userID, "basedOnRuns": fit.BasedOnRuns, "tracks": fit.Tracks,
+		"computedAt": s.clock().UTC(),
+	})
+	if err := s.appendEvent(ctx, tx, EventCareerFitReady, "student", userID, payload); err != nil {
+		return domain.CareerFit{}, err
+	}
+	return fit, nil
 }
 
 // RecentCompletedRun returns the newest completed run for a user, or nil.
 func (s *Service) RecentCompletedRun(ctx context.Context, userID uuid.UUID) (*domain.Run, error) {
-	runs, err := s.runs.ListCompletedRuns(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
 	var best *domain.Run
-	for i := range runs {
-		r := runs[i]
-		if r.CompletedAt == nil {
-			continue
-		}
-		if best == nil || r.CompletedAt.After(*best.CompletedAt) {
-			chosen := r
-			best = &chosen
-		}
-	}
-	return best, nil
-}
-
-// CareerFit computes a projection.
-func (s *Service) CareerFit(ctx context.Context, userID uuid.UUID) (domain.CareerFit, error) {
-	runs, err := s.runs.ListCompletedRuns(ctx, userID)
-	if err != nil {
-		return domain.CareerFit{}, err
-	}
-	skillScores := map[uuid.UUID]float64{}
-	if s.skills != nil {
-		if sc, err := s.skills.SkillScores(ctx, userID); err == nil {
-			skillScores = sc
-		}
-	}
-	scores := map[uuid.UUID]float64{}
-	for _, r := range runs {
-		sim, err := s.sims.GetSimulation(ctx, r.SimulationID)
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		runs, err := s.runs.ListReflectedRuns(ctx, tx, userID)
 		if err != nil {
-			continue
+			return err
 		}
-		steps, err := s.runs.ListRunSteps(ctx, r.ID)
-		if err != nil {
-			continue
-		}
-		for _, rs := range steps {
-			var step *domain.Step
-			for i := range sim.Steps {
-				if sim.Steps[i].ID == rs.StepID {
-					step = &sim.Steps[i]
-					break
-				}
-			}
-			if step == nil {
+		for i := range runs {
+			r := runs[i].Run
+			if r.CompletedAt == nil {
 				continue
 			}
-			weight := 1.0
-			if w, ok := step.SkillWeights[uuid.Nil]; ok {
-				_ = w
+			if best == nil || r.CompletedAt.After(*best.CompletedAt) {
+				chosen := r
+				best = &chosen
 			}
-			// apply skill weights (all skills) scaled by 1
-			for skillID, w := range step.SkillWeights {
-				mult := 1.0
-				if sc, ok := skillScores[skillID]; ok {
-					mult += sc
-				}
-				scores[skillID] += w * mult
-			}
-			_ = rs
-			_ = weight
+		}
+		return nil
+	})
+	return best, Translate(err)
+}
+
+func (s *Service) appendEvent(ctx context.Context, tx db.Tx, typ, aggregate string, aggregateID uuid.UUID, payload []byte) error {
+	if s.events == nil {
+		return nil
+	}
+	return s.events.Append(ctx, tx, events.Event{
+		ID: uuid.New(), Type: typ, Version: 1, OccurredAt: s.clock().UTC(),
+		Aggregate: aggregate, AggregateID: aggregateID, AggVersion: 1,
+		Data: payload,
+	})
+}
+
+func (s *Service) withTx(ctx context.Context, fn func(context.Context, db.Tx) error) error {
+	if s.tx != nil {
+		return s.tx.Run(ctx, fn)
+	}
+	return fn(ctx, nil)
+}
+
+func hasOption(step domain.Step, choice string) bool {
+	for _, o := range step.Options {
+		if o.ID == choice {
+			return true
 		}
 	}
-	items := make([]domain.CareerFitItem, 0, len(scores))
-	for sid, sc := range scores {
-		items = append(items, domain.CareerFitItem{SkillID: sid, Score: sc})
-	}
-	return domain.CareerFit{Items: items}, nil
+	return false
 }

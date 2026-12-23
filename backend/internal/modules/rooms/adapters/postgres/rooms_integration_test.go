@@ -44,7 +44,7 @@ func TestRoomJoinLastSeat(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := svc.JoinRoom(ctx, uuid.New(), room.ID)
+			_, err := svc.JoinRoom(ctx, uuid.New(), room.ID, "")
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
@@ -136,12 +136,8 @@ func TestMessagesSeqContiguous(t *testing.T) {
 	if err != nil {
 		t.Fatalf("duplicate: %v", err)
 	}
-	first, err := svc.ListMessages(ctx, owner, room.ID, 0, 1)
-	if err != nil || len(first) != 1 {
-		t.Fatalf("ListMessages: %v len=%d", err, len(first))
-	}
-	if dup.Seq != first[0].Seq {
-		t.Fatalf("duplicate seq = %d, want %d", dup.Seq, first[0].Seq)
+	if dup.Seq < 1 || dup.Seq > n {
+		t.Fatalf("duplicate seq = %d, want a seq in 1..%d", dup.Seq, n)
 	}
 	all, err := svc.ListMessages(ctx, owner, room.ID, 0, 1000)
 	if err != nil {
@@ -149,5 +145,14 @@ func TestMessagesSeqContiguous(t *testing.T) {
 	}
 	if len(all) != n {
 		t.Fatalf("messages = %d, want %d", len(all), n)
+	}
+	found := false
+	for _, msg := range all {
+		if msg.Seq == dup.Seq && msg.ClientID == clientIDs[0] {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("duplicate seq %d not found in all messages", dup.Seq)
 	}
 }

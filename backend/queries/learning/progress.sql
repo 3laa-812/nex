@@ -77,3 +77,76 @@ ON CONFLICT (student_id, role_id) DO UPDATE
 SET items = EXCLUDED.items,
     computed_at = EXCLUDED.computed_at
 WHERE EXCLUDED.computed_at >= learning.gap_reports.computed_at;
+
+-- name: GetActiveStudentRoadmap :one
+SELECT id, student_id, roadmap_id, roadmap_version, status, target_date, created_at
+FROM learning.student_roadmaps
+WHERE student_id = $1 AND roadmap_id = $2 AND status = 'active';
+
+-- name: GetStudentRoadmap :one
+SELECT id, student_id, roadmap_id, roadmap_version, status, target_date, created_at
+FROM learning.student_roadmaps
+WHERE student_id = $1 AND roadmap_id = $2
+ORDER BY created_at DESC
+LIMIT 1;
+
+-- name: ListStudentRoadmaps :many
+SELECT id, student_id, roadmap_id, roadmap_version, status, target_date, created_at
+FROM learning.student_roadmaps
+WHERE student_id = $1
+ORDER BY created_at DESC;
+
+-- name: InsertStudentRoadmap :one
+INSERT INTO learning.student_roadmaps (id, student_id, roadmap_id, roadmap_version, target_date)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (student_id, roadmap_id) WHERE status = 'active' DO NOTHING
+RETURNING id, student_id, roadmap_id, roadmap_version, status, target_date, created_at;
+
+-- name: InsertTopicNote :one
+INSERT INTO learning.topic_notes (id, student_id, topic_id, body, client_id)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (student_id, client_id) DO NOTHING
+RETURNING id, student_id, topic_id, body, client_id, created_at;
+
+-- name: GetTopicNoteByClient :one
+SELECT id, student_id, topic_id, body, client_id, created_at
+FROM learning.topic_notes
+WHERE student_id = $1 AND client_id = $2;
+
+-- name: ListTopicNotes :many
+SELECT id, student_id, topic_id, body, client_id, created_at
+FROM learning.topic_notes
+WHERE student_id = $1 AND topic_id = $2
+ORDER BY created_at;
+
+-- name: UpsertAdvisorAnswers :exec
+INSERT INTO learning.advisor_answers (student_id, answers)
+VALUES ($1, $2)
+ON CONFLICT (student_id) DO UPDATE
+SET answers = EXCLUDED.answers, updated_at = now();
+
+-- name: GetAdvisorAnswers :one
+SELECT student_id, answers, updated_at
+FROM learning.advisor_answers
+WHERE student_id = $1;
+
+-- name: UpsertStreakState :exec
+INSERT INTO learning.streak_state (student_id, current_days, longest_days, last_day, freezes_left, freezes_reset_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, now())
+ON CONFLICT (student_id) DO UPDATE
+SET current_days = EXCLUDED.current_days,
+    longest_days = EXCLUDED.longest_days,
+    last_day = EXCLUDED.last_day,
+    freezes_left = EXCLUDED.freezes_left,
+    freezes_reset_at = EXCLUDED.freezes_reset_at,
+    updated_at = now();
+
+-- name: GetStreakState :one
+SELECT student_id, current_days, longest_days, last_day, freezes_left, freezes_reset_at, updated_at
+FROM learning.streak_state
+WHERE student_id = $1;
+
+-- name: ListActivityUserIDs :many
+SELECT DISTINCT user_id
+FROM learning.activity_days
+ORDER BY user_id;

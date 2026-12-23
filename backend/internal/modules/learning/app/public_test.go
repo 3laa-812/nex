@@ -25,6 +25,92 @@ type fakeStore struct {
 	progress   []domain.TopicProgress
 	states     []domain.SkillState
 	gapReports map[uuid.UUID]map[uuid.UUID]domain.GapReport
+	roadmaps   []domain.StudentRoadmap
+	notes      []domain.TopicNote
+	streaks    map[uuid.UUID]domain.Streak
+}
+
+func (f *fakeStore) GetActiveStudentRoadmap(_ context.Context, _ db.Tx, userID, roadmapID uuid.UUID) (domain.StudentRoadmap, error) {
+	for _, rm := range f.roadmaps {
+		if rm.UserID == userID && rm.RoadmapID == roadmapID && rm.Status == "active" {
+			return rm, nil
+		}
+	}
+	return domain.StudentRoadmap{}, domain.ErrProgressNotFound
+}
+
+func (f *fakeStore) GetStudentRoadmap(ctx context.Context, tx db.Tx, userID, roadmapID uuid.UUID) (domain.StudentRoadmap, error) {
+	return f.GetActiveStudentRoadmap(ctx, tx, userID, roadmapID)
+}
+
+func (f *fakeStore) ListStudentRoadmaps(_ context.Context, _ db.Tx, userID uuid.UUID) ([]domain.StudentRoadmap, error) {
+	var out []domain.StudentRoadmap
+	for _, rm := range f.roadmaps {
+		if rm.UserID == userID {
+			out = append(out, rm)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) InsertStudentRoadmap(_ context.Context, _ db.Tx, rm domain.StudentRoadmap) (domain.StudentRoadmap, bool, error) {
+	for _, existing := range f.roadmaps {
+		if existing.UserID == rm.UserID && existing.RoadmapID == rm.RoadmapID && existing.Status == "active" {
+			return existing, false, nil
+		}
+	}
+	if rm.Status == "" {
+		rm.Status = "active"
+	}
+	if rm.RoadmapVersion == 0 {
+		rm.RoadmapVersion = 1
+	}
+	f.roadmaps = append(f.roadmaps, rm)
+	return rm, true, nil
+}
+
+func (f *fakeStore) GetTopicNoteByClient(_ context.Context, _ db.Tx, userID, clientID uuid.UUID) (domain.TopicNote, error) {
+	for _, n := range f.notes {
+		if n.UserID == userID && n.ClientID == clientID {
+			return n, nil
+		}
+	}
+	return domain.TopicNote{}, domain.ErrProgressNotFound
+}
+
+func (f *fakeStore) InsertTopicNote(_ context.Context, _ db.Tx, note domain.TopicNote) (domain.TopicNote, bool, error) {
+	for _, n := range f.notes {
+		if n.UserID == note.UserID && n.ClientID == note.ClientID {
+			return n, false, nil
+		}
+	}
+	f.notes = append(f.notes, note)
+	return note, true, nil
+}
+
+func (f *fakeStore) UpsertAdvisorAnswers(context.Context, db.Tx, uuid.UUID, []byte) error {
+	return nil
+}
+
+func (f *fakeStore) UpsertStreakState(_ context.Context, _ db.Tx, userID uuid.UUID, streak domain.Streak, resetAt time.Time) error {
+	if f.streaks == nil {
+		f.streaks = map[uuid.UUID]domain.Streak{}
+	}
+	streak.ResetAt = &resetAt
+	f.streaks[userID] = streak
+	return nil
+}
+
+func (f *fakeStore) GetStreakState(_ context.Context, _ db.Tx, userID uuid.UUID) (domain.Streak, bool, error) {
+	if f.streaks == nil {
+		return domain.Streak{}, false, nil
+	}
+	st, ok := f.streaks[userID]
+	return st, ok, nil
+}
+
+func (f *fakeStore) ListActivityUserIDs(_ context.Context, _ db.Tx) ([]uuid.UUID, error) {
+	return nil, nil
 }
 
 func (f *fakeStore) GetTopicProgress(context.Context, db.Tx, uuid.UUID, uuid.UUID, uuid.UUID) (domain.TopicProgress, error) {
@@ -134,6 +220,13 @@ func (f *fakeRoadmaps) TopicSkillIDs(context.Context, uuid.UUID, uuid.UUID) ([]u
 		return nil, f.err
 	}
 	return f.skills, nil
+}
+
+func (f *fakeRoadmaps) PublishedVersion(context.Context, uuid.UUID) (int, error) {
+	if f.err != nil {
+		return 0, f.err
+	}
+	return 1, nil
 }
 
 type fakeRoles struct {

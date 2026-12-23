@@ -69,6 +69,7 @@ type Deps struct {
 
 // Service holds the catalog use cases.
 type Service struct {
+	advisor  AdvisorRoadmaps
 	tx       db.TxRunner
 	tracks   TracksReader
 	skills   SkillsReader
@@ -105,7 +106,9 @@ func New(deps Deps) *Service {
 		},
 		LoadTimeout: 3 * time.Second,
 	}
+	advisor, _ := deps.Roadmaps.(AdvisorRoadmaps)
 	return &Service{
+		advisor:        advisor,
 		tx:             deps.Tx,
 		tracks:         deps.Tracks,
 		skills:         deps.Skills,
@@ -266,4 +269,22 @@ func trackKey(id *uuid.UUID) string {
 		return "-"
 	}
 	return id.String()
+}
+
+// AdvisorCandidates returns published roadmaps with the metadata the advisor
+// needs. It reads through the same repository as the public roadmap endpoints.
+func (s *Service) AdvisorCandidates(ctx context.Context) ([]domain.AdvisorCandidate, error) {
+	if s.advisor == nil {
+		return []domain.AdvisorCandidate{}, nil
+	}
+	var out []domain.AdvisorCandidate
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		var err error
+		out, err = s.advisor.ListAdvisorRoadmaps(ctx, tx)
+		return err
+	})
+	if err != nil {
+		return nil, Translate(err)
+	}
+	return out, nil
 }

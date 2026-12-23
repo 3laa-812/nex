@@ -35,10 +35,33 @@ func (t fakeTx) Run(ctx context.Context, fn func(context.Context, db.Tx) error) 
 	for rid, s := range t.repo.seq {
 		seq[rid] = s
 	}
+	sessions := make(map[uuid.UUID]domain.Session, len(t.repo.sessions))
+	for id, sess := range t.repo.sessions {
+		sessions[id] = sess
+	}
+	goals := make(map[uuid.UUID]map[uuid.UUID]domain.SessionGoal, len(t.repo.goals))
+	for sid, m := range t.repo.goals {
+		cp := make(map[uuid.UUID]domain.SessionGoal, len(m))
+		for uid, g := range m {
+			cp[uid] = g
+		}
+		goals[sid] = cp
+	}
+	muted := make(map[uuid.UUID]map[uuid.UUID]bool, len(t.repo.muted))
+	for rid, m := range t.repo.muted {
+		cp := make(map[uuid.UUID]bool, len(m))
+		for uid, v := range m {
+			cp[uid] = v
+		}
+		muted[rid] = cp
+	}
 	if err := fn(ctx, nil); err != nil {
 		t.repo.rooms = rooms
 		t.repo.members = members
+		t.repo.muted = muted
 		t.repo.seq = seq
+		t.repo.sessions = sessions
+		t.repo.goals = goals
 		return err
 	}
 	return nil
@@ -48,15 +71,21 @@ func (t fakeTx) Run(ctx context.Context, fn func(context.Context, db.Tx) error) 
 type fakeRepo struct {
 	rooms    map[uuid.UUID]domain.Room
 	members  map[uuid.UUID]map[uuid.UUID]domain.MemberRole
+	muted    map[uuid.UUID]map[uuid.UUID]bool
 	seq      map[uuid.UUID]int64
 	messages []domain.Message
+	sessions map[uuid.UUID]domain.Session
+	goals    map[uuid.UUID]map[uuid.UUID]domain.SessionGoal
 }
 
 func newFakeRepo() *fakeRepo {
 	return &fakeRepo{
-		rooms:   map[uuid.UUID]domain.Room{},
-		members: map[uuid.UUID]map[uuid.UUID]domain.MemberRole{},
-		seq:     map[uuid.UUID]int64{},
+		rooms:    map[uuid.UUID]domain.Room{},
+		members:  map[uuid.UUID]map[uuid.UUID]domain.MemberRole{},
+		muted:    map[uuid.UUID]map[uuid.UUID]bool{},
+		seq:      map[uuid.UUID]int64{},
+		sessions: map[uuid.UUID]domain.Session{},
+		goals:    map[uuid.UUID]map[uuid.UUID]domain.SessionGoal{},
 	}
 }
 
@@ -97,6 +126,57 @@ func (r *fakeRepo) GetMemberRole(_ context.Context, _ db.Tx, roomID, userID uuid
 	return role, ok, nil
 }
 
+func (r *fakeRepo) IsMemberMuted(_ context.Context, _ db.Tx, roomID, userID uuid.UUID) (bool, error) {
+	return r.muted[roomID][userID], nil
+}
+
+func (r *fakeRepo) SetMemberMuted(_ context.Context, _ db.Tx, roomID, userID uuid.UUID, muted bool) (bool, error) {
+	if _, ok := r.members[roomID][userID]; !ok {
+		return false, nil
+	}
+	if r.muted[roomID] == nil {
+		r.muted[roomID] = map[uuid.UUID]bool{}
+	}
+	r.muted[roomID][userID] = muted
+	return true, nil
+}
+
+func (r *fakeRepo) ListRoomIDsAfter(_ context.Context, _ db.Tx, afterID *uuid.UUID, limit int) ([]uuid.UUID, error) {
+	ids := make([]uuid.UUID, 0, len(r.rooms))
+	for id := range r.rooms {
+		if afterID != nil && id.String() <= afterID.String() {
+			continue
+		}
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i].String() < ids[j].String() })
+	if len(ids) > limit {
+		ids = ids[:limit]
+	}
+	return ids, nil
+}
+
+func (r *fakeRepo) CountRoomMembers(_ context.Context, _ db.Tx, roomID uuid.UUID) (int, error) {
+	return len(r.members[roomID]), nil
+}
+
+func (r *fakeRepo) ReconcileRoomMemberCount(_ context.Context, _ db.Tx, roomID uuid.UUID, count int) (bool, error) {
+	room, ok := r.rooms[roomID]
+	if !ok {
+		return false, domain.ErrRoomNotFound
+	}
+	if count > room.Capacity {
+		count = room.Capacity
+	}
+	if room.MemberCount == count {
+		return false, nil
+	}
+	room.MemberCount = count
+	room.Version++
+	r.rooms[roomID] = room
+	return true, nil
+}
+
 func (r *fakeRepo) ClaimSeat(_ context.Context, _ db.Tx, id uuid.UUID) (bool, error) {
 	room, ok := r.rooms[id]
 	if !ok {
@@ -122,6 +202,20 @@ func (r *fakeRepo) ReleaseSeat(_ context.Context, _ db.Tx, id uuid.UUID) (bool, 
 	room.Version++
 	r.rooms[id] = room
 	return true, nil
+}
+
+func (r *fakeRepo) CloseRoom(_ context.Context, _ db.Tx, id uuid.UUID) (domain.Room, error) {
+	room, ok := r.rooms[id]
+	if !ok {
+		return domain.Room{}, domain.ErrRoomNotFound
+	}
+	if room.Status != domain.StatusOpen {
+		return domain.Room{}, domain.ErrRoomClosed
+	}
+	room.Status = domain.StatusClosed
+	room.Version++
+	r.rooms[id] = room
+	return room, nil
 }
 
 func (r *fakeRepo) DeleteMember(_ context.Context, _ db.Tx, roomID, userID uuid.UUID) (bool, error) {
@@ -205,6 +299,106 @@ func (r *fakeRepo) ListMessagesAfter(_ context.Context, _ db.Tx, roomID uuid.UUI
 	if len(out) > limit {
 		out = out[:limit]
 	}
+	return out, nil
+}
+
+func (r *fakeRepo) ScheduleSession(_ context.Context, _ db.Tx, session domain.Session) (domain.Session, error) {
+	session.State = domain.SessionScheduled
+	r.sessions[session.ID] = session
+	return session, nil
+}
+
+func (r *fakeRepo) GetSession(_ context.Context, _ db.Tx, id uuid.UUID) (domain.Session, error) {
+	session, ok := r.sessions[id]
+	if !ok {
+		return domain.Session{}, domain.ErrSessionNotFound
+	}
+	return session, nil
+}
+
+func (r *fakeRepo) StartSession(_ context.Context, _ db.Tx, id uuid.UUID, now time.Time) (domain.Session, bool, error) {
+	session, ok := r.sessions[id]
+	if !ok || session.State != domain.SessionScheduled {
+		return domain.Session{}, false, nil
+	}
+	started := now.UTC()
+	session.State = domain.SessionRunning
+	session.StartedAt = &started
+	r.sessions[id] = session
+	return session, true, nil
+}
+
+func (r *fakeRepo) EndSession(_ context.Context, _ db.Tx, id uuid.UUID, now time.Time) (domain.Session, bool, error) {
+	session, ok := r.sessions[id]
+	if !ok || session.State != domain.SessionRunning {
+		return domain.Session{}, false, nil
+	}
+	ended := now.UTC()
+	session.State = domain.SessionEnded
+	session.EndedAt = &ended
+	r.sessions[id] = session
+	return session, true, nil
+}
+
+func (r *fakeRepo) ListRunningDueSessions(_ context.Context, _ db.Tx, now time.Time) ([]domain.Session, error) {
+	var out []domain.Session
+	for _, s := range r.sessions {
+		if s.State == domain.SessionRunning && s.StartedAt != nil &&
+			!s.StartedAt.Add(time.Duration(s.DurationMin)*time.Minute).After(now) {
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
+func (r *fakeRepo) ListSessionParticipants(_ context.Context, _ db.Tx, sessionID uuid.UUID) ([]domain.SessionGoal, error) {
+	m := r.goals[sessionID]
+	out := make([]domain.SessionGoal, 0, len(m))
+	for _, g := range m {
+		out = append(out, g)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].UserID.String() < out[j].UserID.String() })
+	return out, nil
+}
+
+func (r *fakeRepo) UpsertSessionGoal(_ context.Context, _ db.Tx, sessionID, userID uuid.UUID, goal string) (domain.SessionGoal, error) {
+	if r.goals[sessionID] == nil {
+		r.goals[sessionID] = map[uuid.UUID]domain.SessionGoal{}
+	}
+	g := r.goals[sessionID][userID]
+	g.SessionID, g.UserID, g.Goal = sessionID, userID, goal
+	r.goals[sessionID][userID] = g
+	return g, nil
+}
+
+func (r *fakeRepo) CheckinSessionGoal(_ context.Context, _ db.Tx, sessionID, userID uuid.UUID, achieved bool) (domain.SessionGoal, error) {
+	if r.goals[sessionID] == nil {
+		r.goals[sessionID] = map[uuid.UUID]domain.SessionGoal{}
+	}
+	g := r.goals[sessionID][userID]
+	g.SessionID, g.UserID = sessionID, userID
+	v := achieved
+	g.Achieved = &v
+	r.goals[sessionID][userID] = g
+	return g, nil
+}
+
+func (r *fakeRepo) ClaimDueSessionReminders(_ context.Context, _ db.Tx, now time.Time) ([]domain.Session, error) {
+	var out []domain.Session
+	limit := now.Add(domain.ReminderMinutes * time.Minute)
+	for id, s := range r.sessions {
+		if s.State != domain.SessionScheduled || s.RemindedAt != nil {
+			continue
+		}
+		if s.StartsAt.Before(now) || s.StartsAt.After(limit) {
+			continue
+		}
+		at := now.UTC()
+		s.RemindedAt = &at
+		r.sessions[id] = s
+		out = append(out, s)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].StartsAt.Before(out[j].StartsAt) })
 	return out, nil
 }
 
@@ -293,7 +487,7 @@ func TestJoinRoomFillsLastSeatAndRollsBackWhenFull(t *testing.T) {
 		t.Fatalf("CreateRoom: %v", err)
 	}
 	user2, user3 := uuid.New(), uuid.New()
-	res, err := svc.JoinRoom(context.Background(), user2, room.ID)
+	res, err := svc.JoinRoom(context.Background(), user2, room.ID, "")
 	if err != nil {
 		t.Fatalf("join user2: %v", err)
 	}
@@ -303,7 +497,7 @@ func TestJoinRoomFillsLastSeatAndRollsBackWhenFull(t *testing.T) {
 	if tickets.calls != 1 {
 		t.Fatalf("ticket calls = %d, want 1", tickets.calls)
 	}
-	if _, err := svc.JoinRoom(context.Background(), user3, room.ID); !errors.Is(err, domain.ErrRoomFull) {
+	if _, err := svc.JoinRoom(context.Background(), user3, room.ID, ""); !errors.Is(err, domain.ErrRoomFull) {
 		t.Fatalf("join user3: err = %v, want ErrRoomFull", err)
 	}
 	got, err := repo.GetRoom(context.Background(), nil, room.ID)
@@ -328,10 +522,10 @@ func TestJoinRoomIsIdempotent(t *testing.T) {
 		t.Fatalf("CreateRoom: %v", err)
 	}
 	user := uuid.New()
-	if _, err := svc.JoinRoom(context.Background(), user, room.ID); err != nil {
+	if _, err := svc.JoinRoom(context.Background(), user, room.ID, ""); err != nil {
 		t.Fatalf("first join: %v", err)
 	}
-	if _, err := svc.JoinRoom(context.Background(), user, room.ID); err != nil {
+	if _, err := svc.JoinRoom(context.Background(), user, room.ID, ""); err != nil {
 		t.Fatalf("second join: %v", err)
 	}
 	got, _ := repo.GetRoom(context.Background(), nil, room.ID)
@@ -355,11 +549,11 @@ func TestJoinRoomHonorsThreeRoomLimit(t *testing.T) {
 		roomIDs = append(roomIDs, r.ID)
 	}
 	for i := 0; i < 3; i++ {
-		if _, err := svc.JoinRoom(context.Background(), user, roomIDs[i]); err != nil {
+		if _, err := svc.JoinRoom(context.Background(), user, roomIDs[i], ""); err != nil {
 			t.Fatalf("join %d: %v", i, err)
 		}
 	}
-	if _, err := svc.JoinRoom(context.Background(), user, roomIDs[3]); !errors.Is(err, domain.ErrTooManyRooms) {
+	if _, err := svc.JoinRoom(context.Background(), user, roomIDs[3], ""); !errors.Is(err, domain.ErrTooManyRooms) {
 		t.Fatalf("fourth join: err = %v, want ErrTooManyRooms", err)
 	}
 }
@@ -375,7 +569,7 @@ func TestLeaveRoomFreesSeatAndHostCannotLeave(t *testing.T) {
 		t.Fatalf("CreateRoom: %v", err)
 	}
 	user := uuid.New()
-	if _, err := svc.JoinRoom(context.Background(), user, room.ID); err != nil {
+	if _, err := svc.JoinRoom(context.Background(), user, room.ID, ""); err != nil {
 		t.Fatalf("join: %v", err)
 	}
 	if err := svc.LeaveRoom(context.Background(), user, room.ID); err != nil {
@@ -405,7 +599,7 @@ func TestGetRoomHidesInviteRoomFromNonmembers(t *testing.T) {
 		t.Fatalf("CreateRoom: %v", err)
 	}
 	member := uuid.New()
-	if _, err := svc.JoinRoom(context.Background(), member, room.ID); err != nil {
+	if _, err := svc.JoinRoom(context.Background(), member, room.ID, *room.InviteCode); err != nil {
 		t.Fatalf("join: %v", err)
 	}
 	if _, err := svc.GetRoom(context.Background(), member, room.ID, false); err != nil {
@@ -494,7 +688,7 @@ func TestMessagesSequenceDedupeAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateRoom: %v", err)
 	}
-	if _, err := svc.JoinRoom(context.Background(), member, room.ID); err != nil {
+	if _, err := svc.JoinRoom(context.Background(), member, room.ID, ""); err != nil {
 		t.Fatalf("join: %v", err)
 	}
 	clientIDs := []uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
@@ -552,18 +746,18 @@ func TestRoomLimitCountsOnlyOpenRooms(t *testing.T) {
 		roomIDs = append(roomIDs, r.ID)
 	}
 	for _, id := range roomIDs[:3] {
-		if _, err := svc.JoinRoom(context.Background(), user, id); err != nil {
+		if _, err := svc.JoinRoom(context.Background(), user, id, ""); err != nil {
 			t.Fatalf("join: %v", err)
 		}
 	}
-	if _, err := svc.JoinRoom(context.Background(), user, roomIDs[3]); !errors.Is(err, domain.ErrTooManyRooms) {
+	if _, err := svc.JoinRoom(context.Background(), user, roomIDs[3], ""); !errors.Is(err, domain.ErrTooManyRooms) {
 		t.Fatalf("fourth join: err = %v, want ErrTooManyRooms", err)
 	}
 	// Closing a room frees its slot in the limit.
 	closed := repo.rooms[roomIDs[0]]
 	closed.Status = domain.StatusClosed
 	repo.rooms[roomIDs[0]] = closed
-	if _, err := svc.JoinRoom(context.Background(), user, roomIDs[3]); err != nil {
+	if _, err := svc.JoinRoom(context.Background(), user, roomIDs[3], ""); err != nil {
 		t.Fatalf("join after close: %v", err)
 	}
 }
@@ -583,5 +777,49 @@ func TestCreateRoomHonorsThreeRoomLimit(t *testing.T) {
 		Kind: domain.KindStudy, Title: "Room", Capacity: 3,
 	}); !errors.Is(err, domain.ErrTooManyRooms) {
 		t.Fatalf("fourth create: err = %v, want ErrTooManyRooms", err)
+	}
+}
+
+func TestJoinInviteRoomRequiresCodeAndCloseFreesLimit(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeRepo()
+	svc := newTestService(repo, nil)
+	host, guest := uuid.New(), uuid.New()
+	room, err := svc.CreateRoom(ctx, host, domain.CreateInput{
+		Kind: domain.KindStudy, Title: "Invite", Capacity: 3, Visibility: domain.VisibilityInvite,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom: %v", err)
+	}
+	if room.InviteCode == nil || *room.InviteCode == "" {
+		t.Fatal("invite room must have an invite code")
+	}
+	if _, err := svc.JoinRoom(ctx, guest, room.ID, ""); !errors.Is(err, domain.ErrInviteCodeRequired) {
+		t.Fatalf("join without code err = %v, want ErrInviteCodeRequired", err)
+	}
+	if _, err := svc.JoinRoom(ctx, guest, room.ID, "wrong"); !errors.Is(err, domain.ErrInviteCodeRequired) {
+		t.Fatalf("join with wrong code err = %v, want ErrInviteCodeRequired", err)
+	}
+	if _, err := svc.JoinRoom(ctx, guest, room.ID, *room.InviteCode); err != nil {
+		t.Fatalf("join with code: %v", err)
+	}
+	if _, err := svc.JoinRoom(ctx, host, room.ID, ""); err != nil {
+		t.Fatalf("member rejoin without code should work: %v", err)
+	}
+	if _, err := svc.CloseRoom(ctx, guest, room.ID); !errors.Is(err, domain.ErrNotHost) {
+		t.Fatalf("member close err = %v, want ErrNotHost", err)
+	}
+	closed, err := svc.CloseRoom(ctx, host, room.ID)
+	if err != nil {
+		t.Fatalf("CloseRoom: %v", err)
+	}
+	if closed.Status != domain.StatusClosed {
+		t.Fatalf("status = %s, want closed", closed.Status)
+	}
+	if _, err := svc.JoinRoom(ctx, uuid.New(), room.ID, *room.InviteCode); !errors.Is(err, domain.ErrRoomClosed) {
+		t.Fatalf("join closed room err = %v, want ErrRoomClosed", err)
+	}
+	if _, err := svc.CloseRoom(ctx, host, room.ID); !errors.Is(err, domain.ErrRoomClosed) {
+		t.Fatalf("close closed room err = %v, want ErrRoomClosed", err)
 	}
 }

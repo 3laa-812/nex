@@ -11,7 +11,47 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const getActiveStudentRoadmap = `-- name: GetActiveStudentRoadmap :one
+SELECT id, student_id, roadmap_id, roadmap_version, status, target_date, created_at
+FROM learning.student_roadmaps
+WHERE student_id = $1 AND roadmap_id = $2 AND status = 'active'
+`
+
+type GetActiveStudentRoadmapParams struct {
+	StudentID uuid.UUID `json:"student_id"`
+	RoadmapID uuid.UUID `json:"roadmap_id"`
+}
+
+func (q *Queries) GetActiveStudentRoadmap(ctx context.Context, arg GetActiveStudentRoadmapParams) (LearningStudentRoadmap, error) {
+	row := q.db.QueryRow(ctx, getActiveStudentRoadmap, arg.StudentID, arg.RoadmapID)
+	var i LearningStudentRoadmap
+	err := row.Scan(
+		&i.ID,
+		&i.StudentID,
+		&i.RoadmapID,
+		&i.RoadmapVersion,
+		&i.Status,
+		&i.TargetDate,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getAdvisorAnswers = `-- name: GetAdvisorAnswers :one
+SELECT student_id, answers, updated_at
+FROM learning.advisor_answers
+WHERE student_id = $1
+`
+
+func (q *Queries) GetAdvisorAnswers(ctx context.Context, studentID uuid.UUID) (LearningAdvisorAnswer, error) {
+	row := q.db.QueryRow(ctx, getAdvisorAnswers, studentID)
+	var i LearningAdvisorAnswer
+	err := row.Scan(&i.StudentID, &i.Answers, &i.UpdatedAt)
+	return i, err
+}
 
 const getGapReport = `-- name: GetGapReport :one
 SELECT student_id, role_id, items, computed_at
@@ -32,6 +72,80 @@ func (q *Queries) GetGapReport(ctx context.Context, arg GetGapReportParams) (Lea
 		&i.RoleID,
 		&i.Items,
 		&i.ComputedAt,
+	)
+	return i, err
+}
+
+const getStreakState = `-- name: GetStreakState :one
+SELECT student_id, current_days, longest_days, last_day, freezes_left, freezes_reset_at, updated_at
+FROM learning.streak_state
+WHERE student_id = $1
+`
+
+func (q *Queries) GetStreakState(ctx context.Context, studentID uuid.UUID) (LearningStreakState, error) {
+	row := q.db.QueryRow(ctx, getStreakState, studentID)
+	var i LearningStreakState
+	err := row.Scan(
+		&i.StudentID,
+		&i.CurrentDays,
+		&i.LongestDays,
+		&i.LastDay,
+		&i.FreezesLeft,
+		&i.FreezesResetAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getStudentRoadmap = `-- name: GetStudentRoadmap :one
+SELECT id, student_id, roadmap_id, roadmap_version, status, target_date, created_at
+FROM learning.student_roadmaps
+WHERE student_id = $1 AND roadmap_id = $2
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+type GetStudentRoadmapParams struct {
+	StudentID uuid.UUID `json:"student_id"`
+	RoadmapID uuid.UUID `json:"roadmap_id"`
+}
+
+func (q *Queries) GetStudentRoadmap(ctx context.Context, arg GetStudentRoadmapParams) (LearningStudentRoadmap, error) {
+	row := q.db.QueryRow(ctx, getStudentRoadmap, arg.StudentID, arg.RoadmapID)
+	var i LearningStudentRoadmap
+	err := row.Scan(
+		&i.ID,
+		&i.StudentID,
+		&i.RoadmapID,
+		&i.RoadmapVersion,
+		&i.Status,
+		&i.TargetDate,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getTopicNoteByClient = `-- name: GetTopicNoteByClient :one
+SELECT id, student_id, topic_id, body, client_id, created_at
+FROM learning.topic_notes
+WHERE student_id = $1 AND client_id = $2
+`
+
+type GetTopicNoteByClientParams struct {
+	StudentID uuid.UUID `json:"student_id"`
+	ClientID  uuid.UUID `json:"client_id"`
+}
+
+func (q *Queries) GetTopicNoteByClient(ctx context.Context, arg GetTopicNoteByClientParams) (LearningTopicNote, error) {
+	row := q.db.QueryRow(ctx, getTopicNoteByClient, arg.StudentID, arg.ClientID)
+	var i LearningTopicNote
+	err := row.Scan(
+		&i.ID,
+		&i.StudentID,
+		&i.TopicID,
+		&i.Body,
+		&i.ClientID,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -59,6 +173,77 @@ func (q *Queries) GetTopicProgress(ctx context.Context, arg GetTopicProgressPara
 		&i.Note,
 		&i.Version,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertStudentRoadmap = `-- name: InsertStudentRoadmap :one
+INSERT INTO learning.student_roadmaps (id, student_id, roadmap_id, roadmap_version, target_date)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (student_id, roadmap_id) WHERE status = 'active' DO NOTHING
+RETURNING id, student_id, roadmap_id, roadmap_version, status, target_date, created_at
+`
+
+type InsertStudentRoadmapParams struct {
+	ID             uuid.UUID   `json:"id"`
+	StudentID      uuid.UUID   `json:"student_id"`
+	RoadmapID      uuid.UUID   `json:"roadmap_id"`
+	RoadmapVersion int32       `json:"roadmap_version"`
+	TargetDate     pgtype.Date `json:"target_date"`
+}
+
+func (q *Queries) InsertStudentRoadmap(ctx context.Context, arg InsertStudentRoadmapParams) (LearningStudentRoadmap, error) {
+	row := q.db.QueryRow(ctx, insertStudentRoadmap,
+		arg.ID,
+		arg.StudentID,
+		arg.RoadmapID,
+		arg.RoadmapVersion,
+		arg.TargetDate,
+	)
+	var i LearningStudentRoadmap
+	err := row.Scan(
+		&i.ID,
+		&i.StudentID,
+		&i.RoadmapID,
+		&i.RoadmapVersion,
+		&i.Status,
+		&i.TargetDate,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const insertTopicNote = `-- name: InsertTopicNote :one
+INSERT INTO learning.topic_notes (id, student_id, topic_id, body, client_id)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (student_id, client_id) DO NOTHING
+RETURNING id, student_id, topic_id, body, client_id, created_at
+`
+
+type InsertTopicNoteParams struct {
+	ID        uuid.UUID `json:"id"`
+	StudentID uuid.UUID `json:"student_id"`
+	TopicID   uuid.UUID `json:"topic_id"`
+	Body      string    `json:"body"`
+	ClientID  uuid.UUID `json:"client_id"`
+}
+
+func (q *Queries) InsertTopicNote(ctx context.Context, arg InsertTopicNoteParams) (LearningTopicNote, error) {
+	row := q.db.QueryRow(ctx, insertTopicNote,
+		arg.ID,
+		arg.StudentID,
+		arg.TopicID,
+		arg.Body,
+		arg.ClientID,
+	)
+	var i LearningTopicNote
+	err := row.Scan(
+		&i.ID,
+		&i.StudentID,
+		&i.TopicID,
+		&i.Body,
+		&i.ClientID,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -150,6 +335,32 @@ func (q *Queries) ListActivityDays(ctx context.Context, arg ListActivityDaysPara
 	return items, nil
 }
 
+const listActivityUserIDs = `-- name: ListActivityUserIDs :many
+SELECT DISTINCT user_id
+FROM learning.activity_days
+ORDER BY user_id
+`
+
+func (q *Queries) ListActivityUserIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listActivityUserIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSkillState = `-- name: ListSkillState :many
 SELECT user_id, skill_id, level, confidence, updated_at
 FROM learning.skill_state
@@ -180,6 +391,80 @@ func (q *Queries) ListSkillState(ctx context.Context, userID uuid.UUID) ([]ListS
 			&i.Level,
 			&i.Confidence,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStudentRoadmaps = `-- name: ListStudentRoadmaps :many
+SELECT id, student_id, roadmap_id, roadmap_version, status, target_date, created_at
+FROM learning.student_roadmaps
+WHERE student_id = $1
+ORDER BY created_at DESC
+`
+
+func (q *Queries) ListStudentRoadmaps(ctx context.Context, studentID uuid.UUID) ([]LearningStudentRoadmap, error) {
+	rows, err := q.db.Query(ctx, listStudentRoadmaps, studentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LearningStudentRoadmap{}
+	for rows.Next() {
+		var i LearningStudentRoadmap
+		if err := rows.Scan(
+			&i.ID,
+			&i.StudentID,
+			&i.RoadmapID,
+			&i.RoadmapVersion,
+			&i.Status,
+			&i.TargetDate,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTopicNotes = `-- name: ListTopicNotes :many
+SELECT id, student_id, topic_id, body, client_id, created_at
+FROM learning.topic_notes
+WHERE student_id = $1 AND topic_id = $2
+ORDER BY created_at
+`
+
+type ListTopicNotesParams struct {
+	StudentID uuid.UUID `json:"student_id"`
+	TopicID   uuid.UUID `json:"topic_id"`
+}
+
+func (q *Queries) ListTopicNotes(ctx context.Context, arg ListTopicNotesParams) ([]LearningTopicNote, error) {
+	rows, err := q.db.Query(ctx, listTopicNotes, arg.StudentID, arg.TopicID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LearningTopicNote{}
+	for rows.Next() {
+		var i LearningTopicNote
+		if err := rows.Scan(
+			&i.ID,
+			&i.StudentID,
+			&i.TopicID,
+			&i.Body,
+			&i.ClientID,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -346,6 +631,23 @@ func (q *Queries) UpdateTopicProgress(ctx context.Context, arg UpdateTopicProgre
 	return i, err
 }
 
+const upsertAdvisorAnswers = `-- name: UpsertAdvisorAnswers :exec
+INSERT INTO learning.advisor_answers (student_id, answers)
+VALUES ($1, $2)
+ON CONFLICT (student_id) DO UPDATE
+SET answers = EXCLUDED.answers, updated_at = now()
+`
+
+type UpsertAdvisorAnswersParams struct {
+	StudentID uuid.UUID       `json:"student_id"`
+	Answers   json.RawMessage `json:"answers"`
+}
+
+func (q *Queries) UpsertAdvisorAnswers(ctx context.Context, arg UpsertAdvisorAnswersParams) error {
+	_, err := q.db.Exec(ctx, upsertAdvisorAnswers, arg.StudentID, arg.Answers)
+	return err
+}
+
 const upsertGapReport = `-- name: UpsertGapReport :exec
 INSERT INTO learning.gap_reports (student_id, role_id, items, computed_at)
 VALUES ($1, $2, $3, $4)
@@ -401,6 +703,39 @@ func (q *Queries) UpsertSkillState(ctx context.Context, arg UpsertSkillStatePara
 		arg.Confidence,
 		arg.Source,
 		arg.UpdatedAt,
+	)
+	return err
+}
+
+const upsertStreakState = `-- name: UpsertStreakState :exec
+INSERT INTO learning.streak_state (student_id, current_days, longest_days, last_day, freezes_left, freezes_reset_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, now())
+ON CONFLICT (student_id) DO UPDATE
+SET current_days = EXCLUDED.current_days,
+    longest_days = EXCLUDED.longest_days,
+    last_day = EXCLUDED.last_day,
+    freezes_left = EXCLUDED.freezes_left,
+    freezes_reset_at = EXCLUDED.freezes_reset_at,
+    updated_at = now()
+`
+
+type UpsertStreakStateParams struct {
+	StudentID      uuid.UUID   `json:"student_id"`
+	CurrentDays    int32       `json:"current_days"`
+	LongestDays    int32       `json:"longest_days"`
+	LastDay        pgtype.Date `json:"last_day"`
+	FreezesLeft    int16       `json:"freezes_left"`
+	FreezesResetAt pgtype.Date `json:"freezes_reset_at"`
+}
+
+func (q *Queries) UpsertStreakState(ctx context.Context, arg UpsertStreakStateParams) error {
+	_, err := q.db.Exec(ctx, upsertStreakState,
+		arg.StudentID,
+		arg.CurrentDays,
+		arg.LongestDays,
+		arg.LastDay,
+		arg.FreezesLeft,
+		arg.FreezesResetAt,
 	)
 	return err
 }

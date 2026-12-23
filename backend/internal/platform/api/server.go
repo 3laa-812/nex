@@ -60,6 +60,12 @@ type Server struct {
 	learning interface {
 		GetRoadmapProgress(context.Context, apigen.GetRoadmapProgressRequestObject) (apigen.GetRoadmapProgressResponseObject, error)
 		UpdateTopicProgress(context.Context, apigen.UpdateTopicProgressRequestObject) (apigen.UpdateTopicProgressResponseObject, error)
+		ListMyRoadmaps(context.Context, apigen.ListMyRoadmapsRequestObject) (apigen.ListMyRoadmapsResponseObject, error)
+		StartRoadmap(context.Context, apigen.StartRoadmapRequestObject) (apigen.StartRoadmapResponseObject, error)
+		GetMyRoadmap(context.Context, apigen.GetMyRoadmapRequestObject) (apigen.GetMyRoadmapResponseObject, error)
+		UpdateMyTopicProgress(context.Context, apigen.UpdateMyTopicProgressRequestObject) (apigen.UpdateMyTopicProgressResponseObject, error)
+		AddTopicNote(context.Context, apigen.AddTopicNoteRequestObject) (apigen.AddTopicNoteResponseObject, error)
+		GetStreak(context.Context, apigen.GetStreakRequestObject) (apigen.GetStreakResponseObject, error)
 		GetActivity(context.Context, apigen.GetActivityRequestObject) (apigen.GetActivityResponseObject, error)
 		GetAdvisorRecommendations(context.Context, apigen.GetAdvisorRecommendationsRequestObject) (apigen.GetAdvisorRecommendationsResponseObject, error)
 		GetSkillState(context.Context, apigen.GetSkillStateRequestObject) (apigen.GetSkillStateResponseObject, error)
@@ -72,6 +78,8 @@ type Server struct {
 		CreateSimulationRun(context.Context, apigen.CreateSimulationRunRequestObject) (apigen.CreateSimulationRunResponseObject, error)
 		GetSimulationRun(context.Context, apigen.GetSimulationRunRequestObject) (apigen.GetSimulationRunResponseObject, error)
 		SubmitSimulationStep(context.Context, apigen.SubmitSimulationStepRequestObject) (apigen.SubmitSimulationStepResponseObject, error)
+		CompleteSimulationRun(context.Context, apigen.CompleteSimulationRunRequestObject) (apigen.CompleteSimulationRunResponseObject, error)
+		SubmitSimulationReflection(context.Context, apigen.SubmitSimulationReflectionRequestObject) (apigen.SubmitSimulationReflectionResponseObject, error)
 		GetCareerFit(context.Context, apigen.GetCareerFitRequestObject) (apigen.GetCareerFitResponseObject, error)
 	}
 	mission interface {
@@ -101,7 +109,16 @@ type Rooms interface {
 	GetRoom(context.Context, apigen.GetRoomRequestObject) (apigen.GetRoomResponseObject, error)
 	ListRoomMessages(context.Context, apigen.ListRoomMessagesRequestObject) (apigen.ListRoomMessagesResponseObject, error)
 	JoinRoom(context.Context, apigen.JoinRoomRequestObject) (apigen.JoinRoomResponseObject, error)
+	CloseRoom(context.Context, apigen.CloseRoomRequestObject) (apigen.CloseRoomResponseObject, error)
 	LeaveRoom(context.Context, apigen.LeaveRoomRequestObject) (apigen.LeaveRoomResponseObject, error)
+	MuteRoomMember(context.Context, apigen.MuteRoomMemberRequestObject) (apigen.MuteRoomMemberResponseObject, error)
+	RemoveRoomMember(context.Context, apigen.RemoveRoomMemberRequestObject) (apigen.RemoveRoomMemberResponseObject, error)
+	CreateReport(context.Context, apigen.CreateReportRequestObject) (apigen.CreateReportResponseObject, error)
+	ScheduleRoomSession(context.Context, apigen.ScheduleRoomSessionRequestObject) (apigen.ScheduleRoomSessionResponseObject, error)
+	StartRoomSession(context.Context, apigen.StartRoomSessionRequestObject) (apigen.StartRoomSessionResponseObject, error)
+	EndRoomSession(context.Context, apigen.EndRoomSessionRequestObject) (apigen.EndRoomSessionResponseObject, error)
+	PutRoomSessionGoal(context.Context, apigen.PutRoomSessionGoalRequestObject) (apigen.PutRoomSessionGoalResponseObject, error)
+	RoomSessionCheckin(context.Context, apigen.RoomSessionCheckinRequestObject) (apigen.RoomSessionCheckinResponseObject, error)
 }
 
 // Verify is the verify module HTTP adapter.
@@ -206,6 +223,12 @@ func (s *Server) SetLearning(h any) {
 	if v, ok := h.(interface {
 		GetRoadmapProgress(context.Context, apigen.GetRoadmapProgressRequestObject) (apigen.GetRoadmapProgressResponseObject, error)
 		UpdateTopicProgress(context.Context, apigen.UpdateTopicProgressRequestObject) (apigen.UpdateTopicProgressResponseObject, error)
+		ListMyRoadmaps(context.Context, apigen.ListMyRoadmapsRequestObject) (apigen.ListMyRoadmapsResponseObject, error)
+		StartRoadmap(context.Context, apigen.StartRoadmapRequestObject) (apigen.StartRoadmapResponseObject, error)
+		GetMyRoadmap(context.Context, apigen.GetMyRoadmapRequestObject) (apigen.GetMyRoadmapResponseObject, error)
+		UpdateMyTopicProgress(context.Context, apigen.UpdateMyTopicProgressRequestObject) (apigen.UpdateMyTopicProgressResponseObject, error)
+		AddTopicNote(context.Context, apigen.AddTopicNoteRequestObject) (apigen.AddTopicNoteResponseObject, error)
+		GetStreak(context.Context, apigen.GetStreakRequestObject) (apigen.GetStreakResponseObject, error)
 		GetActivity(context.Context, apigen.GetActivityRequestObject) (apigen.GetActivityResponseObject, error)
 		GetAdvisorRecommendations(context.Context, apigen.GetAdvisorRecommendationsRequestObject) (apigen.GetAdvisorRecommendationsResponseObject, error)
 		GetSkillState(context.Context, apigen.GetSkillStateRequestObject) (apigen.GetSkillStateResponseObject, error)
@@ -224,6 +247,8 @@ func (s *Server) SetSim(h any) {
 		CreateSimulationRun(context.Context, apigen.CreateSimulationRunRequestObject) (apigen.CreateSimulationRunResponseObject, error)
 		GetSimulationRun(context.Context, apigen.GetSimulationRunRequestObject) (apigen.GetSimulationRunResponseObject, error)
 		SubmitSimulationStep(context.Context, apigen.SubmitSimulationStepRequestObject) (apigen.SubmitSimulationStepResponseObject, error)
+		CompleteSimulationRun(context.Context, apigen.CompleteSimulationRunRequestObject) (apigen.CompleteSimulationRunResponseObject, error)
+		SubmitSimulationReflection(context.Context, apigen.SubmitSimulationReflectionRequestObject) (apigen.SubmitSimulationReflectionResponseObject, error)
 		GetCareerFit(context.Context, apigen.GetCareerFitRequestObject) (apigen.GetCareerFitResponseObject, error)
 	}); ok {
 		s.sim = v
@@ -288,6 +313,14 @@ func (s *Server) GetRoom(ctx context.Context, r apigen.GetRoomRequestObject) (ap
 	return s.rooms.GetRoom(ctx, r)
 }
 
+// CloseRoom delegates to the rooms handler when mounted.
+func (s *Server) CloseRoom(ctx context.Context, r apigen.CloseRoomRequestObject) (apigen.CloseRoomResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.CloseRoom(ctx, r)
+}
+
 // ListRoomMessages delegates to the rooms handler when mounted.
 func (s *Server) ListRoomMessages(ctx context.Context, r apigen.ListRoomMessagesRequestObject) (apigen.ListRoomMessagesResponseObject, error) {
 	if s.rooms == nil {
@@ -310,6 +343,70 @@ func (s *Server) LeaveRoom(ctx context.Context, r apigen.LeaveRoomRequestObject)
 		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
 	}
 	return s.rooms.LeaveRoom(ctx, r)
+}
+
+// MuteRoomMember delegates to the rooms handler when mounted.
+func (s *Server) MuteRoomMember(ctx context.Context, r apigen.MuteRoomMemberRequestObject) (apigen.MuteRoomMemberResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.MuteRoomMember(ctx, r)
+}
+
+// RemoveRoomMember delegates to the rooms handler when mounted.
+func (s *Server) RemoveRoomMember(ctx context.Context, r apigen.RemoveRoomMemberRequestObject) (apigen.RemoveRoomMemberResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.RemoveRoomMember(ctx, r)
+}
+
+// CreateReport delegates to the rooms handler when mounted.
+func (s *Server) CreateReport(ctx context.Context, r apigen.CreateReportRequestObject) (apigen.CreateReportResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.CreateReport(ctx, r)
+}
+
+// ScheduleRoomSession delegates to the rooms handler when mounted.
+func (s *Server) ScheduleRoomSession(ctx context.Context, r apigen.ScheduleRoomSessionRequestObject) (apigen.ScheduleRoomSessionResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.ScheduleRoomSession(ctx, r)
+}
+
+// StartRoomSession delegates to the rooms handler when mounted.
+func (s *Server) StartRoomSession(ctx context.Context, r apigen.StartRoomSessionRequestObject) (apigen.StartRoomSessionResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.StartRoomSession(ctx, r)
+}
+
+// EndRoomSession delegates to the rooms handler when mounted.
+func (s *Server) EndRoomSession(ctx context.Context, r apigen.EndRoomSessionRequestObject) (apigen.EndRoomSessionResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.EndRoomSession(ctx, r)
+}
+
+// PutRoomSessionGoal delegates to the rooms handler when mounted.
+func (s *Server) PutRoomSessionGoal(ctx context.Context, r apigen.PutRoomSessionGoalRequestObject) (apigen.PutRoomSessionGoalResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.PutRoomSessionGoal(ctx, r)
+}
+
+// RoomSessionCheckin delegates to the rooms handler when mounted.
+func (s *Server) RoomSessionCheckin(ctx context.Context, r apigen.RoomSessionCheckinRequestObject) (apigen.RoomSessionCheckinResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.RoomSessionCheckin(ctx, r)
 }
 
 // SubmitReview delegates to the verify handler when mounted.

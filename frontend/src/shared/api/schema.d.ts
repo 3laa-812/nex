@@ -648,6 +648,92 @@ export interface paths {
         patch: operations["updateTopicProgress"];
         trace?: never;
     };
+    "/v1/me/roadmaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roadmaps the caller started. */
+        get: operations["listMyRoadmaps"];
+        put?: never;
+        /** Start a published roadmap. */
+        post: operations["startRoadmap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/roadmaps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One started roadmap with progress per topic. */
+        get: operations["getMyRoadmap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/roadmaps/{id}/topics/{topicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update one topic status. */
+        put: operations["updateMyTopicProgress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/topics/{topicId}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Append a note to a topic (idempotent by clientId). */
+        post: operations["addTopicNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/streak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current streak, longest streak and freezes left. */
+        get: operations["getStreak"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/activity": {
         parameters: {
             query?: never;
@@ -812,6 +898,40 @@ export interface paths {
         put?: never;
         /** Submit one step choice (idempotent by clientStepId). */
         post: operations["submitSimulationStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/simulation-runs/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete a run that reached a terminal step. */
+        post: operations["completeSimulationRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/simulation-runs/{id}/reflection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the one reflection for a completed run. */
+        post: operations["submitSimulationReflection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1473,6 +1593,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a room. Only the host can call this. */
+        post: operations["closeRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{id}/messages": {
         parameters: {
             query?: never;
@@ -1501,6 +1638,142 @@ export interface paths {
         put?: never;
         /** Leave a room and free the seat. */
         post: operations["leaveRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms/{id}/members/{userId}/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mute or unmute a room member. Only the host can call this. */
+        post: operations["muteRoomMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms/{id}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a member from a room. Only the host can call this. */
+        delete: operations["removeRoomMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a user, room, message, review or submission. Stub until M13 stores it in the admin queue. */
+        post: operations["createReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule a session in a room. */
+        post: operations["scheduleRoomSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/room-sessions/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a scheduled session. The server records startedAt. */
+        post: operations["startRoomSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/room-sessions/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End a running session. The server records endedAt and attendee minutes. */
+        post: operations["endRoomSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/room-sessions/{id}/goal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Write the caller's goal for a session. */
+        put: operations["putRoomSessionGoal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/room-sessions/{id}/checkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark the caller's goal achieved or not at the end of a session. */
+        post: operations["roomSessionCheckin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1543,7 +1816,7 @@ export interface components {
             /** Format: uuid */
             topicId: string;
             /** @enum {string} */
-            status: "not_started" | "in_progress" | "done";
+            status: "todo" | "doing" | "done";
             note?: string;
             version: number;
             /** Format: date-time */
@@ -1551,12 +1824,70 @@ export interface components {
         };
         TopicProgressUpdate: {
             /** @enum {string} */
-            status?: "not_started" | "in_progress" | "done";
+            status?: "todo" | "doing" | "done";
             note?: string;
+        };
+        StudentRoadmapStart: {
+            /** Format: uuid */
+            roadmapId: string;
+            /** Format: date */
+            targetDate?: string;
+        };
+        StudentRoadmap: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            roadmapId: string;
+            roadmapVersion: number;
+            /** @enum {string} */
+            status: "active" | "paused" | "completed";
+            /** Format: date */
+            targetDate?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StudentRoadmapList: {
+            items: components["schemas"]["StudentRoadmap"][];
+        };
+        StudentRoadmapDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            roadmapId: string;
+            roadmapVersion: number;
+            /** @enum {string} */
+            status: "active" | "paused" | "completed";
+            /** Format: date */
+            targetDate?: string;
+            /** Format: date-time */
+            createdAt: string;
+            topics: components["schemas"]["TopicProgress"][];
+        };
+        TopicNoteRequest: {
+            /** Format: uuid */
+            clientId: string;
+            body: string;
+        };
+        TopicNote: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            topicId: string;
+            /** Format: uuid */
+            clientId: string;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Streak: {
+            currentStreak: number;
+            longestStreak: number;
+            freezesLeft: number;
         };
         ActivitySummary: {
             currentStreak: number;
             longestStreak: number;
+            freezesLeft?: number;
             days: components["schemas"]["ActivityDay"][];
         };
         ActivityDay: {
@@ -1579,7 +1910,8 @@ export interface components {
             roadmapId: string;
             slug: string;
             title: string;
-            reason: string;
+            score: number;
+            reasons: string[];
         };
         Dashboard: {
             activity: components["schemas"]["ActivitySummary"];
@@ -1598,6 +1930,9 @@ export interface components {
             title: string;
             /** Format: uuid */
             trackId?: string;
+            situation?: string;
+            difficulty?: number;
+            durationMin?: number;
         };
         Simulation: {
             /** Format: uuid */
@@ -1607,6 +1942,10 @@ export interface components {
             summary?: string;
             /** Format: uuid */
             trackId?: string;
+            situation?: string;
+            difficulty?: number;
+            durationMin?: number;
+            skillIds?: string[];
             steps: components["schemas"]["SimulationStep"][];
         };
         SimulationStep: {
@@ -1645,22 +1984,55 @@ export interface components {
             id: string;
             /** Format: uuid */
             stepId: string;
-            clientStepId: string;
+            stepKey: string;
             choice?: string;
+            result?: {
+                [key: string]: unknown;
+            };
             /** Format: date-time */
             createdAt: string;
         };
         SubmitStepRequest: {
-            clientStepId: string;
-            choice?: string;
+            stepKey: string;
+            decision: {
+                optionId: string;
+            };
+        };
+        ReflectionRequest: {
+            enjoyed: number;
+            stress: number;
+            repeatIt: boolean;
+            note?: string;
+        };
+        SimulationReflection: {
+            /** Format: uuid */
+            runId: string;
+            enjoyed: number;
+            stress: number;
+            repeatIt: boolean;
+            note?: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         CareerFit: {
-            items: components["schemas"]["CareerFitItem"][];
+            ready: boolean;
+            runsNeeded?: number;
+            basedOnRuns: number;
+            note?: string;
+            tracks?: components["schemas"]["CareerFitTrack"][];
+            situations?: components["schemas"]["CareerFitSituation"][];
+            likedSituations?: string[];
+            stressfulSituations?: string[];
         };
-        CareerFitItem: {
+        CareerFitTrack: {
             /** Format: uuid */
-            skillId: string;
+            trackId: string;
             score: number;
+        };
+        CareerFitSituation: {
+            situation: string;
+            avgEnjoyed: number;
+            avgStress: number;
         };
         MissionList: {
             items: components["schemas"]["MissionSummary"][];
@@ -2621,6 +2993,67 @@ export interface components {
         };
         RoomMessageListResponse: {
             items: components["schemas"]["RoomMessage"][];
+        };
+        JoinRoomRequest: {
+            inviteCode?: string;
+        };
+        RoomMemberMuteRequest: {
+            muted: boolean;
+        };
+        CreateReportRequest: {
+            /** @enum {string} */
+            targetType: "user" | "room" | "message" | "review" | "submission";
+            /** Format: uuid */
+            targetId: string;
+            reason: string;
+            details?: string;
+        };
+        Report: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            targetType: "user" | "room" | "message" | "review" | "submission";
+            /** Format: uuid */
+            targetId: string;
+            /** @enum {string} */
+            state: "open" | "resolved" | "dismissed";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        RoomSessionState: "scheduled" | "running" | "ended" | "cancelled";
+        RoomSession: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            roomId: string;
+            /** Format: date-time */
+            startsAt: string;
+            durationMin: number;
+            state: components["schemas"]["RoomSessionState"];
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            endedAt?: string | null;
+        };
+        ScheduleRoomSessionRequest: {
+            /** Format: date-time */
+            startsAt: string;
+            durationMin: number;
+        };
+        PutRoomSessionGoalRequest: {
+            goal: string;
+        };
+        RoomSessionCheckinRequest: {
+            achieved: boolean;
+        };
+        RoomSessionGoal: {
+            /** Format: uuid */
+            sessionId: string;
+            /** Format: uuid */
+            userId: string;
+            goal: string;
+            achieved?: boolean | null;
         };
         ReviewScore: {
             criterionKey: string;
@@ -3812,6 +4245,166 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listMyRoadmaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started roadmaps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentRoadmapList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    startRoadmap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudentRoadmapStart"];
+            };
+        };
+        responses: {
+            /** @description Started roadmap. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentRoadmap"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMyRoadmap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started roadmap detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentRoadmapDetail"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateMyTopicProgress: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopicProgressUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated topic progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicProgress"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    addTopicNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopicNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved note. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicNote"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getStreak: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Streak summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Streak"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     getActivity: {
         parameters: {
             query?: {
@@ -4056,6 +4649,64 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeSimulationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationRun"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    submitSimulationReflection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReflectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved reflection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationReflection"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
@@ -5173,6 +5824,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
@@ -5210,7 +5862,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["JoinRoomRequest"];
+            };
+        };
         responses: {
             /** @description Joined. */
             200: {
@@ -5222,6 +5878,34 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    closeRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Closed room. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
@@ -5275,6 +5959,240 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    muteRoomMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomMemberMuteRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeRoomMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Report accepted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    scheduleRoomSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleRoomSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Scheduled. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomSession"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    startRoomSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Running. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomSession"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    endRoomSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomSession"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putRoomSessionGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutRoomSessionGoalRequest"];
+            };
+        };
+        responses: {
+            /** @description Goal saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomSessionGoal"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    roomSessionCheckin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomSessionCheckinRequest"];
+            };
+        };
+        responses: {
+            /** @description Check-in saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomSessionGoal"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];

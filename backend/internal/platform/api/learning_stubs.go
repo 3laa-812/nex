@@ -84,3 +84,57 @@ func (s *Server) GetDashboard(ctx context.Context, r apigen.GetDashboardRequestO
 	}
 	return s.learning.GetDashboard(ctx, r)
 }
+
+// ListMyRoadmaps delegates to the learning module.
+func (s *Server) ListMyRoadmaps(ctx context.Context, r apigen.ListMyRoadmapsRequestObject) (apigen.ListMyRoadmapsResponseObject, error) {
+	if !s.delegLearning() {
+		code, body := learningNotMounted()
+		return apigen.ListMyRoadmapsdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.learning.ListMyRoadmaps(ctx, r)
+}
+
+// StartRoadmap delegates to the learning module.
+func (s *Server) StartRoadmap(ctx context.Context, r apigen.StartRoadmapRequestObject) (apigen.StartRoadmapResponseObject, error) {
+	if !s.delegLearning() {
+		code, body := learningNotMounted()
+		return apigen.StartRoadmapdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.learning.StartRoadmap(ctx, r)
+}
+
+// GetMyRoadmap delegates to the learning module.
+func (s *Server) GetMyRoadmap(ctx context.Context, r apigen.GetMyRoadmapRequestObject) (apigen.GetMyRoadmapResponseObject, error) {
+	if !s.delegLearning() {
+		code, body := learningNotMounted()
+		return apigen.GetMyRoadmapdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.learning.GetMyRoadmap(ctx, r)
+}
+
+// UpdateMyTopicProgress delegates to the learning module.
+func (s *Server) UpdateMyTopicProgress(ctx context.Context, r apigen.UpdateMyTopicProgressRequestObject) (apigen.UpdateMyTopicProgressResponseObject, error) {
+	if !s.delegLearning() {
+		code, body := learningNotMounted()
+		return apigen.UpdateMyTopicProgressdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.learning.UpdateMyTopicProgress(ctx, r)
+}
+
+// AddTopicNote delegates to the learning module.
+func (s *Server) AddTopicNote(ctx context.Context, r apigen.AddTopicNoteRequestObject) (apigen.AddTopicNoteResponseObject, error) {
+	if !s.delegLearning() {
+		code, body := learningNotMounted()
+		return apigen.AddTopicNotedefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.learning.AddTopicNote(ctx, r)
+}
+
+// GetStreak delegates to the learning module.
+func (s *Server) GetStreak(ctx context.Context, r apigen.GetStreakRequestObject) (apigen.GetStreakResponseObject, error) {
+	if !s.delegLearning() {
+		code, body := learningNotMounted()
+		return apigen.GetStreakdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.learning.GetStreak(ctx, r)
+}

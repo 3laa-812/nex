@@ -73,3 +73,21 @@ func (s *Server) GetCareerFit(ctx context.Context, r apigen.GetCareerFitRequestO
 	}
 	return s.sim.GetCareerFit(ctx, r)
 }
+
+// CompleteSimulationRun delegates to the sim module.
+func (s *Server) CompleteSimulationRun(ctx context.Context, r apigen.CompleteSimulationRunRequestObject) (apigen.CompleteSimulationRunResponseObject, error) {
+	if !s.delegSim() {
+		code, body := simNotMounted()
+		return apigen.CompleteSimulationRundefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.sim.CompleteSimulationRun(ctx, r)
+}
+
+// SubmitSimulationReflection delegates to the sim module.
+func (s *Server) SubmitSimulationReflection(ctx context.Context, r apigen.SubmitSimulationReflectionRequestObject) (apigen.SubmitSimulationReflectionResponseObject, error) {
+	if !s.delegSim() {
+		code, body := simNotMounted()
+		return apigen.SubmitSimulationReflectiondefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.sim.SubmitSimulationReflection(ctx, r)
+}

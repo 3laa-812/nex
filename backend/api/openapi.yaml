@@ -908,6 +908,129 @@ paths:
         "412": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /v1/me/roadmaps:
+    get:
+      tags: [learning]
+      operationId: listMyRoadmaps
+      summary: Roadmaps the caller started.
+      responses:
+        "200":
+          description: Started roadmaps.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentRoadmapList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [learning]
+      operationId: startRoadmap
+      summary: Start a published roadmap.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudentRoadmapStart" }
+      responses:
+        "201":
+          description: Started roadmap.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentRoadmap" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/roadmaps/{id}:
+    get:
+      tags: [learning]
+      operationId: getMyRoadmap
+      summary: One started roadmap with progress per topic.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Started roadmap detail.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentRoadmapDetail" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/roadmaps/{id}/topics/{topicId}:
+    put:
+      tags: [learning]
+      operationId: updateMyTopicProgress
+      summary: Update one topic status.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: topicId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TopicProgressUpdate" }
+      responses:
+        "200":
+          description: Updated topic progress.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TopicProgress" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "412": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/topics/{topicId}/notes:
+    post:
+      tags: [learning]
+      operationId: addTopicNote
+      summary: Append a note to a topic (idempotent by clientId).
+      parameters:
+        - name: topicId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TopicNoteRequest" }
+      responses:
+        "201":
+          description: Saved note.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TopicNote" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/streak:
+    get:
+      tags: [learning]
+      operationId: getStreak
+      summary: Current streak, longest streak and freezes left.
+      responses:
+        "200":
+          description: Streak summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Streak" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /v1/me/activity:
     get:
       tags: [learning]
@@ -1093,6 +1216,55 @@ paths:
               schema: { $ref: "#/components/schemas/SimulationRunStep" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/simulation-runs/{id}/complete:
+    post:
+      tags: [sim]
+      operationId: completeSimulationRun
+      summary: Complete a run that reached a terminal step.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Completed run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SimulationRun" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/simulation-runs/{id}/reflection:
+    post:
+      tags: [sim]
+      operationId: submitSimulationReflection
+      summary: Record the one reflection for a completed run.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReflectionRequest" }
+      responses:
+        "200":
+          description: Saved reflection.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SimulationReflection" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
   /v1/me/career-fit:
@@ -1992,6 +2164,7 @@ paths:
               schema: { $ref: "#/components/schemas/Room" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
   /v1/rooms/{id}:
@@ -2024,6 +2197,11 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/JoinRoomRequest" }
       responses:
         "200":
           description: Joined.
@@ -2031,6 +2209,29 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/JoinRoomResponse" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/rooms/{id}/close:
+    post:
+      tags: [rooms]
+      operationId: closeRoom
+      summary: Close a room. Only the host can call this.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Closed room.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Room" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
@@ -2075,6 +2276,206 @@ paths:
         "204":
           description: Left.
         "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/rooms/{id}/members/{userId}/mute:
+    post:
+      tags: [rooms]
+      operationId: muteRoomMember
+      summary: Mute or unmute a room member. Only the host can call this.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoomMemberMuteRequest" }
+      responses:
+        "204":
+          description: Updated.
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/rooms/{id}/members/{userId}:
+    delete:
+      tags: [rooms]
+      operationId: removeRoomMember
+      summary: Remove a member from a room. Only the host can call this.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Removed.
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/reports:
+    post:
+      tags: [rooms]
+      operationId: createReport
+      summary: Report a user, room, message, review or submission. Stub until M13 stores it in the admin queue.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateReportRequest" }
+      responses:
+        "201":
+          description: Report accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/rooms/{id}/sessions:
+    post:
+      tags: [rooms]
+      operationId: scheduleRoomSession
+      summary: Schedule a session in a room.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScheduleRoomSessionRequest" }
+      responses:
+        "201":
+          description: Scheduled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomSession" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/room-sessions/{id}/start:
+    post:
+      tags: [rooms]
+      operationId: startRoomSession
+      summary: Start a scheduled session. The server records startedAt.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Running.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomSession" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/room-sessions/{id}/end:
+    post:
+      tags: [rooms]
+      operationId: endRoomSession
+      summary: End a running session. The server records endedAt and attendee minutes.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Ended.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomSession" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/room-sessions/{id}/goal:
+    put:
+      tags: [rooms]
+      operationId: putRoomSessionGoal
+      summary: Write the caller's goal for a session.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PutRoomSessionGoalRequest" }
+      responses:
+        "200":
+          description: Goal saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomSessionGoal" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/room-sessions/{id}/checkin:
+    post:
+      tags: [rooms]
+      operationId: roomSessionCheckin
+      summary: Mark the caller's goal achieved or not at the end of a session.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoomSessionCheckinRequest" }
+      responses:
+        "200":
+          description: Check-in saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomSessionGoal" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
@@ -2174,21 +2575,80 @@ components:
       required: [topicId, status, version, updatedAt]
       properties:
         topicId: { type: string, format: uuid }
-        status: { type: string, enum: [not_started, in_progress, done] }
+        status: { type: string, enum: [todo, doing, done] }
         note: { type: string }
         version: { type: integer, minimum: 1 }
         updatedAt: { type: string, format: date-time }
     TopicProgressUpdate:
       type: object
       properties:
-        status: { type: string, enum: [not_started, in_progress, done] }
+        status: { type: string, enum: [todo, doing, done] }
         note: { type: string }
+    StudentRoadmapStart:
+      type: object
+      required: [roadmapId]
+      properties:
+        roadmapId: { type: string, format: uuid }
+        targetDate: { type: string, format: date }
+    StudentRoadmap:
+      type: object
+      required: [id, roadmapId, roadmapVersion, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        roadmapId: { type: string, format: uuid }
+        roadmapVersion: { type: integer, minimum: 1 }
+        status: { type: string, enum: [active, paused, completed] }
+        targetDate: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+    StudentRoadmapList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/StudentRoadmap" }
+    StudentRoadmapDetail:
+      type: object
+      required: [id, roadmapId, roadmapVersion, status, createdAt, topics]
+      properties:
+        id: { type: string, format: uuid }
+        roadmapId: { type: string, format: uuid }
+        roadmapVersion: { type: integer, minimum: 1 }
+        status: { type: string, enum: [active, paused, completed] }
+        targetDate: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+        topics:
+          type: array
+          items: { $ref: "#/components/schemas/TopicProgress" }
+    TopicNoteRequest:
+      type: object
+      required: [clientId, body]
+      properties:
+        clientId: { type: string, format: uuid }
+        body: { type: string }
+    TopicNote:
+      type: object
+      required: [id, topicId, clientId, body, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        topicId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+    Streak:
+      type: object
+      required: [currentStreak, longestStreak, freezesLeft]
+      properties:
+        currentStreak: { type: integer, minimum: 0 }
+        longestStreak: { type: integer, minimum: 0 }
+        freezesLeft: { type: integer, minimum: 0, maximum: 2 }
     ActivitySummary:
       type: object
       required: [currentStreak, longestStreak, days]
       properties:
         currentStreak: { type: integer, minimum: 0 }
         longestStreak: { type: integer, minimum: 0 }
+        freezesLeft: { type: integer, minimum: 0, maximum: 2 }
         days:
           type: array
           items: { $ref: "#/components/schemas/ActivityDay" }
@@ -2216,12 +2676,15 @@ components:
           items: { $ref: "#/components/schemas/AdvisorRecommendation" }
     AdvisorRecommendation:
       type: object
-      required: [roadmapId, slug, title, reason]
+      required: [roadmapId, slug, title, score, reasons]
       properties:
         roadmapId: { type: string, format: uuid }
         slug: { type: string }
         title: { type: string }
-        reason: { type: string }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        reasons:
+          type: array
+          items: { type: string }
 
     Dashboard:
       type: object
@@ -2252,6 +2715,9 @@ components:
         slug: { type: string }
         title: { type: string }
         trackId: { type: string, format: uuid }
+        situation: { type: string }
+        difficulty: { type: integer, minimum: 1, maximum: 3 }
+        durationMin: { type: integer, minimum: 1 }
     Simulation:
       type: object
       required: [id, slug, title, steps]
@@ -2261,6 +2727,12 @@ components:
         title: { type: string }
         summary: { type: string }
         trackId: { type: string, format: uuid }
+        situation: { type: string }
+        difficulty: { type: integer, minimum: 1, maximum: 3 }
+        durationMin: { type: integer, minimum: 1 }
+        skillIds:
+          type: array
+          items: { type: string, format: uuid }
         steps:
           type: array
           items: { $ref: "#/components/schemas/SimulationStep" }
@@ -2305,32 +2777,77 @@ components:
           items: { $ref: "#/components/schemas/SimulationRunStep" }
     SimulationRunStep:
       type: object
-      required: [id, stepId, clientStepId, createdAt]
+      required: [id, stepId, stepKey, createdAt]
       properties:
         id: { type: string, format: uuid }
         stepId: { type: string, format: uuid }
-        clientStepId: { type: string }
+        stepKey: { type: string }
         choice: { type: string }
+        result:
+          type: object
+          additionalProperties: true
         createdAt: { type: string, format: date-time }
     SubmitStepRequest:
       type: object
-      required: [clientStepId]
+      required: [stepKey, decision]
       properties:
-        clientStepId: { type: string }
-        choice: { type: string }
+        stepKey: { type: string }
+        decision:
+          type: object
+          required: [optionId]
+          properties:
+            optionId: { type: string }
+    ReflectionRequest:
+      type: object
+      required: [enjoyed, stress, repeatIt]
+      properties:
+        enjoyed: { type: integer, minimum: 1, maximum: 5 }
+        stress: { type: integer, minimum: 1, maximum: 5 }
+        repeatIt: { type: boolean }
+        note: { type: string }
+    SimulationReflection:
+      type: object
+      required: [runId, enjoyed, stress, repeatIt, createdAt]
+      properties:
+        runId: { type: string, format: uuid }
+        enjoyed: { type: integer, minimum: 1, maximum: 5 }
+        stress: { type: integer, minimum: 1, maximum: 5 }
+        repeatIt: { type: boolean }
+        note: { type: string }
+        createdAt: { type: string, format: date-time }
     CareerFit:
       type: object
-      required: [items]
+      required: [ready, basedOnRuns]
       properties:
-        items:
+        ready: { type: boolean }
+        runsNeeded: { type: integer, minimum: 0 }
+        basedOnRuns: { type: integer, minimum: 0 }
+        note: { type: string }
+        tracks:
           type: array
-          items: { $ref: "#/components/schemas/CareerFitItem" }
-    CareerFitItem:
+          items: { $ref: "#/components/schemas/CareerFitTrack" }
+        situations:
+          type: array
+          items: { $ref: "#/components/schemas/CareerFitSituation" }
+        likedSituations:
+          type: array
+          items: { type: string }
+        stressfulSituations:
+          type: array
+          items: { type: string }
+    CareerFitTrack:
       type: object
-      required: [skillId, score]
+      required: [trackId, score]
       properties:
-        skillId: { type: string, format: uuid }
+        trackId: { type: string, format: uuid }
         score: { type: number }
+    CareerFitSituation:
+      type: object
+      required: [situation, avgEnjoyed, avgStress]
+      properties:
+        situation: { type: string }
+        avgEnjoyed: { type: number }
+        avgStress: { type: number }
 
     MissionList:
       type: object
@@ -3546,6 +4063,70 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/RoomMessage" }
+    JoinRoomRequest:
+      type: object
+      properties:
+        inviteCode: { type: string, maxLength: 64 }
+    RoomMemberMuteRequest:
+      type: object
+      required: [muted]
+      properties:
+        muted: { type: boolean }
+    CreateReportRequest:
+      type: object
+      required: [targetType, targetId, reason]
+      properties:
+        targetType: { type: string, enum: [user, room, message, review, submission] }
+        targetId: { type: string, format: uuid }
+        reason: { type: string, minLength: 1, maxLength: 200 }
+        details: { type: string, maxLength: 2000 }
+    Report:
+      type: object
+      required: [id, targetType, targetId, state, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        targetType: { type: string, enum: [user, room, message, review, submission] }
+        targetId: { type: string, format: uuid }
+        state: { type: string, enum: [open, resolved, dismissed] }
+        createdAt: { type: string, format: date-time }
+    RoomSessionState:
+      type: string
+      enum: [scheduled, running, ended, cancelled]
+    RoomSession:
+      type: object
+      required: [id, roomId, startsAt, durationMin, state]
+      properties:
+        id: { type: string, format: uuid }
+        roomId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        durationMin: { type: integer, minimum: 5, maximum: 240 }
+        state: { $ref: "#/components/schemas/RoomSessionState" }
+        startedAt: { type: [string, "null"], format: date-time }
+        endedAt: { type: [string, "null"], format: date-time }
+    ScheduleRoomSessionRequest:
+      type: object
+      required: [startsAt, durationMin]
+      properties:
+        startsAt: { type: string, format: date-time }
+        durationMin: { type: integer, minimum: 5, maximum: 240 }
+    PutRoomSessionGoalRequest:
+      type: object
+      required: [goal]
+      properties:
+        goal: { type: string, minLength: 1, maxLength: 500 }
+    RoomSessionCheckinRequest:
+      type: object
+      required: [achieved]
+      properties:
+        achieved: { type: boolean }
+    RoomSessionGoal:
+      type: object
+      required: [sessionId, userId, goal]
+      properties:
+        sessionId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        goal: { type: string }
+        achieved: { type: [boolean, "null"] }
     ReviewScore:
       type: object
       required: [criterionKey, score]

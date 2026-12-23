@@ -44,6 +44,7 @@ import (
 	missiondomain "github.com/3laa-812/nex/backend/internal/modules/mission/domain"
 	roomshttp "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/http"
 	roomspg "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/postgres"
+	roomsrealtime "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/realtime"
 	roomsapp "github.com/3laa-812/nex/backend/internal/modules/rooms/app"
 	simhttp "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/http"
 	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
@@ -69,6 +70,7 @@ import (
 	"github.com/3laa-812/nex/backend/internal/platform/obs"
 	"github.com/3laa-812/nex/backend/internal/platform/ratelimit"
 	procrun "github.com/3laa-812/nex/backend/internal/platform/run"
+	"github.com/3laa-812/nex/backend/internal/platform/wsgateway"
 	"github.com/3laa-812/nex/backend/internal/platform/wsticket"
 )
 
@@ -174,6 +176,7 @@ func run() error {
 		return fmt.Errorf("api: identity service: %w", err)
 	}
 	idHandler := identityhttp.New(log, idSvc)
+	idDirectory := identityapp.NewDirectory(txRunner, store.Users, store.Roles, store.Profiles)
 
 	// The catalog public reads share the api's transaction runner and keep a
 	// short in-process cache, so a hot roadmap read never touches Postgres.
@@ -196,18 +199,23 @@ func run() error {
 
 	learningStore := learningpg.New()
 	learningSvc := learningapp.New(learningapp.Deps{
-		Tx:         txRunner,
-		Store:      learningStore.Progress,
-		Clock:      clock.System{},
-		Roadmaps:   learningRoadmapReader{svc: catalogSvc},
-		Roles:      learningRoleReader{svc: catalogSvc},
-		RoleLister: learningRoleLister{svc: catalogSvc},
+		Tx:              txRunner,
+		Store:           learningStore.Progress,
+		Clock:           clock.System{},
+		Roadmaps:        learningRoadmapReader{svc: catalogSvc},
+		Roles:           learningRoleReader{svc: catalogSvc},
+		RoleLister:      learningRoleLister{svc: catalogSvc},
+		AdvisorRoadmaps: learningAdvisorRoadmaps{svc: catalogSvc},
+		AdvisorProfile:  learningAdvisorProfile{svc: idSvc},
+		Timezones:       learningTimezoneReader{dir: idDirectory},
 	})
 	learningHandler := learninghttp.New(log, learningSvc)
 
 	simStore := simpg.NewStore(pool)
 	simSkillProvider := simSkillReader{svc: learningSvc}
-	simSvc := simapp.NewService(simStore, simStore, simSkillProvider)
+	simSvc := simapp.NewService(simStore, simStore, simSkillProvider, simapp.Options{
+		Tx: txRunner, Events: simpg.NewEventAppender(), Clock: clock.System{},
+	})
 	simHandler := simhttp.New(log, simSvc)
 
 	// The media repository is needed even without object storage: a submission
@@ -244,7 +252,14 @@ func run() error {
 	if ticketIssuer != nil {
 		roomsTickets = roomTicketIssuer{issuer: ticketIssuer}
 	}
-	roomsSvc := roomsapp.NewService(roomsapp.Deps{Tx: txRunner, Repo: roomsStore, Tickets: roomsTickets})
+	var roomsRealtime roomsapp.TimerPublisher
+	if redisClient != nil {
+		roomsRealtime = roomsrealtime.New(wsgateway.NewRedisBus(redisClient))
+	}
+	roomsSvc := roomsapp.NewService(roomsapp.Deps{
+		Tx: txRunner, Repo: roomsStore, Tickets: roomsTickets,
+		Events: roomspg.NewEventAppender(), Realtime: roomsRealtime,
+	})
 	roomsHandler := roomshttp.New(log, roomsSvc)
 
 	// Verify: reviewer settings, capacity and assignment. The mission adapter
@@ -679,6 +694,63 @@ func toVerifySubmissionInfo(info missiondomain.SubmissionInfo) verifyapp.Submiss
 	}
 }
 
+// learningAdvisorRoadmaps adapts the catalog catalog to the learning advisor.
+type learningAdvisorRoadmaps struct{ svc *catalogapp.Service }
+
+func (a learningAdvisorRoadmaps) AdvisorCandidates(ctx context.Context) ([]learningdomain.AdvisorCandidate, error) {
+	rows, err := a.svc.AdvisorCandidates(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]learningdomain.AdvisorCandidate, 0, len(rows))
+	for _, r := range rows {
+		title := r.Title.EN
+		if title == "" {
+			title = r.Title.AR
+		}
+		levels := make([]string, 0, len(r.AdvisorMeta.Levels))
+		for _, l := range r.AdvisorMeta.Levels {
+			levels = append(levels, string(l))
+		}
+		out = append(out, learningdomain.AdvisorCandidate{
+			RoadmapID: r.ID, TrackID: r.TrackID, Slug: r.Slug, Title: title,
+			Levels: levels, Goals: append([]string{}, r.AdvisorMeta.Goals...),
+			WeeklyHoursMin: r.AdvisorMeta.WeeklyHoursMin, WeeklyHoursIdeal: r.AdvisorMeta.WeeklyHoursIdeal,
+		})
+	}
+	return out, nil
+}
+
+// learningAdvisorProfile fills advisor answers from the student profile.
+type learningAdvisorProfile struct{ svc *identityapp.Service }
+
+func (p learningAdvisorProfile) AdvisorProfile(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, int, string, error) {
+	view, err := p.svc.GetStudentProfile(ctx, userID)
+	if err != nil {
+		return nil, 0, "", err
+	}
+	hours := 0
+	if view.Profile.WeeklyHours != nil {
+		hours = *view.Profile.WeeklyHours
+	}
+	goal := ""
+	if view.Profile.Goal != nil {
+		goal = string(*view.Profile.Goal)
+	}
+	return view.Profile.TrackInterest, hours, goal, nil
+}
+
+// learningTimezoneReader adapts the identity directory to learning's timezone port.
+type learningTimezoneReader struct{ dir *identityapp.DirectoryService }
+
+func (r learningTimezoneReader) Timezone(ctx context.Context, userID uuid.UUID) (string, error) {
+	view, err := r.dir.Get(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+	return view.Timezone, nil
+}
+
 // evidenceIdentityReader adapts the identity service to the evidence port.
 type evidenceIdentityReader struct{ svc *identityapp.Service }
 
@@ -1037,6 +1109,14 @@ func (r learningRoadmapReader) TopicSkillIDs(ctx context.Context, roadmapID, top
 		}
 	}
 	return nil, nil
+}
+
+func (r learningRoadmapReader) PublishedVersion(ctx context.Context, roadmapID uuid.UUID) (int, error) {
+	snap, err := r.svc.Roadmap(ctx, roadmapID)
+	if err != nil {
+		return 0, err
+	}
+	return snap.Version, nil
 }
 
 // learningRoleReader adapts catalog job roles to learning's port.

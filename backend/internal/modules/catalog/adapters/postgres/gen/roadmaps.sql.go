@@ -301,6 +301,47 @@ func (q *Queries) ListAdminRoadmaps(ctx context.Context, arg ListAdminRoadmapsPa
 	return items, nil
 }
 
+const listAdvisorRoadmaps = `-- name: ListAdvisorRoadmaps :many
+SELECT id, track_id, slug, title, advisor_meta
+FROM catalog.roadmaps
+WHERE current_version > 0 AND status <> 'archived'
+ORDER BY slug
+`
+
+type ListAdvisorRoadmapsRow struct {
+	ID          uuid.UUID       `json:"id"`
+	TrackID     uuid.UUID       `json:"track_id"`
+	Slug        string          `json:"slug"`
+	Title       json.RawMessage `json:"title"`
+	AdvisorMeta json.RawMessage `json:"advisor_meta"`
+}
+
+func (q *Queries) ListAdvisorRoadmaps(ctx context.Context) ([]ListAdvisorRoadmapsRow, error) {
+	rows, err := q.db.Query(ctx, listAdvisorRoadmaps)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdvisorRoadmapsRow{}
+	for rows.Next() {
+		var i ListAdvisorRoadmapsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TrackID,
+			&i.Slug,
+			&i.Title,
+			&i.AdvisorMeta,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPublishedRoadmaps = `-- name: ListPublishedRoadmaps :many
 SELECT r.id, r.track_id, r.slug, r.title, r.summary, r.current_version,
        r.review_expires_at, r.updated_at, v.snapshot, v.published_at

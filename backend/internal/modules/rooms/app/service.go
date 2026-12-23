@@ -4,6 +4,7 @@ package app
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"strings"
@@ -23,15 +24,30 @@ type Repository interface {
 	InsertMember(ctx context.Context, tx db.Tx, roomID, userID uuid.UUID, role domain.MemberRole) (bool, error)
 	GetRoom(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Room, error)
 	GetMemberRole(ctx context.Context, tx db.Tx, roomID, userID uuid.UUID) (domain.MemberRole, bool, error)
+	IsMemberMuted(ctx context.Context, tx db.Tx, roomID, userID uuid.UUID) (bool, error)
+	SetMemberMuted(ctx context.Context, tx db.Tx, roomID, userID uuid.UUID, muted bool) (bool, error)
 	ClaimSeat(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error)
 	ReleaseSeat(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error)
 	DeleteMember(ctx context.Context, tx db.Tx, roomID, userID uuid.UUID) (bool, error)
+	CloseRoom(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Room, error)
+	ListRoomIDsAfter(ctx context.Context, tx db.Tx, afterID *uuid.UUID, limit int) ([]uuid.UUID, error)
+	CountRoomMembers(ctx context.Context, tx db.Tx, roomID uuid.UUID) (int, error)
+	ReconcileRoomMemberCount(ctx context.Context, tx db.Tx, roomID uuid.UUID, count int) (bool, error)
 	CountUserMemberships(ctx context.Context, tx db.Tx, userID uuid.UUID) (int, error)
 	LockUser(ctx context.Context, tx db.Tx, userID uuid.UUID) error
 	ListPublicRooms(ctx context.Context, tx db.Tx, kind, subject string, cursorTime time.Time, cursorID uuid.UUID, cursorSet bool, limit int) ([]domain.Room, error)
 	LastSeq(ctx context.Context, tx db.Tx, roomID uuid.UUID) (int64, error)
 	SendMessage(ctx context.Context, tx db.Tx, msg domain.Message) (domain.Message, error)
 	ListMessagesAfter(ctx context.Context, tx db.Tx, roomID uuid.UUID, afterSeq int64, limit int) ([]domain.Message, error)
+	ScheduleSession(ctx context.Context, tx db.Tx, session domain.Session) (domain.Session, error)
+	GetSession(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Session, error)
+	StartSession(ctx context.Context, tx db.Tx, id uuid.UUID, now time.Time) (domain.Session, bool, error)
+	EndSession(ctx context.Context, tx db.Tx, id uuid.UUID, now time.Time) (domain.Session, bool, error)
+	ListRunningDueSessions(ctx context.Context, tx db.Tx, now time.Time) ([]domain.Session, error)
+	ListSessionParticipants(ctx context.Context, tx db.Tx, sessionID uuid.UUID) ([]domain.SessionGoal, error)
+	UpsertSessionGoal(ctx context.Context, tx db.Tx, sessionID, userID uuid.UUID, goal string) (domain.SessionGoal, error)
+	CheckinSessionGoal(ctx context.Context, tx db.Tx, sessionID, userID uuid.UUID, achieved bool) (domain.SessionGoal, error)
+	ClaimDueSessionReminders(ctx context.Context, tx db.Tx, now time.Time) ([]domain.Session, error)
 }
 
 // TicketIssuer mints a single-use realtime ticket bound to a room.
@@ -41,22 +57,37 @@ type TicketIssuer interface {
 
 // Deps wires a Service.
 type Deps struct {
-	Tx      db.TxRunner
-	Repo    Repository
-	Tickets TicketIssuer
+	Tx       db.TxRunner
+	Repo     Repository
+	Tickets  TicketIssuer
+	Events   EventAppender
+	Realtime TimerPublisher
+	Now      func() time.Time
 }
 
 // Service implements the rooms use cases.
 type Service struct {
-	tx      db.TxRunner
-	repo    Repository
-	tickets TicketIssuer
+	tx       db.TxRunner
+	repo     Repository
+	tickets  TicketIssuer
+	events   EventAppender
+	realtime TimerPublisher
+	clock    func() time.Time
 }
 
 // NewService creates a Service.
 func NewService(deps Deps) *Service {
-	return &Service{tx: deps.Tx, repo: deps.Repo, tickets: deps.Tickets}
+	clock := deps.Now
+	if clock == nil {
+		clock = func() time.Time { return time.Now().UTC() }
+	}
+	return &Service{
+		tx: deps.Tx, repo: deps.Repo, tickets: deps.Tickets,
+		events: deps.Events, realtime: deps.Realtime, clock: clock,
+	}
 }
+
+func (s *Service) now() time.Time { return s.clock().UTC() }
 
 // JoinResult is what a successful join returns.
 type JoinResult struct {
@@ -117,7 +148,13 @@ func (s *Service) CreateRoom(ctx context.Context, ownerID uuid.UUID, in domain.C
 			return domain.ErrRoomFull
 		}
 		out, err = s.repo.GetRoom(ctx, tx, room.ID)
-		return err
+		if err != nil {
+			return err
+		}
+		if s.events != nil {
+			return s.events.Append(ctx, tx, roomCreatedEvent(out, s.now()))
+		}
+		return nil
 	})
 	if err != nil {
 		return domain.Room{}, err
@@ -165,7 +202,7 @@ func (s *Service) ListRooms(ctx context.Context, kind, subject string, cursorTim
 }
 
 // JoinRoom claims a seat atomically. Joining twice is idempotent.
-func (s *Service) JoinRoom(ctx context.Context, userID, roomID uuid.UUID) (JoinResult, error) {
+func (s *Service) JoinRoom(ctx context.Context, userID, roomID uuid.UUID, code string) (JoinResult, error) {
 	var out JoinResult
 	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
 		if err := s.repo.LockUser(ctx, tx, userID); err != nil {
@@ -181,6 +218,12 @@ func (s *Service) JoinRoom(ctx context.Context, userID, roomID uuid.UUID) (JoinR
 		_, member, err := s.repo.GetMemberRole(ctx, tx, roomID, userID)
 		if err != nil {
 			return err
+		}
+		if !member && room.Visibility == domain.VisibilityInvite {
+			if room.InviteCode == nil || code == "" ||
+				subtle.ConstantTimeCompare([]byte(*room.InviteCode), []byte(code)) != 1 {
+				return domain.ErrInviteCodeRequired
+			}
 		}
 		if !member {
 			n, err := s.repo.CountUserMemberships(ctx, tx, userID)
@@ -221,6 +264,30 @@ func (s *Service) JoinRoom(ctx context.Context, userID, roomID uuid.UUID) (JoinR
 		}
 		out.WSTicket = value
 		out.ExpiresAt = expiresAt
+	}
+	return out, nil
+}
+
+// CloseRoom closes a room. Only the host can close it; closed rooms free the
+// room-limit slot and reject new joins.
+func (s *Service) CloseRoom(ctx context.Context, callerID, roomID uuid.UUID) (domain.Room, error) {
+	var out domain.Room
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		if _, err := s.repo.GetRoom(ctx, tx, roomID); err != nil {
+			return err
+		}
+		if err := s.requireHost(ctx, tx, roomID, callerID); err != nil {
+			return err
+		}
+		room, err := s.repo.CloseRoom(ctx, tx, roomID)
+		if err != nil {
+			return err
+		}
+		out = room
+		return nil
+	})
+	if err != nil {
+		return domain.Room{}, err
 	}
 	return out, nil
 }
@@ -276,6 +343,13 @@ func (s *Service) SendMessage(ctx context.Context, authorID, roomID uuid.UUID, k
 		} else if !ok {
 			return domain.ErrNotMember
 		}
+		muted, err := s.repo.IsMemberMuted(ctx, tx, roomID, authorID)
+		if err != nil {
+			return err
+		}
+		if muted {
+			return domain.ErrMuted
+		}
 		msg := domain.Message{
 			ID:        uuid.New(),
 			RoomID:    roomID,
@@ -304,8 +378,11 @@ func (s *Service) ListMessages(ctx context.Context, callerID, roomID uuid.UUID, 
 	if afterSeq < 0 {
 		return nil, domain.ErrInvalidMessage
 	}
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 {
 		limit = 50
+	}
+	if limit > 1000 {
+		limit = 1000
 	}
 	var out []domain.Message
 	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
@@ -364,11 +441,23 @@ func MapError(err error) error {
 		return apperr.Conflict("room_full", "The room is full.")
 	case errors.Is(err, domain.ErrTooManyRooms):
 		return apperr.Conflict("room_limit", "You are in too many rooms.")
-	case errors.Is(err, domain.ErrRoomClosed), errors.Is(err, domain.ErrHostCannotLeave):
+	case errors.Is(err, domain.ErrRoomClosed), errors.Is(err, domain.ErrHostCannotLeave), errors.Is(err, domain.ErrCannotModerateHost):
 		return apperr.Conflict("invalid_state", err.Error())
 	case errors.Is(err, domain.ErrNotMember):
 		return apperr.Wrap(apperr.KindForbidden, "forbidden", "You are not a member of this room.", err)
-	case errors.Is(err, domain.ErrInvalidRoom), errors.Is(err, domain.ErrInvalidMessage):
+	case errors.Is(err, domain.ErrMuted):
+		return apperr.Wrap(apperr.KindForbidden, "muted", "You are muted in this room.", err)
+	case errors.Is(err, domain.ErrInviteCodeRequired):
+		return apperr.Wrap(apperr.KindForbidden, "forbidden", "A valid invite code is required.", err)
+	case errors.Is(err, domain.ErrNotHost):
+		return apperr.Wrap(apperr.KindForbidden, "forbidden", "Only the room host can do this.", err)
+	case errors.Is(err, domain.ErrMemberNotFound):
+		return apperr.NotFound("the member does not exist")
+	case errors.Is(err, domain.ErrSessionNotFound):
+		return apperr.NotFound("the session does not exist")
+	case errors.Is(err, domain.ErrInvalidSessionState):
+		return apperr.Conflict("invalid_state", "The session is not in the right state.")
+	case errors.Is(err, domain.ErrInvalidRoom), errors.Is(err, domain.ErrInvalidMessage), errors.Is(err, domain.ErrInvalidSession):
 		return apperr.Wrap(apperr.KindValidation, "validation_failed", err.Error(), err)
 	default:
 		return apperr.Wrap(apperr.KindInternal, "internal_error", "rooms request failed", err)

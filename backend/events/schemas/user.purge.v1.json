@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex.local/events/user.purge.v1.json",
+  "title": "user.purge",
+  "type": "object",
+  "required": ["id", "type", "version", "aggregate", "aggregateId", "aggVersion", "data"],
+  "properties": {
+    "id": {"type": "string", "format": "uuid"},
+    "type": {"const": "user.purge"},
+    "version": {"const": 1},
+    "occurredAt": {"type": "string", "format": "date-time"},
+    "aggregate": {"type": "string"},
+    "aggregateId": {"type": "string", "format": "uuid"},
+    "aggVersion": {"type": "integer", "minimum": 0},
+    "data": {"type": "object"},
+    "traceId": {"type": "string"}
+  },
+  "additionalProperties": false
+}

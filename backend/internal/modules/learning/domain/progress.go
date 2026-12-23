@@ -3,6 +3,9 @@ package domain
 
 import (
 	"errors"
+	"math"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,8 +16,8 @@ type TopicStatus string
 
 // Topic statuses.
 const (
-	TopicNotStarted TopicStatus = "not_started"
-	TopicInProgress TopicStatus = "in_progress"
+	TopicNotStarted TopicStatus = "todo"
+	TopicInProgress TopicStatus = "doing"
 	TopicDone       TopicStatus = "done"
 )
 
@@ -47,10 +50,25 @@ type ActivityDay struct {
 
 // AdvisorRequest is the input to the rules-based roadmap advisor.
 type AdvisorRequest struct {
-	TrackID     *uuid.UUID
-	Level       string
-	Goals       []string
-	WeeklyHours int
+	TrackID        *uuid.UUID
+	TrackInterests []uuid.UUID
+	TopTrackID     *uuid.UUID
+	Level          string
+	Goals          []string
+	WeeklyHours    int
+	TrackEnjoyment map[uuid.UUID]float64
+}
+
+// AdvisorCandidate is one published roadmap with its advisor metadata.
+type AdvisorCandidate struct {
+	RoadmapID        uuid.UUID
+	TrackID          uuid.UUID
+	Slug             string
+	Title            string
+	Levels           []string
+	Goals            []string
+	WeeklyHoursMin   int
+	WeeklyHoursIdeal int
 }
 
 // AdvisorRecommendation is one roadmap suggested to a learner.
@@ -58,7 +76,153 @@ type AdvisorRecommendation struct {
 	RoadmapID uuid.UUID
 	Slug      string
 	Title     string
-	Reason    string
+	Score     int
+	Reasons   []string
+}
+
+// Advisor scoring weights from 05-domain-rules section 4.
+const (
+	advisorTrackMatch = 35.0
+	advisorTopTrack   = 20.0
+	advisorLevelFit   = 25.0
+	advisorGoalFit    = 15.0
+	advisorTimeFit    = 15.0
+	advisorFitSignals = 10.0
+)
+
+var advisorLevelOrder = map[string]int{"beginner": 0, "some": 1, "intermediate": 2}
+
+// RecommendRoadmaps is the pure rules-based roadmap advisor. It scores each
+// candidate, returns the top three above 40, or the closest one with a note
+// when none pass.
+func RecommendRoadmaps(req AdvisorRequest, candidates []AdvisorCandidate) []AdvisorRecommendation {
+	if len(candidates) == 0 {
+		return []AdvisorRecommendation{}
+	}
+	interests := map[uuid.UUID]bool{}
+	if req.TrackID != nil {
+		interests[*req.TrackID] = true
+	}
+	for _, id := range req.TrackInterests {
+		interests[id] = true
+	}
+	goalSet := map[string]bool{}
+	for _, g := range req.Goals {
+		goalSet[strings.ToLower(strings.TrimSpace(g))] = true
+	}
+	type scored struct {
+		rec   AdvisorRecommendation
+		score float64
+	}
+	all := make([]scored, 0, len(candidates))
+	for _, c := range candidates {
+		var score float64
+		reasons := make([]string, 0, 5)
+		// Track match.
+		if interests[c.TrackID] {
+			score += advisorTrackMatch
+			reasons = append(reasons, "Matches your track interest.")
+		} else if req.TopTrackID != nil && *req.TopTrackID == c.TrackID {
+			score += advisorTopTrack
+			reasons = append(reasons, "Matches your top career fit track.")
+		}
+		// Level fit.
+		level := strings.ToLower(strings.TrimSpace(req.Level))
+		if level != "" {
+			if containsString(c.Levels, level) {
+				score += advisorLevelFit
+				reasons = append(reasons, "Fits your "+level+" level.")
+			} else if adjacentLevel(level, c.Levels) {
+				score += advisorLevelFit / 2
+				reasons = append(reasons, "Close to your "+level+" level.")
+			}
+		}
+		// Goal fit.
+		for _, g := range c.Goals {
+			if goalSet[strings.ToLower(strings.TrimSpace(g))] {
+				score += advisorGoalFit
+				reasons = append(reasons, "Matches your goal: "+g+".")
+				break
+			}
+		}
+		// Time fit.
+		if req.WeeklyHours > 0 && (c.WeeklyHoursIdeal > 0 || c.WeeklyHoursMin > 0) {
+			var fit float64
+			switch {
+			case c.WeeklyHoursIdeal > 0 && req.WeeklyHours >= c.WeeklyHoursIdeal:
+				fit = advisorTimeFit
+			case c.WeeklyHoursIdeal > c.WeeklyHoursMin && req.WeeklyHours > c.WeeklyHoursMin:
+				fit = advisorTimeFit * float64(req.WeeklyHours-c.WeeklyHoursMin) / float64(c.WeeklyHoursIdeal-c.WeeklyHoursMin)
+			case c.WeeklyHoursIdeal == c.WeeklyHoursMin && req.WeeklyHours >= c.WeeklyHoursMin && c.WeeklyHoursMin > 0:
+				fit = advisorTimeFit
+			}
+			if fit > 0 {
+				score += fit
+				reasons = append(reasons, "Fits your weekly time budget.")
+			}
+		}
+		// Fit signals from simulation enjoyment in this track.
+		if avg := req.TrackEnjoyment[c.TrackID]; avg > 0 {
+			if avg > 5 {
+				avg = 5
+			}
+			score += avg / 5 * advisorFitSignals
+			reasons = append(reasons, "Your simulation runs in this track were enjoyable.")
+		}
+		all = append(all, scored{
+			rec: AdvisorRecommendation{
+				RoadmapID: c.RoadmapID, Slug: c.Slug, Title: c.Title,
+				Score: int(math.Round(score)), Reasons: reasons,
+			},
+			score: score,
+		})
+	}
+	sort.SliceStable(all, func(i, j int) bool {
+		if all[i].score != all[j].score {
+			return all[i].score > all[j].score
+		}
+		return all[i].rec.Slug < all[j].rec.Slug
+	})
+	out := make([]AdvisorRecommendation, 0, 3)
+	for _, s := range all {
+		if s.score > 40 {
+			out = append(out, s.rec)
+			if len(out) == 3 {
+				break
+			}
+		}
+	}
+	if len(out) == 0 {
+		top := all[0].rec
+		top.Reasons = append(append([]string{}, top.Reasons...), "Closest match based on your answers.")
+		return []AdvisorRecommendation{top}
+	}
+	return out
+}
+
+func containsString(items []string, target string) bool {
+	for _, item := range items {
+		if strings.ToLower(item) == target {
+			return true
+		}
+	}
+	return false
+}
+
+func adjacentLevel(level string, levels []string) bool {
+	want, ok := advisorLevelOrder[level]
+	if !ok {
+		return false
+	}
+	for _, l := range levels {
+		if have, ok := advisorLevelOrder[strings.ToLower(l)]; ok {
+			diff := have - want
+			if diff == 1 || diff == -1 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // SkillSource identifies where a skill state row came from.

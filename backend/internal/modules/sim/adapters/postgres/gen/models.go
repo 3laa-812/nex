@@ -115,23 +115,36 @@ type CatalogTrack struct {
 	Position int32           `json:"position"`
 }
 
+type SimCareerFitReport struct {
+	StudentID   uuid.UUID       `json:"student_id"`
+	BasedOnRuns int32           `json:"based_on_runs"`
+	Result      json.RawMessage `json:"result"`
+	ComputedAt  time.Time       `json:"computed_at"`
+}
+
 type SimReflection struct {
-	ID        uuid.UUID `json:"id"`
 	RunID     uuid.UUID `json:"run_id"`
-	Content   string    `json:"content"`
+	Enjoyed   int16     `json:"enjoyed"`
+	Stress    int16     `json:"stress"`
+	RepeatIt  bool      `json:"repeat_it"`
+	Note      *string   `json:"note"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
 type SimSimulation struct {
-	ID        uuid.UUID       `json:"id"`
-	Slug      string          `json:"slug"`
-	TrackID   *uuid.UUID      `json:"track_id"`
-	Title     json.RawMessage `json:"title"`
-	Summary   json.RawMessage `json:"summary"`
-	Status    string          `json:"status"`
-	Version   int32           `json:"version"`
-	CreatedAt time.Time       `json:"created_at"`
-	UpdatedAt time.Time       `json:"updated_at"`
+	ID          uuid.UUID       `json:"id"`
+	Slug        string          `json:"slug"`
+	TrackID     *uuid.UUID      `json:"track_id"`
+	Title       json.RawMessage `json:"title"`
+	Summary     json.RawMessage `json:"summary"`
+	Status      string          `json:"status"`
+	Version     int32           `json:"version"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+	Situation   string          `json:"situation"`
+	Difficulty  int16           `json:"difficulty"`
+	DurationMin int16           `json:"duration_min"`
+	SkillIds    []uuid.UUID     `json:"skill_ids"`
 }
 
 type SimSimulationRun struct {
@@ -142,6 +155,7 @@ type SimSimulationRun struct {
 	Score        int32              `json:"score"`
 	StartedAt    time.Time          `json:"started_at"`
 	CompletedAt  pgtype.Timestamptz `json:"completed_at"`
+	SimVersion   int32              `json:"sim_version"`
 }
 
 type SimSimulationRunStep struct {
@@ -162,4 +176,6 @@ type SimSimulationStep struct {
 	Options      json.RawMessage `json:"options"`
 	SkillWeights json.RawMessage `json:"skill_weights"`
 	CreatedAt    time.Time       `json:"created_at"`
+	Terminal     bool            `json:"terminal"`
+	Next         json.RawMessage `json:"next"`
 }

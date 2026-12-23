@@ -38,6 +38,29 @@ func (r *Roadmaps) Get(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Road
 	return rm, nil
 }
 
+// ListAdvisorRoadmaps returns published roadmaps with advisor metadata.
+func (r *Roadmaps) ListAdvisorRoadmaps(ctx context.Context, tx db.Tx) ([]domain.AdvisorCandidate, error) {
+	rows, err := q(tx).ListAdvisorRoadmaps(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: list advisor roadmaps: %w", err)
+	}
+	out := make([]domain.AdvisorCandidate, 0, len(rows))
+	for _, row := range rows {
+		title, err := decodeText(row.Title)
+		if err != nil {
+			return nil, err
+		}
+		var meta domain.AdvisorMeta
+		if err := decodeJSON(row.AdvisorMeta, &meta); err != nil {
+			return nil, err
+		}
+		out = append(out, domain.AdvisorCandidate{
+			ID: row.ID, TrackID: row.TrackID, Slug: row.Slug, Title: title, AdvisorMeta: meta,
+		})
+	}
+	return out, nil
+}
+
 // ListAdmin returns one page of working copies, newest first.
 func (r *Roadmaps) ListAdmin(ctx context.Context, tx db.Tx, status *domain.RoadmapStatus, afterUpdatedAt *time.Time, afterID *uuid.UUID, limit int32) ([]domain.Summary, error) {
 	params := catalogdb.ListAdminRoadmapsParams{Lim: limit}
@@ -199,7 +222,7 @@ func (r *Roadmaps) Publish(ctx context.Context, tx db.Tx, id uuid.UUID, expected
 		return domain.Roadmap{}, err
 	}
 	rm.Stages = stages
-	snapshot, err := json.Marshal(domain.Snapshot{Stages: stages})
+	snapshot, err := json.Marshal(domain.Snapshot{Title: rm.Title, Summary: rm.Summary, Stages: stages})
 	if err != nil {
 		return domain.Roadmap{}, fmt.Errorf("catalog: encode snapshot: %w", err)
 	}
@@ -269,6 +292,12 @@ func (r *Roadmaps) GetPublished(ctx context.Context, tx db.Tx, id uuid.UUID) (do
 	var snapshot domain.Snapshot
 	if err := decodeJSON(row.Snapshot, &snapshot); err != nil {
 		return domain.Published{}, err
+	}
+	if snapshot.Title.EN != "" || snapshot.Title.AR != "" {
+		title = snapshot.Title
+	}
+	if snapshot.Summary.EN != "" || snapshot.Summary.AR != "" {
+		summary = snapshot.Summary
 	}
 	return domain.Published{
 		ID:              row.ID,

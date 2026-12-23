@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	learningdb "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/postgres/gen"
 	"github.com/3laa-812/nex/backend/internal/modules/learning/domain"
@@ -272,4 +273,180 @@ func (Progress) ListSkillState(ctx context.Context, tx db.Tx, userID uuid.UUID) 
 		})
 	}
 	return out, nil
+}
+
+func toStudentRoadmap(row learningdb.LearningStudentRoadmap) domain.StudentRoadmap {
+	rm := domain.StudentRoadmap{
+		ID: row.ID, UserID: row.StudentID, RoadmapID: row.RoadmapID,
+		RoadmapVersion: int(row.RoadmapVersion), Status: row.Status,
+		CreatedAt: row.CreatedAt,
+	}
+	if row.TargetDate.Valid {
+		t := row.TargetDate.Time
+		rm.TargetDate = &t
+	}
+	return rm
+}
+
+// GetActiveStudentRoadmap implements the learning store.
+func (Progress) GetActiveStudentRoadmap(ctx context.Context, tx db.Tx, userID, roadmapID uuid.UUID) (domain.StudentRoadmap, error) {
+	row, err := learningdb.New(tx).GetActiveStudentRoadmap(ctx, learningdb.GetActiveStudentRoadmapParams{
+		StudentID: userID, RoadmapID: roadmapID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.StudentRoadmap{}, domain.ErrProgressNotFound
+	}
+	if err != nil {
+		return domain.StudentRoadmap{}, err
+	}
+	return toStudentRoadmap(row), nil
+}
+
+// GetStudentRoadmap implements the learning store.
+func (Progress) GetStudentRoadmap(ctx context.Context, tx db.Tx, userID, roadmapID uuid.UUID) (domain.StudentRoadmap, error) {
+	row, err := learningdb.New(tx).GetStudentRoadmap(ctx, learningdb.GetStudentRoadmapParams{
+		StudentID: userID, RoadmapID: roadmapID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.StudentRoadmap{}, domain.ErrProgressNotFound
+	}
+	if err != nil {
+		return domain.StudentRoadmap{}, err
+	}
+	return toStudentRoadmap(row), nil
+}
+
+// ListStudentRoadmaps implements the learning store.
+func (Progress) ListStudentRoadmaps(ctx context.Context, tx db.Tx, userID uuid.UUID) ([]domain.StudentRoadmap, error) {
+	rows, err := learningdb.New(tx).ListStudentRoadmaps(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.StudentRoadmap, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toStudentRoadmap(row))
+	}
+	return out, nil
+}
+
+// InsertStudentRoadmap inserts an active roadmap, or returns the active one.
+func (Progress) InsertStudentRoadmap(ctx context.Context, tx db.Tx, rm domain.StudentRoadmap) (domain.StudentRoadmap, bool, error) {
+	q := learningdb.New(tx)
+	var target pgtype.Date
+	if rm.TargetDate != nil {
+		target = pgtype.Date{Time: *rm.TargetDate, Valid: true}
+	}
+	row, err := q.InsertStudentRoadmap(ctx, learningdb.InsertStudentRoadmapParams{
+		ID: rm.ID, StudentID: rm.UserID, RoadmapID: rm.RoadmapID,
+		RoadmapVersion: int32(rm.RoadmapVersion), TargetDate: target, //nolint:gosec // bounded by roadmap version
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		existing, gerr := q.GetActiveStudentRoadmap(ctx, learningdb.GetActiveStudentRoadmapParams{
+			StudentID: rm.UserID, RoadmapID: rm.RoadmapID,
+		})
+		if gerr != nil {
+			return domain.StudentRoadmap{}, false, gerr
+		}
+		return toStudentRoadmap(existing), false, nil
+	}
+	if err != nil {
+		return domain.StudentRoadmap{}, false, err
+	}
+	return toStudentRoadmap(row), true, nil
+}
+
+// GetTopicNoteByClient implements the learning store.
+func (Progress) GetTopicNoteByClient(ctx context.Context, tx db.Tx, userID, clientID uuid.UUID) (domain.TopicNote, error) {
+	row, err := learningdb.New(tx).GetTopicNoteByClient(ctx, learningdb.GetTopicNoteByClientParams{
+		StudentID: userID, ClientID: clientID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.TopicNote{}, domain.ErrProgressNotFound
+	}
+	if err != nil {
+		return domain.TopicNote{}, err
+	}
+	return domain.TopicNote{
+		ID: row.ID, UserID: row.StudentID, TopicID: row.TopicID,
+		Body: row.Body, ClientID: row.ClientID, CreatedAt: row.CreatedAt,
+	}, nil
+}
+
+// InsertTopicNote appends a note idempotently by client id.
+func (Progress) InsertTopicNote(ctx context.Context, tx db.Tx, note domain.TopicNote) (domain.TopicNote, bool, error) {
+	q := learningdb.New(tx)
+	row, err := q.InsertTopicNote(ctx, learningdb.InsertTopicNoteParams{
+		ID: note.ID, StudentID: note.UserID, TopicID: note.TopicID,
+		Body: note.Body, ClientID: note.ClientID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		existing, gerr := q.GetTopicNoteByClient(ctx, learningdb.GetTopicNoteByClientParams{
+			StudentID: note.UserID, ClientID: note.ClientID,
+		})
+		if gerr != nil {
+			return domain.TopicNote{}, false, gerr
+		}
+		return domain.TopicNote{
+			ID: existing.ID, UserID: existing.StudentID, TopicID: existing.TopicID,
+			Body: existing.Body, ClientID: existing.ClientID, CreatedAt: existing.CreatedAt,
+		}, false, nil
+	}
+	if err != nil {
+		return domain.TopicNote{}, false, err
+	}
+	return domain.TopicNote{
+		ID: row.ID, UserID: row.StudentID, TopicID: row.TopicID,
+		Body: row.Body, ClientID: row.ClientID, CreatedAt: row.CreatedAt,
+	}, true, nil
+}
+
+// UpsertAdvisorAnswers implements the learning store.
+func (Progress) UpsertAdvisorAnswers(ctx context.Context, tx db.Tx, userID uuid.UUID, answers []byte) error {
+	return learningdb.New(tx).UpsertAdvisorAnswers(ctx, learningdb.UpsertAdvisorAnswersParams{
+		StudentID: userID, Answers: answers,
+	})
+}
+
+// UpsertStreakState implements the learning store.
+func (Progress) UpsertStreakState(ctx context.Context, tx db.Tx, userID uuid.UUID, streak domain.Streak, resetAt time.Time) error {
+	var last pgtype.Date
+	if streak.LastDay != nil {
+		last = pgtype.Date{Time: *streak.LastDay, Valid: true}
+	}
+	return learningdb.New(tx).UpsertStreakState(ctx, learningdb.UpsertStreakStateParams{
+		StudentID: userID, CurrentDays: int32(streak.Current), // #nosec G115 -- small
+		LongestDays:    int32(streak.Longest), // #nosec G115 -- small
+		LastDay:        last,
+		FreezesLeft:    int16(streak.FreezesLeft), // #nosec G115 -- bounded 0..2
+		FreezesResetAt: pgtype.Date{Time: resetAt, Valid: true},
+	})
+}
+
+// ListActivityUserIDs implements the learning store.
+func (Progress) ListActivityUserIDs(ctx context.Context, tx db.Tx) ([]uuid.UUID, error) {
+	return learningdb.New(tx).ListActivityUserIDs(ctx)
+}
+
+// GetStreakState reads the stored streak projection.
+func (Progress) GetStreakState(ctx context.Context, tx db.Tx, userID uuid.UUID) (domain.Streak, bool, error) {
+	row, err := learningdb.New(tx).GetStreakState(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Streak{}, false, nil
+	}
+	if err != nil {
+		return domain.Streak{}, false, err
+	}
+	streak := domain.Streak{
+		Current: int(row.CurrentDays), Longest: int(row.LongestDays),
+		FreezesLeft: int(row.FreezesLeft),
+	}
+	if row.LastDay.Valid {
+		t := row.LastDay.Time
+		streak.LastDay = &t
+	}
+	if row.FreezesResetAt.Valid {
+		t := row.FreezesResetAt.Time
+		streak.ResetAt = &t
+	}
+	return streak, true, nil
 }

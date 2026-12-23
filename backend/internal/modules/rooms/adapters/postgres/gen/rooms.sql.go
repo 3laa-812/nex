@@ -11,7 +11,72 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const checkinSessionGoal = `-- name: CheckinSessionGoal :one
+INSERT INTO rooms.session_goals (session_id, user_id, goal, achieved)
+VALUES ($1, $2, '', $3)
+ON CONFLICT (session_id, user_id) DO UPDATE SET achieved = EXCLUDED.achieved
+RETURNING session_id, user_id, goal, achieved
+`
+
+type CheckinSessionGoalParams struct {
+	SessionID uuid.UUID `json:"session_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	Achieved  *bool     `json:"achieved"`
+}
+
+func (q *Queries) CheckinSessionGoal(ctx context.Context, arg CheckinSessionGoalParams) (RoomsSessionGoal, error) {
+	row := q.db.QueryRow(ctx, checkinSessionGoal, arg.SessionID, arg.UserID, arg.Achieved)
+	var i RoomsSessionGoal
+	err := row.Scan(
+		&i.SessionID,
+		&i.UserID,
+		&i.Goal,
+		&i.Achieved,
+	)
+	return i, err
+}
+
+const claimDueSessionReminders = `-- name: ClaimDueSessionReminders :many
+UPDATE rooms.sessions
+SET reminded_at = $1::timestamptz
+WHERE state = 'scheduled'
+  AND reminded_at IS NULL
+  AND starts_at >= $1::timestamptz
+  AND starts_at <= $1::timestamptz + make_interval(mins => 10)
+RETURNING id, room_id, starts_at, duration_min, state, started_at, ended_at, reminded_at
+`
+
+func (q *Queries) ClaimDueSessionReminders(ctx context.Context, now time.Time) ([]RoomsSession, error) {
+	rows, err := q.db.Query(ctx, claimDueSessionReminders, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RoomsSession{}
+	for rows.Next() {
+		var i RoomsSession
+		if err := rows.Scan(
+			&i.ID,
+			&i.RoomID,
+			&i.StartsAt,
+			&i.DurationMin,
+			&i.State,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.RemindedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const claimSeat = `-- name: ClaimSeat :execrows
 UPDATE rooms.rooms
@@ -26,6 +91,47 @@ func (q *Queries) ClaimSeat(ctx context.Context, id uuid.UUID) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const closeRoom = `-- name: CloseRoom :one
+UPDATE rooms.rooms
+SET status = 'closed', version = version + 1
+WHERE id = $1 AND status = 'open'
+RETURNING id, owner_id, kind, title, subject, visibility, invite_code,
+          capacity, member_count, status, schedule, version, created_at
+`
+
+func (q *Queries) CloseRoom(ctx context.Context, id uuid.UUID) (RoomsRoom, error) {
+	row := q.db.QueryRow(ctx, closeRoom, id)
+	var i RoomsRoom
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Kind,
+		&i.Title,
+		&i.Subject,
+		&i.Visibility,
+		&i.InviteCode,
+		&i.Capacity,
+		&i.MemberCount,
+		&i.Status,
+		&i.Schedule,
+		&i.Version,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const countRoomMembers = `-- name: CountRoomMembers :one
+SELECT count(*)::int FROM rooms.members
+WHERE room_id = $1
+`
+
+func (q *Queries) CountRoomMembers(ctx context.Context, roomID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countRoomMembers, roomID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countUserMemberships = `-- name: CountUserMemberships :one
@@ -112,6 +218,34 @@ func (q *Queries) DeleteMember(ctx context.Context, arg DeleteMemberParams) (int
 	return result.RowsAffected(), nil
 }
 
+const endSession = `-- name: EndSession :one
+UPDATE rooms.sessions
+SET state = 'ended', ended_at = $1
+WHERE id = $2 AND state = 'running'
+RETURNING id, room_id, starts_at, duration_min, state, started_at, ended_at, reminded_at
+`
+
+type EndSessionParams struct {
+	EndedAt pgtype.Timestamptz `json:"ended_at"`
+	ID      uuid.UUID          `json:"id"`
+}
+
+func (q *Queries) EndSession(ctx context.Context, arg EndSessionParams) (RoomsSession, error) {
+	row := q.db.QueryRow(ctx, endSession, arg.EndedAt, arg.ID)
+	var i RoomsSession
+	err := row.Scan(
+		&i.ID,
+		&i.RoomID,
+		&i.StartsAt,
+		&i.DurationMin,
+		&i.State,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.RemindedAt,
+	)
+	return i, err
+}
+
 const getMemberRole = `-- name: GetMemberRole :one
 SELECT role FROM rooms.members
 WHERE room_id = $1 AND user_id = $2
@@ -133,6 +267,7 @@ const getMessageByClientID = `-- name: GetMessageByClientID :one
 SELECT id, room_id, seq, author_id, kind, body, client_id, created_at
 FROM rooms.messages
 WHERE room_id = $1 AND client_id = $2
+  AND created_at >= now() - interval '1 hour'
 `
 
 type GetMessageByClientIDParams struct {
@@ -204,6 +339,28 @@ func (q *Queries) GetRoomLastSeq(ctx context.Context, roomID uuid.UUID) (int64, 
 	var last_seq int64
 	err := row.Scan(&last_seq)
 	return last_seq, err
+}
+
+const getSession = `-- name: GetSession :one
+SELECT id, room_id, starts_at, duration_min, state, started_at, ended_at, reminded_at
+FROM rooms.sessions
+WHERE id = $1
+`
+
+func (q *Queries) GetSession(ctx context.Context, id uuid.UUID) (RoomsSession, error) {
+	row := q.db.QueryRow(ctx, getSession, id)
+	var i RoomsSession
+	err := row.Scan(
+		&i.ID,
+		&i.RoomID,
+		&i.StartsAt,
+		&i.DurationMin,
+		&i.State,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.RemindedAt,
+	)
+	return i, err
 }
 
 const insertMember = `-- name: InsertMember :execrows
@@ -410,6 +567,108 @@ func (q *Queries) ListPublicRooms(ctx context.Context, arg ListPublicRoomsParams
 	return items, nil
 }
 
+const listRoomIDsAfter = `-- name: ListRoomIDsAfter :many
+SELECT id FROM rooms.rooms
+WHERE ($1::uuid IS NULL OR id > $1::uuid)
+ORDER BY id ASC
+LIMIT $2
+`
+
+type ListRoomIDsAfterParams struct {
+	AfterID *uuid.UUID `json:"after_id"`
+	Lim     int32      `json:"lim"`
+}
+
+func (q *Queries) ListRoomIDsAfter(ctx context.Context, arg ListRoomIDsAfterParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listRoomIDsAfter, arg.AfterID, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRunningDueSessions = `-- name: ListRunningDueSessions :many
+SELECT id, room_id, starts_at, duration_min, state, started_at, ended_at, reminded_at
+FROM rooms.sessions
+WHERE state = 'running'
+  AND started_at + make_interval(mins => duration_min::int) <= $1::timestamptz
+ORDER BY started_at ASC, id ASC
+`
+
+func (q *Queries) ListRunningDueSessions(ctx context.Context, now time.Time) ([]RoomsSession, error) {
+	rows, err := q.db.Query(ctx, listRunningDueSessions, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RoomsSession{}
+	for rows.Next() {
+		var i RoomsSession
+		if err := rows.Scan(
+			&i.ID,
+			&i.RoomID,
+			&i.StartsAt,
+			&i.DurationMin,
+			&i.State,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.RemindedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSessionParticipants = `-- name: ListSessionParticipants :many
+SELECT user_id, goal, achieved
+FROM rooms.session_goals
+WHERE session_id = $1
+ORDER BY user_id
+`
+
+type ListSessionParticipantsRow struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Goal     string    `json:"goal"`
+	Achieved *bool     `json:"achieved"`
+}
+
+func (q *Queries) ListSessionParticipants(ctx context.Context, sessionID uuid.UUID) ([]ListSessionParticipantsRow, error) {
+	rows, err := q.db.Query(ctx, listSessionParticipants, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSessionParticipantsRow{}
+	for rows.Next() {
+		var i ListSessionParticipantsRow
+		if err := rows.Scan(&i.UserID, &i.Goal, &i.Achieved); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockMessageClient = `-- name: LockMessageClient :exec
 SELECT pg_advisory_xact_lock(hashtext($1::text || ':' || $2::text))
 `
@@ -433,6 +692,23 @@ func (q *Queries) LockRoomUser(ctx context.Context, userID string) error {
 	return err
 }
 
+const memberMuted = `-- name: MemberMuted :one
+SELECT muted FROM rooms.members
+WHERE room_id = $1 AND user_id = $2
+`
+
+type MemberMutedParams struct {
+	RoomID uuid.UUID `json:"room_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) MemberMuted(ctx context.Context, arg MemberMutedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, memberMuted, arg.RoomID, arg.UserID)
+	var muted bool
+	err := row.Scan(&muted)
+	return muted, err
+}
+
 const nextRoomSeq = `-- name: NextRoomSeq :one
 UPDATE rooms.room_seq SET last_seq = last_seq + 1
 WHERE room_id = $1
@@ -444,6 +720,26 @@ func (q *Queries) NextRoomSeq(ctx context.Context, roomID uuid.UUID) (int64, err
 	var last_seq int64
 	err := row.Scan(&last_seq)
 	return last_seq, err
+}
+
+const reconcileRoomMemberCount = `-- name: ReconcileRoomMemberCount :execrows
+UPDATE rooms.rooms
+SET member_count = LEAST($1::int, capacity), version = version + 1
+WHERE id = $2
+  AND member_count <> LEAST($1::int, capacity)
+`
+
+type ReconcileRoomMemberCountParams struct {
+	MemberCount int32     `json:"member_count"`
+	ID          uuid.UUID `json:"id"`
+}
+
+func (q *Queries) ReconcileRoomMemberCount(ctx context.Context, arg ReconcileRoomMemberCountParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reconcileRoomMemberCount, arg.MemberCount, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const releaseSeat = `-- name: ReleaseSeat :execrows
@@ -458,4 +754,111 @@ func (q *Queries) ReleaseSeat(ctx context.Context, id uuid.UUID) (int64, error) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const scheduleSession = `-- name: ScheduleSession :one
+INSERT INTO rooms.sessions (id, room_id, starts_at, duration_min, state)
+VALUES ($1, $2, $3, $4, 'scheduled')
+RETURNING id, room_id, starts_at, duration_min, state, started_at, ended_at, reminded_at
+`
+
+type ScheduleSessionParams struct {
+	ID          uuid.UUID `json:"id"`
+	RoomID      uuid.UUID `json:"room_id"`
+	StartsAt    time.Time `json:"starts_at"`
+	DurationMin int16     `json:"duration_min"`
+}
+
+func (q *Queries) ScheduleSession(ctx context.Context, arg ScheduleSessionParams) (RoomsSession, error) {
+	row := q.db.QueryRow(ctx, scheduleSession,
+		arg.ID,
+		arg.RoomID,
+		arg.StartsAt,
+		arg.DurationMin,
+	)
+	var i RoomsSession
+	err := row.Scan(
+		&i.ID,
+		&i.RoomID,
+		&i.StartsAt,
+		&i.DurationMin,
+		&i.State,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.RemindedAt,
+	)
+	return i, err
+}
+
+const setMemberMuted = `-- name: SetMemberMuted :execrows
+UPDATE rooms.members
+SET muted = $1
+WHERE room_id = $2 AND user_id = $3
+`
+
+type SetMemberMutedParams struct {
+	Muted  bool      `json:"muted"`
+	RoomID uuid.UUID `json:"room_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) SetMemberMuted(ctx context.Context, arg SetMemberMutedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setMemberMuted, arg.Muted, arg.RoomID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const startSession = `-- name: StartSession :one
+UPDATE rooms.sessions
+SET state = 'running', started_at = $1
+WHERE id = $2 AND state = 'scheduled'
+RETURNING id, room_id, starts_at, duration_min, state, started_at, ended_at, reminded_at
+`
+
+type StartSessionParams struct {
+	StartedAt pgtype.Timestamptz `json:"started_at"`
+	ID        uuid.UUID          `json:"id"`
+}
+
+func (q *Queries) StartSession(ctx context.Context, arg StartSessionParams) (RoomsSession, error) {
+	row := q.db.QueryRow(ctx, startSession, arg.StartedAt, arg.ID)
+	var i RoomsSession
+	err := row.Scan(
+		&i.ID,
+		&i.RoomID,
+		&i.StartsAt,
+		&i.DurationMin,
+		&i.State,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.RemindedAt,
+	)
+	return i, err
+}
+
+const upsertSessionGoal = `-- name: UpsertSessionGoal :one
+INSERT INTO rooms.session_goals (session_id, user_id, goal)
+VALUES ($1, $2, $3)
+ON CONFLICT (session_id, user_id) DO UPDATE SET goal = EXCLUDED.goal
+RETURNING session_id, user_id, goal, achieved
+`
+
+type UpsertSessionGoalParams struct {
+	SessionID uuid.UUID `json:"session_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	Goal      string    `json:"goal"`
+}
+
+func (q *Queries) UpsertSessionGoal(ctx context.Context, arg UpsertSessionGoalParams) (RoomsSessionGoal, error) {
+	row := q.db.QueryRow(ctx, upsertSessionGoal, arg.SessionID, arg.UserID, arg.Goal)
+	var i RoomsSessionGoal
+	err := row.Scan(
+		&i.SessionID,
+		&i.UserID,
+		&i.Goal,
+		&i.Achieved,
+	)
+	return i, err
 }

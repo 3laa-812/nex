@@ -137,6 +137,18 @@ func (s *Store) DeleteMember(ctx context.Context, tx db.Tx, roomID, userID uuid.
 	return n > 0, err
 }
 
+// CloseRoom flips an open room to closed; a closed room is ErrRoomClosed.
+func (s *Store) CloseRoom(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Room, error) {
+	row, err := s.qtx(tx).CloseRoom(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Room{}, domain.ErrRoomClosed
+	}
+	if err != nil {
+		return domain.Room{}, err
+	}
+	return toRoom(row), nil
+}
+
 // CountUserMemberships counts the rooms a user is currently in.
 func (s *Store) CountUserMemberships(ctx context.Context, tx db.Tx, userID uuid.UUID) (int, error) {
 	n, err := s.qtx(tx).CountUserMemberships(ctx, userID)

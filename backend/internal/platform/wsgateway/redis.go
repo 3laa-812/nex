@@ -51,13 +51,18 @@ type RedisPresence struct {
 	now    func() time.Time
 }
 
-// NewRedisPresence returns a Redis presence store.
+// NewRedisPresence returns a Redis presence store with the contract TTL.
 func NewRedisPresence(client redis.UniversalClient) *RedisPresence {
-	return &RedisPresence{
-		client: client,
-		ttl:    PresenceTTL,
-		now:    func() time.Time { return time.Now().UTC() },
+	return NewRedisPresenceWithTTL(client, PresenceTTL, nil)
+}
+
+// NewRedisPresenceWithTTL returns a Redis presence store with a custom TTL and
+// clock. Tests use a short TTL to exercise expiry.
+func NewRedisPresenceWithTTL(client redis.UniversalClient, ttl time.Duration, now func() time.Time) *RedisPresence {
+	if now == nil {
+		now = func() time.Time { return time.Now().UTC() }
 	}
+	return &RedisPresence{client: client, ttl: ttl, now: now}
 }
 
 func presenceKey(roomID uuid.UUID) string { return "ws:presence:" + roomID.String() }
@@ -94,8 +99,12 @@ func (p *RedisPresence) Leave(ctx context.Context, roomID, userID uuid.UUID) (bo
 // Heartbeat refreshes the user's presence TTL.
 func (p *RedisPresence) Heartbeat(ctx context.Context, roomID, userID uuid.UUID) error {
 	expiry := float64(p.now().Add(p.ttl).UnixMilli())
-	if err := p.client.ZAdd(ctx, presenceKey(roomID), redis.Z{Score: expiry, Member: userID.String()}).Err(); err != nil {
+	key := presenceKey(roomID)
+	if err := p.client.ZAdd(ctx, key, redis.Z{Score: expiry, Member: userID.String()}).Err(); err != nil {
 		return fmt.Errorf("wsgateway: heartbeat presence: %w", err)
+	}
+	if err := p.client.Expire(ctx, key, 2*p.ttl).Err(); err != nil {
+		return fmt.Errorf("wsgateway: refresh presence key: %w", err)
 	}
 	return nil
 }

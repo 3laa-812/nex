@@ -9,12 +9,19 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type LearningActivityDay struct {
 	UserID uuid.UUID `json:"user_id"`
 	Day    time.Time `json:"day"`
 	Count  int32     `json:"count"`
+}
+
+type LearningAdvisorAnswer struct {
+	StudentID uuid.UUID       `json:"student_id"`
+	Answers   json.RawMessage `json:"answers"`
+	UpdatedAt time.Time       `json:"updated_at"`
 }
 
 type LearningGapReport struct {
@@ -31,6 +38,35 @@ type LearningSkillState struct {
 	Confidence float64   `json:"confidence"`
 	UpdatedAt  time.Time `json:"updated_at"`
 	Source     string    `json:"source"`
+}
+
+type LearningStreakState struct {
+	StudentID      uuid.UUID   `json:"student_id"`
+	CurrentDays    int32       `json:"current_days"`
+	LongestDays    int32       `json:"longest_days"`
+	LastDay        pgtype.Date `json:"last_day"`
+	FreezesLeft    int16       `json:"freezes_left"`
+	FreezesResetAt pgtype.Date `json:"freezes_reset_at"`
+	UpdatedAt      time.Time   `json:"updated_at"`
+}
+
+type LearningStudentRoadmap struct {
+	ID             uuid.UUID   `json:"id"`
+	StudentID      uuid.UUID   `json:"student_id"`
+	RoadmapID      uuid.UUID   `json:"roadmap_id"`
+	RoadmapVersion int32       `json:"roadmap_version"`
+	Status         string      `json:"status"`
+	TargetDate     pgtype.Date `json:"target_date"`
+	CreatedAt      time.Time   `json:"created_at"`
+}
+
+type LearningTopicNote struct {
+	ID        uuid.UUID `json:"id"`
+	StudentID uuid.UUID `json:"student_id"`
+	TopicID   uuid.UUID `json:"topic_id"`
+	Body      string    `json:"body"`
+	ClientID  uuid.UUID `json:"client_id"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type LearningTopicProgress struct {

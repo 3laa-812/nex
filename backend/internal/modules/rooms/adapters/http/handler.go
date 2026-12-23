@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/oapi-codegen/nullable"
 
 	"github.com/3laa-812/nex/backend/internal/modules/rooms/app"
 	"github.com/3laa-812/nex/backend/internal/modules/rooms/domain"
@@ -184,7 +185,11 @@ func (h *Handler) JoinRoom(ctx context.Context, req apigen.JoinRoomRequestObject
 	if uid == uuid.Nil {
 		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
 	}
-	res, err := h.svc.JoinRoom(ctx, uid, req.Id)
+	code := ""
+	if req.Body != nil && req.Body.InviteCode != nil {
+		code = strings.TrimSpace(*req.Body.InviteCode)
+	}
+	res, err := h.svc.JoinRoom(ctx, uid, req.Id, code)
 	if err != nil {
 		return nil, app.MapError(err)
 	}
@@ -194,6 +199,19 @@ func (h *Handler) JoinRoom(ctx context.Context, req apigen.JoinRoomRequestObject
 		resp.ExpiresAt = &t
 	}
 	return apigen.JoinRoom200JSONResponse(resp), nil
+}
+
+// CloseRoom implements the rooms API operation.
+func (h *Handler) CloseRoom(ctx context.Context, req apigen.CloseRoomRequestObject) (apigen.CloseRoomResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	room, err := h.svc.CloseRoom(ctx, uid, req.Id)
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.CloseRoom200JSONResponse(toRoom(room)), nil
 }
 
 func toMessage(m domain.Message) apigen.RoomMessage {
@@ -244,4 +262,179 @@ func (h *Handler) LeaveRoom(ctx context.Context, req apigen.LeaveRoomRequestObje
 		return nil, app.MapError(err)
 	}
 	return apigen.LeaveRoom204Response{}, nil
+}
+
+// MuteRoomMember implements the rooms API operation.
+func (h *Handler) MuteRoomMember(ctx context.Context, req apigen.MuteRoomMemberRequestObject) (apigen.MuteRoomMemberResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "request body is required", nil)
+	}
+	if err := h.svc.SetMemberMuted(ctx, uid, req.Id, req.UserId, req.Body.Muted); err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.MuteRoomMember204Response{}, nil
+}
+
+// RemoveRoomMember implements the rooms API operation.
+func (h *Handler) RemoveRoomMember(ctx context.Context, req apigen.RemoveRoomMemberRequestObject) (apigen.RemoveRoomMemberResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if err := h.svc.RemoveMember(ctx, uid, req.Id, req.UserId); err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.RemoveRoomMember204Response{}, nil
+}
+
+// CreateReport accepts a moderation report. It is a stub until M13 stores
+// reports in the admin queue; the response shape matches the final contract.
+func (h *Handler) CreateReport(ctx context.Context, req apigen.CreateReportRequestObject) (apigen.CreateReportResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "request body is required", nil)
+	}
+	body := *req.Body
+	targetType := string(body.TargetType)
+	if !domain.ReportTargetValid(targetType) {
+		return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "unknown report target type", nil)
+	}
+	reason := strings.TrimSpace(body.Reason)
+	if reason == "" || len([]rune(reason)) > 200 {
+		return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "reason is required and at most 200 characters", nil)
+	}
+	details := ""
+	if body.Details != nil {
+		details = strings.TrimSpace(*body.Details)
+		if len([]rune(details)) > 2000 {
+			return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "details is at most 2000 characters", nil)
+		}
+	}
+	id := uuid.New()
+	now := time.Now().UTC()
+	h.log.InfoContext(ctx, "rooms: report stub accepted",
+		"reportId", id, "reporterId", uid, "targetType", targetType, "targetId", body.TargetId, "reason", reason)
+	return apigen.CreateReport201JSONResponse(apigen.Report{
+		Id:         id,
+		TargetType: apigen.ReportTargetType(targetType),
+		TargetId:   body.TargetId,
+		State:      apigen.ReportState("open"),
+		CreatedAt:  now,
+	}), nil
+}
+
+func toSession(s domain.Session) apigen.RoomSession {
+	out := apigen.RoomSession{
+		Id:          s.ID,
+		RoomId:      s.RoomID,
+		StartsAt:    s.StartsAt,
+		DurationMin: s.DurationMin,
+		State:       apigen.RoomSessionState(s.State),
+	}
+	if s.StartedAt != nil {
+		out.StartedAt = nullable.NewNullableWithValue(*s.StartedAt)
+	} else {
+		out.StartedAt = nullable.NewNullNullable[time.Time]()
+	}
+	if s.EndedAt != nil {
+		out.EndedAt = nullable.NewNullableWithValue(*s.EndedAt)
+	} else {
+		out.EndedAt = nullable.NewNullNullable[time.Time]()
+	}
+	return out
+}
+
+func toSessionGoal(g domain.SessionGoal) apigen.RoomSessionGoal {
+	out := apigen.RoomSessionGoal{
+		SessionId: g.SessionID,
+		UserId:    g.UserID,
+		Goal:      g.Goal,
+	}
+	if g.Achieved != nil {
+		out.Achieved = nullable.NewNullableWithValue(*g.Achieved)
+	} else {
+		out.Achieved = nullable.NewNullNullable[bool]()
+	}
+	return out
+}
+
+// ScheduleRoomSession implements the rooms API operation.
+func (h *Handler) ScheduleRoomSession(ctx context.Context, req apigen.ScheduleRoomSessionRequestObject) (apigen.ScheduleRoomSessionResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	sess, err := h.svc.ScheduleSession(ctx, uid, req.Id, req.Body.StartsAt, req.Body.DurationMin)
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.ScheduleRoomSession201JSONResponse(toSession(sess)), nil
+}
+
+// StartRoomSession implements the rooms API operation.
+func (h *Handler) StartRoomSession(ctx context.Context, req apigen.StartRoomSessionRequestObject) (apigen.StartRoomSessionResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	sess, err := h.svc.StartSession(ctx, uid, req.Id)
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.StartRoomSession200JSONResponse(toSession(sess)), nil
+}
+
+// EndRoomSession implements the rooms API operation.
+func (h *Handler) EndRoomSession(ctx context.Context, req apigen.EndRoomSessionRequestObject) (apigen.EndRoomSessionResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	sess, err := h.svc.EndSession(ctx, uid, req.Id)
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.EndRoomSession200JSONResponse(toSession(sess)), nil
+}
+
+// PutRoomSessionGoal implements the rooms API operation.
+func (h *Handler) PutRoomSessionGoal(ctx context.Context, req apigen.PutRoomSessionGoalRequestObject) (apigen.PutRoomSessionGoalResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	goal, err := h.svc.PutSessionGoal(ctx, uid, req.Id, req.Body.Goal)
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.PutRoomSessionGoal200JSONResponse(toSessionGoal(goal)), nil
+}
+
+// RoomSessionCheckin implements the rooms API operation.
+func (h *Handler) RoomSessionCheckin(ctx context.Context, req apigen.RoomSessionCheckinRequestObject) (apigen.RoomSessionCheckinResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	goal, err := h.svc.SessionCheckin(ctx, uid, req.Id, req.Body.Achieved)
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.RoomSessionCheckin200JSONResponse(toSessionGoal(goal)), nil
 }

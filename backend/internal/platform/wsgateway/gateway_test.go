@@ -358,13 +358,22 @@ func TestWebSocketFanoutPresenceAndReplay(t *testing.T) {
 	c1 := env.dial(t, env.tickets.add(user1, nil))
 	defer func() { _ = c1.CloseNow() }()
 	send(t, c1, Envelope{T: "sub", Ch: RoomChannel(roomID), D: mustRaw(SubscribeData{LastSeq: ptr[int64](0)})})
-	pres := readType(t, c1, "presence")
+	var pres, ev Envelope
+	var gotPresence, gotEvent bool
+	for !gotPresence || !gotEvent {
+		frame := readEnvelope(t, c1)
+		switch frame.T {
+		case "presence":
+			pres, gotPresence = frame, true
+		case "event":
+			ev, gotEvent = frame, true
+		}
+	}
 	var pd PresenceData
 	_ = json.Unmarshal(pres.D, &pd)
 	if len(pd.Joined) != 1 || pd.Joined[0] != user1.String() {
 		t.Fatalf("presence joined = %+v, want user1", pd)
 	}
-	ev := readType(t, c1, "event")
 	if ev.Seq != 1 {
 		t.Fatalf("replay seq = %d, want 1", ev.Seq)
 	}
@@ -524,5 +533,45 @@ func TestDrainSendsReconnectAndCloses1012(t *testing.T) {
 		t.Fatalf("close status = %v, want 1012 (err=%v)", status, err)
 	}
 	_ = conn.CloseNow()
+	waitGateway(t, env.g)
+}
+
+func TestRoomTicketRequiresMembership(t *testing.T) {
+	env := newTestEnv(t, nil)
+	roomID := uuid.New()
+	user := uuid.New() // not added to env.rooms
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	url := "ws" + strings.TrimPrefix(env.srv.URL, "http") + "/v1?ticket=" + env.tickets.add(user, &roomID)
+	_, resp, err := websocket.Dial(ctx, url, nil)
+	if resp != nil && resp.Body != nil {
+		_ = resp.Body.Close()
+	}
+	if err == nil {
+		t.Fatal("dial for a non-member must fail")
+	}
+	if resp == nil || resp.StatusCode != 403 {
+		t.Fatalf("status = %v, want 403", resp)
+	}
+}
+
+func TestWebSocketRejectsSystemMessageKind(t *testing.T) {
+	env := newTestEnv(t, nil)
+	roomID, user := uuid.New(), uuid.New()
+	env.rooms.addMember(roomID, user)
+	conn := env.dial(t, env.tickets.add(user, &roomID))
+	defer func() { _ = conn.CloseNow() }()
+	send(t, conn, Envelope{
+		T:  "msg",
+		Ch: RoomChannel(roomID),
+		D:  mustRaw(MessageData{Kind: "system", Body: "forged", ClientID: uuid.NewString()}),
+	})
+	errEnv := readType(t, conn, "error")
+	var data ErrorData
+	_ = json.Unmarshal(errEnv.D, &data)
+	if data.Code != "invalid_message" {
+		t.Fatalf("error code = %q, want invalid_message", data.Code)
+	}
+	_ = conn.Close(websocket.StatusNormalClosure, "bye")
 	waitGateway(t, env.g)
 }

@@ -1,0 +1,51 @@
+# Open questions and conflicts
+
+Conflicts found while building, with the choice made. The precedence order is
+`11-adrs.md` > `01-architecture.md` > `05-domain-rules.md` > `03-database.md` >
+`04-api-contract.md` > `02-code-standards.md` > the rest.
+
+## 1. Optimistic-locking problem code (open)
+
+- `docs/AGENT_BACKEND_PROMPT.md` says a stale version returns
+  `412 precondition_failed`.
+- `docs/BE/04-api-contract.md` and `backend/api/openapi.yaml` use
+  `412 version_conflict`.
+
+**Chosen:** `version_conflict`, because the OpenAPI file is the contract and
+the frontend generates types from it. The `If-Match` parameter description in
+`api/openapi.yaml` still says `precondition_failed`; it will be corrected when
+the first `If-Match` route lands (M4 learning). Confirm with the frontend team.
+
+## 2. Expired sync cursor code (open)
+
+- Prompt: `410 cursor_expired`.
+- `04-api-contract.md`: `410 sync_expired`.
+
+**Chosen (for now):** `sync_expired` when `GET /v1/sync` lands in M11. Revisit
+with the frontend before then.
+
+## 3. WebSocket ticket route (resolved by combining)
+
+- Prompt: `POST /v1/rooms/{id}/join`, or a general
+  `POST /v1/realtime/tickets`.
+- `04-api-contract.md`: `POST /v1/ws/ticket`.
+
+**Chosen:** `POST /v1/ws/ticket` for a general ticket, and the room join
+response also returns a ticket (`{wsTicket, lastSeq}`). Both are additive.
+
+## 4. Outbox partition interval
+
+- Prompt §2: partitioned by month.
+- `06-events-and-jobs.md`: partitions ensured daily for daily tables.
+
+**Chosen:** monthly partitions for the outbox, created by
+`platform.partitions.ensure` (M1-T7), with a `DEFAULT` partition as the safety
+net.
+
+## 5. Idempotency and the handler transaction (decision to revisit)
+
+The middleware stores the completed key after the handler returns, in its own
+transaction. The design asks for the key and the effect to commit together.
+**Impact:** a crash in the small window between the two can replay one create.
+**Mitigation now:** create routes also carry a natural unique constraint.
+**Revisit:** when the first money-critical or booking route lands (M9).

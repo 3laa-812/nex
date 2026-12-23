@@ -6,11 +6,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"github.com/riverqueue/river"
 
 	catalogjobs "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/jobs"
@@ -30,6 +32,10 @@ import (
 	"github.com/3laa-812/nex/backend/internal/modules/mission/adapters/repofetch"
 	missionapp "github.com/3laa-812/nex/backend/internal/modules/mission/app"
 	missiondomain "github.com/3laa-812/nex/backend/internal/modules/mission/domain"
+	roomsjobs "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/jobs"
+	roomspg "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/postgres"
+	roomsrealtime "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/realtime"
+	roomsapp "github.com/3laa-812/nex/backend/internal/modules/rooms/app"
 	simjobs "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/jobs"
 	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
 	verifyjobs "github.com/3laa-812/nex/backend/internal/modules/verify/adapters/jobs"
@@ -48,6 +54,7 @@ import (
 	"github.com/3laa-812/nex/backend/internal/platform/partitions"
 	"github.com/3laa-812/nex/backend/internal/platform/retention"
 	procrun "github.com/3laa-812/nex/backend/internal/platform/run"
+	"github.com/3laa-812/nex/backend/internal/platform/wsgateway"
 )
 
 func main() {
@@ -163,16 +170,30 @@ func run() error {
 	mentoringStore := mentoringpg.NewStore(pool)
 	mentoringJobs := workerMentoringJobs{store: mentoringStore}
 
+	roomsStore := roomspg.NewStore(pool)
+	var roomsRealtime roomsapp.TimerPublisher
+	if rdb := newWorkerRedis(cfg, log); rdb != nil {
+		defer func() { _ = rdb.Close() }()
+		roomsRealtime = roomsrealtime.New(wsgateway.NewRedisBus(rdb))
+	}
+	roomsSvc := roomsapp.NewService(roomsapp.Deps{
+		Tx: runner, Repo: roomsStore, Events: roomspg.NewEventAppender(), Realtime: roomsRealtime,
+	})
+
 	register := func(w *river.Workers) {
 		river.AddWorker(w, catalogjobs.NewReviewExpiry(runner, catalogStore.Roadmaps, log.With("job", catalogjobs.ReviewExpiryKind)))
 		river.AddWorker(w, catalogjobs.NewLinksCheck(runner, catalogStore.Roadmaps, nil, log.With("job", catalogjobs.LinksCheckKind)))
-		river.AddWorker(w, simjobs.NewAbandonStale(simStore, 24*time.Hour, log.With("job", simjobs.AbandonStaleKind)))
+		river.AddWorker(w, simjobs.NewAbandonStale(simStore, 7*24*time.Hour, log.With("job", simjobs.AbandonStaleKind)))
+		river.AddWorker(w, learningjobs.NewStreakRolloverWorker(learningSvc, log.With("job", learningjobs.StreakRolloverKind)))
 		river.AddWorker(w, evidencejobs.NewConfidenceRebuildWorker(evidenceSvc))
 		river.AddWorker(w, evidencejobs.NewConfidenceDecayWorker(evidenceStore, evidenceSvc.RecomputeConfidence, runner, log.With("job", evidencejobs.ConfidenceDecayKind)))
 		river.AddWorker(w, verifyjobs.NewSweepWorker(verifySvc, log.With("job", verifyjobs.SweepKind)))
 		river.AddWorker(w, verifyjobs.NewCapacityRolloverWorker(verifySvc, log.With("job", verifyjobs.CapacityRolloverKind)))
 		river.AddWorker(w, mentoringjobs.NewFlipExpiredHoldsWorker(mentoringJobs, log.With("job", mentoringjobs.FlipExpiredHoldsKind)))
 		river.AddWorker(w, mentoringjobs.NewSweepNoShowWorker(mentoringJobs, 15*time.Minute, log.With("job", mentoringjobs.SweepNoShowKind)))
+		river.AddWorker(w, roomsjobs.NewAutoEndWorker(roomsSvc, log.With("job", roomsjobs.AutoEndKind)))
+		river.AddWorker(w, roomsjobs.NewRemindersWorker(roomsSvc, log.With("job", roomsjobs.RemindersKind)))
+		river.AddWorker(w, roomsjobs.NewReconcileCountersWorker(roomsSvc, log.With("job", roomsjobs.CounterReconcileKind)))
 		if store != nil {
 			// The repository snapshot lands in the same bucket as the uploads.
 			snapshots := missionapp.NewService(missionStore, missionapp.Options{
@@ -318,6 +339,18 @@ func periodicJobs(withMedia bool) []*river.PeriodicJob {
 		river.NewPeriodicJob(river.PeriodicInterval(5*time.Minute), func() (river.JobArgs, *river.InsertOpts) {
 			return mentoringjobs.SweepNoShowArgs{}, &river.InsertOpts{Queue: jobs.QueueDefault}
 		}, &river.PeriodicJobOpts{ID: mentoringjobs.SweepNoShowKind, RunOnStart: true}),
+		// rooms.sessions.autoend ends running sessions past their duration.
+		river.NewPeriodicJob(river.PeriodicInterval(time.Minute), func() (river.JobArgs, *river.InsertOpts) {
+			return roomsjobs.AutoEndArgs{}, &river.InsertOpts{Queue: jobs.QueueDefault}
+		}, &river.PeriodicJobOpts{ID: roomsjobs.AutoEndKind, RunOnStart: true}),
+		// rooms.sessions.reminders claims sessions starting within 10 minutes.
+		river.NewPeriodicJob(river.PeriodicInterval(time.Minute), func() (river.JobArgs, *river.InsertOpts) {
+			return roomsjobs.RemindersArgs{}, &river.InsertOpts{Queue: jobs.QueueDefault}
+		}, &river.PeriodicJobOpts{ID: roomsjobs.RemindersKind, RunOnStart: true}),
+		// rooms.counter.reconcile repairs member_count drift nightly.
+		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return roomsjobs.ReconcileCountersArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: roomsjobs.CounterReconcileKind, RunOnStart: true}),
 	}
 	if withMedia {
 		out = append(out, river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) {
@@ -408,6 +441,14 @@ func (r workerRoadmapReader) TopicSkillIDs(ctx context.Context, roadmapID, topic
 	return nil, nil
 }
 
+func (r workerRoadmapReader) PublishedVersion(ctx context.Context, roadmapID uuid.UUID) (int, error) {
+	snap, err := r.svc.Roadmap(ctx, roadmapID)
+	if err != nil {
+		return 0, err
+	}
+	return snap.Version, nil
+}
+
 // workerRoleReader reads one role's required skills for gap reports.
 type workerRoleReader struct{ svc *catalogapp.Service }
 
@@ -446,4 +487,23 @@ func (l workerRoleLister) AllRequirements(ctx context.Context) ([]learningdomain
 		}
 		cursor = *page.NextCursor
 	}
+}
+
+// newWorkerRedis returns a Redis client for timer broadcasts, or nil with a
+// warning when Redis is not reachable. The jobs still run without it.
+func newWorkerRedis(cfg config.Config, log *slog.Logger) *redis.Client {
+	opts, err := redis.ParseURL(cfg.RedisURL)
+	if err != nil {
+		log.Warn("worker: bad redis url, timer broadcasts disabled", "err", err)
+		return nil
+	}
+	client := redis.NewClient(opts)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := client.Ping(ctx).Err(); err != nil {
+		log.Warn("worker: redis not reachable, timer broadcasts disabled", "err", err)
+		_ = client.Close()
+		return nil
+	}
+	return client
 }

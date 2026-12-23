@@ -109,6 +109,21 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "too many connections", http.StatusTooManyRequests)
 		return
 	}
+	// A room ticket is only a proof of the join call; membership is re-checked
+	// here so a user removed from the room cannot open the socket with a
+	// ticket that is still within its 60 second life.
+	if claim.RoomID != nil {
+		member, err := g.rooms.IsMember(r.Context(), *claim.RoomID, claim.UserID)
+		if err != nil || !member {
+			g.unpend(claim.UserID)
+			if err != nil {
+				http.Error(w, "could not check room membership", http.StatusServiceUnavailable)
+			} else {
+				http.Error(w, "not a member of this room", http.StatusForbidden)
+			}
+			return
+		}
+	}
 	acceptOpts := &websocket.AcceptOptions{
 		OriginPatterns:     g.origin,
 		InsecureSkipVerify: g.skipOrigin,
@@ -635,8 +650,13 @@ func (g *Gateway) handleMsg(ctx context.Context, c *client, env Envelope) {
 		c.sendError("invalid_payload", "Message payload is invalid.")
 		return
 	}
-	if d.Kind == "" {
+	switch d.Kind {
+	case "":
 		d.Kind = "chat"
+	case "chat", "goal", "checkin":
+	default:
+		c.sendError("invalid_message", "Unsupported message kind.")
+		return
 	}
 	clientID := uuid.Nil
 	if d.ClientID != "" {

@@ -67,43 +67,178 @@ func (h *Handler) UpdateTopicProgress(ctx context.Context, req apigen.UpdateTopi
 	if uid == uuid.Nil {
 		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
 	}
-	if req.Body == nil {
-		return nil, apperr.BadRequest("missing body")
+	out, err := h.doUpdateTopicProgress(ctx, uid, req.Id, req.Params.TopicId, req.Body, req.Params.IfMatch)
+	if err != nil {
+		return nil, err
 	}
-	status := domain.TopicStatus("")
-	if req.Body.Status != nil {
-		status = domain.TopicStatus(*req.Body.Status)
-	} else {
-		status = domain.TopicNotStarted
+	return apigen.UpdateTopicProgress200JSONResponse(out), nil
+}
+
+// UpdateMyTopicProgress implements PUT /v1/me/roadmaps/{id}/topics/{topicId}.
+func (h *Handler) UpdateMyTopicProgress(ctx context.Context, req apigen.UpdateMyTopicProgressRequestObject) (apigen.UpdateMyTopicProgressResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	out, err := h.doUpdateTopicProgress(ctx, uid, req.Id, req.TopicId, req.Body, req.Params.IfMatch)
+	if err != nil {
+		return nil, err
+	}
+	return apigen.UpdateMyTopicProgress200JSONResponse(out), nil
+}
+
+func (h *Handler) doUpdateTopicProgress(ctx context.Context, uid, roadmapID, topicID uuid.UUID, body *apigen.TopicProgressUpdate, ifMatch string) (apigen.TopicProgress, error) {
+	if body == nil {
+		return apigen.TopicProgress{}, apperr.BadRequest("missing body")
+	}
+	status := domain.TopicNotStarted
+	if body.Status != nil {
+		status = domain.TopicStatus(*body.Status)
 	}
 	note := ""
-	if req.Body.Note != nil {
-		note = *req.Body.Note
-	}
-	ifMatch := ""
-	if req.Params.IfMatch != "" {
-		ifMatch = req.Params.IfMatch
+	if body.Note != nil {
+		note = *body.Note
 	}
 	expected := 0
 	if ifMatch != "" {
 		raw := strings.Trim(strings.TrimSpace(ifMatch), `"`)
 		n, err := strconv.Atoi(raw)
 		if err != nil || n < 0 {
-			return nil, apperr.BadRequest("If-Match must be the ETag from the last read")
+			return apigen.TopicProgress{}, apperr.BadRequest("If-Match must be the ETag from the last read")
 		}
 		expected = n
 	}
-	// For a brand-new topic progress row the client may omit If-Match; treat 0 as insert.
-	tp, err := h.svc.UpdateTopicProgress(ctx, uid, req.Id, req.Params.TopicId, status, note, expected)
+	tp, err := h.svc.UpdateTopicProgress(ctx, uid, roadmapID, topicID, status, note, expected)
 	if err != nil {
-		return nil, app.Translate(err)
+		return apigen.TopicProgress{}, app.Translate(err)
 	}
-	return apigen.UpdateTopicProgress200JSONResponse(apigen.TopicProgress{
+	return topicProgressView(tp), nil
+}
+
+func topicProgressView(tp domain.TopicProgress) apigen.TopicProgress {
+	return apigen.TopicProgress{
 		TopicId:   tp.TopicID,
 		Status:    apigen.TopicProgressStatus(tp.Status),
 		Note:      &tp.Note,
 		Version:   tp.Version,
 		UpdatedAt: tp.UpdatedAt,
+	}
+}
+
+func studentRoadmapView(rm domain.StudentRoadmap) apigen.StudentRoadmap {
+	out := apigen.StudentRoadmap{
+		Id:             rm.ID,
+		RoadmapId:      rm.RoadmapID,
+		RoadmapVersion: rm.RoadmapVersion,
+		Status:         apigen.StudentRoadmapStatus(rm.Status),
+		CreatedAt:      rm.CreatedAt,
+	}
+	if rm.TargetDate != nil {
+		out.TargetDate = &openapi_types.Date{Time: rm.TargetDate.UTC()}
+	}
+	return out
+}
+
+// ListMyRoadmaps implements GET /v1/me/roadmaps.
+func (h *Handler) ListMyRoadmaps(ctx context.Context, _ apigen.ListMyRoadmapsRequestObject) (apigen.ListMyRoadmapsResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	items, err := h.svc.ListStudentRoadmaps(ctx, uid)
+	if err != nil {
+		return nil, app.Translate(err)
+	}
+	out := make([]apigen.StudentRoadmap, 0, len(items))
+	for _, rm := range items {
+		out = append(out, studentRoadmapView(rm))
+	}
+	return apigen.ListMyRoadmaps200JSONResponse(apigen.StudentRoadmapList{Items: out}), nil
+}
+
+// StartRoadmap implements POST /v1/me/roadmaps.
+func (h *Handler) StartRoadmap(ctx context.Context, req apigen.StartRoadmapRequestObject) (apigen.StartRoadmapResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	var target *time.Time
+	if req.Body.TargetDate != nil {
+		t := req.Body.TargetDate.UTC()
+		target = &t
+	}
+	rm, err := h.svc.StartRoadmap(ctx, uid, req.Body.RoadmapId, target)
+	if err != nil {
+		return nil, app.Translate(err)
+	}
+	return apigen.StartRoadmap201JSONResponse(studentRoadmapView(rm)), nil
+}
+
+// GetMyRoadmap implements GET /v1/me/roadmaps/{id}.
+func (h *Handler) GetMyRoadmap(ctx context.Context, req apigen.GetMyRoadmapRequestObject) (apigen.GetMyRoadmapResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	rm, progress, err := h.svc.GetStudentRoadmap(ctx, uid, req.Id)
+	if err != nil {
+		return nil, app.Translate(err)
+	}
+	topics := make([]apigen.TopicProgress, 0, len(progress))
+	for _, tp := range progress {
+		topics = append(topics, topicProgressView(tp))
+	}
+	out := apigen.StudentRoadmapDetail{
+		Id:             rm.ID,
+		RoadmapId:      rm.RoadmapID,
+		RoadmapVersion: rm.RoadmapVersion,
+		Status:         apigen.StudentRoadmapDetailStatus(rm.Status),
+		CreatedAt:      rm.CreatedAt,
+		Topics:         topics,
+	}
+	if rm.TargetDate != nil {
+		out.TargetDate = &openapi_types.Date{Time: rm.TargetDate.UTC()}
+	}
+	return apigen.GetMyRoadmap200JSONResponse(out), nil
+}
+
+// AddTopicNote implements POST /v1/me/topics/{topicId}/notes.
+func (h *Handler) AddTopicNote(ctx context.Context, req apigen.AddTopicNoteRequestObject) (apigen.AddTopicNoteResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	note, err := h.svc.AppendTopicNote(ctx, uid, req.TopicId, req.Body.ClientId, req.Body.Body)
+	if err != nil {
+		return nil, app.Translate(err)
+	}
+	return apigen.AddTopicNote201JSONResponse(apigen.TopicNote{
+		Id:        note.ID,
+		TopicId:   note.TopicID,
+		ClientId:  note.ClientID,
+		Body:      note.Body,
+		CreatedAt: note.CreatedAt,
+	}), nil
+}
+
+// GetStreak implements GET /v1/me/streak.
+func (h *Handler) GetStreak(ctx context.Context, _ apigen.GetStreakRequestObject) (apigen.GetStreakResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	st, err := h.svc.GetStreak(ctx, uid)
+	if err != nil {
+		return nil, app.Translate(err)
+	}
+	return apigen.GetStreak200JSONResponse(apigen.Streak{
+		CurrentStreak: st.Current, LongestStreak: st.Longest, FreezesLeft: st.FreezesLeft,
 	}), nil
 }
 
@@ -128,11 +263,15 @@ func (h *Handler) GetActivity(ctx context.Context, req apigen.GetActivityRequest
 			Count: d.Count,
 		})
 	}
-	// compute streaks
-	current, longest := streaks(items)
+	st, err := h.svc.GetStreak(ctx, uid)
+	if err != nil {
+		return nil, app.Translate(err)
+	}
+	freezes := st.FreezesLeft
 	return apigen.GetActivity200JSONResponse(apigen.ActivitySummary{
-		CurrentStreak: current,
-		LongestStreak: longest,
+		CurrentStreak: st.Current,
+		LongestStreak: st.Longest,
+		FreezesLeft:   &freezes,
 		Days:          outDays,
 	}), nil
 }
@@ -160,7 +299,7 @@ func (h *Handler) GetAdvisorRecommendations(ctx context.Context, req apigen.GetA
 	if req.Body.WeeklyHours != nil {
 		r.WeeklyHours = *req.Body.WeeklyHours
 	}
-	recs, err := h.svc.AdvisorRecommendations(ctx, r)
+	recs, err := h.svc.AdvisorRecommendations(ctx, uid, r)
 	if err != nil {
 		return nil, app.Translate(err)
 	}
@@ -170,74 +309,11 @@ func (h *Handler) GetAdvisorRecommendations(ctx context.Context, req apigen.GetA
 			RoadmapId: rec.RoadmapID,
 			Slug:      rec.Slug,
 			Title:     rec.Title,
-			Reason:    rec.Reason,
+			Score:     rec.Score,
+			Reasons:   rec.Reasons,
 		})
 	}
 	return apigen.GetAdvisorRecommendations200JSONResponse(apigen.AdvisorRecommendationList{Items: items}), nil
-}
-
-func streaks(days []domain.ActivityDay) (int, int) {
-	// days sorted ascending by day
-	daySet := map[string]bool{}
-	for _, d := range days {
-		if d.Count > 0 {
-			daySet[d.Day.UTC().Format("2006-01-02")] = true
-		}
-	}
-	longest := 0
-	current := 0
-	// iterate from earliest to latest
-	// compute longest consecutive run
-	run := 0
-	var prev time.Time
-	hasPrev := false
-	for _, d := range days {
-		if d.Count <= 0 {
-			run = 0
-			hasPrev = false
-			continue
-		}
-		day := d.Day.UTC().Truncate(24 * time.Hour)
-		if !hasPrev || day.Sub(prev) == 24*time.Hour {
-			run++
-		} else if day.Sub(prev) > 24*time.Hour {
-			run = 1
-		}
-		if run > longest {
-			longest = run
-		}
-		prev = day
-		hasPrev = true
-	}
-	// current streak: consecutive days ending today or yesterday
-	today := time.Now().UTC().Truncate(24 * time.Hour)
-	cur := 0
-	for i := 0; i < 365; i++ {
-		day := today.AddDate(0, 0, -i)
-		if daySet[day.Format("2006-01-02")] {
-			cur++
-		} else {
-			if i == 0 {
-				// allow starting from yesterday
-				continue
-			}
-			break
-		}
-	}
-	// adjust: if today missing, start yesterday
-	if !daySet[today.Format("2006-01-02")] {
-		cur = 0
-		for i := 1; i <= 365; i++ {
-			day := today.AddDate(0, 0, -i)
-			if daySet[day.Format("2006-01-02")] {
-				cur++
-			} else {
-				break
-			}
-		}
-	}
-	current = cur
-	return current, longest
 }
 
 // GetSkillState returns the caller's per-skill state.
@@ -323,7 +399,8 @@ func (h *Handler) GetDashboard(ctx context.Context, _ apigen.GetDashboardRequest
 			RoadmapId: r.RoadmapID,
 			Slug:      r.Slug,
 			Title:     r.Title,
-			Reason:    r.Reason,
+			Score:     r.Score,
+			Reasons:   r.Reasons,
 		})
 	}
 	// mentoring

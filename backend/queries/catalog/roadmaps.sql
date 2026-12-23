@@ -140,3 +140,9 @@ SELECT r.id, r.track_id, r.slug, r.title, r.summary, r.current_version,
 FROM catalog.roadmaps r
 JOIN catalog.roadmap_versions v ON v.roadmap_id = r.id AND v.version = r.current_version
 WHERE r.id = sqlc.arg('id') AND r.current_version > 0 AND r.status <> 'archived';
+
+-- name: ListAdvisorRoadmaps :many
+SELECT id, track_id, slug, title, advisor_meta
+FROM catalog.roadmaps
+WHERE current_version > 0 AND status <> 'archived'
+ORDER BY slug;

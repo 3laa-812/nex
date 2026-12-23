@@ -36,6 +36,12 @@ type RoadmapsReader interface {
 	GetPublished(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Published, error)
 }
 
+// AdvisorRoadmaps lists published roadmaps with advisor metadata. It is
+// separate from RoadmapsReader so test fakes only implement what they use.
+type AdvisorRoadmaps interface {
+	ListAdvisorRoadmaps(ctx context.Context, tx db.Tx) ([]domain.AdvisorCandidate, error)
+}
+
 // RoadmapsAdmin reads and writes roadmap working copies.
 type RoadmapsAdmin interface {
 	ListAdmin(ctx context.Context, tx db.Tx, status *domain.RoadmapStatus, afterUpdatedAt *time.Time, afterID *uuid.UUID, limit int32) ([]domain.Summary, error)

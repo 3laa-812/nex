@@ -17,6 +17,7 @@ type RoomsMember struct {
 	UserID   uuid.UUID `json:"user_id"`
 	Role     string    `json:"role"`
 	JoinedAt time.Time `json:"joined_at"`
+	Muted    bool      `json:"muted"`
 }
 
 type RoomsMessage struct {
@@ -70,6 +71,7 @@ type RoomsSession struct {
 	State       string             `json:"state"`
 	StartedAt   pgtype.Timestamptz `json:"started_at"`
 	EndedAt     pgtype.Timestamptz `json:"ended_at"`
+	RemindedAt  pgtype.Timestamptz `json:"reminded_at"`
 }
 
 type RoomsSessionGoal struct {

@@ -154,7 +154,7 @@ func toGatewayMessage(m roomsdomain.Message) wsgateway.Message {
 
 func mapRoomsError(err error) error {
 	switch {
-	case errors.Is(err, roomsdomain.ErrNotMember):
+	case errors.Is(err, roomsdomain.ErrNotMember), errors.Is(err, roomsdomain.ErrMuted):
 		return wsgateway.ErrForbidden
 	case errors.Is(err, roomsdomain.ErrInvalidMessage), errors.Is(err, roomsdomain.ErrInvalidRoom):
 		return wsgateway.ErrInvalidMessage

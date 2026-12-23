@@ -48,11 +48,16 @@ func TestEnsureCreatesAhead(t *testing.T) {
 
 	report, err := m.EnsureAt(ctx, now)
 	require.NoError(t, err)
-	// Current month plus three ahead, for both tables.
-	require.Len(t, report.Created, 4*len(tables))
+	// Current month plus three ahead for monthly tables, plus thirteen weeks
+	// for the weekly rooms.messages table.
+	require.Len(t, report.Created, (AheadMonths+1)*2+(AheadWeeks+1))
 	for _, month := range []string{"2027_01", "2027_02", "2027_03", "2027_04"} {
 		require.True(t, exists(t, pool, "platform.outbox_"+month), month)
 		require.True(t, exists(t, pool, "platform.audit_log_"+month), month)
+	}
+	for i := 0; i <= AheadWeeks; i++ {
+		name := "rooms." + WeekOf(now).Add(i).PartitionName(RoomsMessage.Prefix)
+		require.True(t, exists(t, pool, name), name)
 	}
 	require.Equal(t, int64(0), report.DefaultRows["platform.outbox"])
 	require.Equal(t, int64(0), report.DefaultRows["platform.audit_log"])
@@ -90,12 +95,18 @@ func TestEnsureWorkerWorkCreatesCurrentMonths(t *testing.T) {
 
 	// The job runs for the real clock: current month plus three ahead.
 	start := MonthOf(time.Now())
+	partitionsWeek := WeekOf(time.Now())
 	created := 0
 	for i := 0; i <= AheadMonths; i++ {
 		m := start.Add(i)
 		require.True(t, exists(t, pool, "platform."+m.PartitionName(Outbox.Prefix)), "outbox month %d", i)
 		require.True(t, exists(t, pool, "platform."+m.PartitionName(AuditLog.Prefix)), "audit_log month %d", i)
 		created += 2
+	}
+	for i := 0; i <= AheadWeeks; i++ {
+		m := partitionsWeek.Add(i)
+		require.True(t, exists(t, pool, "rooms."+m.PartitionName(RoomsMessage.Prefix)), "messages week %d", i)
+		created++
 	}
 	out := buf.String()
 	require.Contains(t, out, "partitions: created")

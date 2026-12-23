@@ -11,7 +11,24 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const abandonInProgressRunsByUserSimulation = `-- name: AbandonInProgressRunsByUserSimulation :exec
+UPDATE sim.simulation_runs
+SET status = 'abandoned', completed_at = now()
+WHERE user_id = $1 AND simulation_id = $2 AND status = 'in_progress'
+`
+
+type AbandonInProgressRunsByUserSimulationParams struct {
+	UserID       uuid.UUID `json:"user_id"`
+	SimulationID uuid.UUID `json:"simulation_id"`
+}
+
+func (q *Queries) AbandonInProgressRunsByUserSimulation(ctx context.Context, arg AbandonInProgressRunsByUserSimulationParams) error {
+	_, err := q.db.Exec(ctx, abandonInProgressRunsByUserSimulation, arg.UserID, arg.SimulationID)
+	return err
+}
 
 const abandonStaleRuns = `-- name: AbandonStaleRuns :execrows
 UPDATE sim.simulation_runs
@@ -43,15 +60,49 @@ func (q *Queries) CompleteSimulationRun(ctx context.Context, arg CompleteSimulat
 	return err
 }
 
+const getCareerFitReport = `-- name: GetCareerFitReport :one
+SELECT student_id, based_on_runs, result, computed_at
+FROM sim.career_fit_reports
+WHERE student_id = $1
+`
+
+func (q *Queries) GetCareerFitReport(ctx context.Context, studentID uuid.UUID) (SimCareerFitReport, error) {
+	row := q.db.QueryRow(ctx, getCareerFitReport, studentID)
+	var i SimCareerFitReport
+	err := row.Scan(
+		&i.StudentID,
+		&i.BasedOnRuns,
+		&i.Result,
+		&i.ComputedAt,
+	)
+	return i, err
+}
+
 const getSimulation = `-- name: GetSimulation :one
-SELECT id, slug, track_id, title, summary, status, version, created_at, updated_at
+SELECT id, slug, track_id, title, summary, status, version, situation, difficulty, duration_min, skill_ids, created_at, updated_at
 FROM sim.simulations
 WHERE id = $1
 `
 
-func (q *Queries) GetSimulation(ctx context.Context, id uuid.UUID) (SimSimulation, error) {
+type GetSimulationRow struct {
+	ID          uuid.UUID       `json:"id"`
+	Slug        string          `json:"slug"`
+	TrackID     *uuid.UUID      `json:"track_id"`
+	Title       json.RawMessage `json:"title"`
+	Summary     json.RawMessage `json:"summary"`
+	Status      string          `json:"status"`
+	Version     int32           `json:"version"`
+	Situation   string          `json:"situation"`
+	Difficulty  int16           `json:"difficulty"`
+	DurationMin int16           `json:"duration_min"`
+	SkillIds    []uuid.UUID     `json:"skill_ids"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+}
+
+func (q *Queries) GetSimulation(ctx context.Context, id uuid.UUID) (GetSimulationRow, error) {
 	row := q.db.QueryRow(ctx, getSimulation, id)
-	var i SimSimulation
+	var i GetSimulationRow
 	err := row.Scan(
 		&i.ID,
 		&i.Slug,
@@ -60,27 +111,63 @@ func (q *Queries) GetSimulation(ctx context.Context, id uuid.UUID) (SimSimulatio
 		&i.Summary,
 		&i.Status,
 		&i.Version,
+		&i.Situation,
+		&i.Difficulty,
+		&i.DurationMin,
+		&i.SkillIds,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
 }
 
+const getSimulationReflection = `-- name: GetSimulationReflection :one
+SELECT run_id, enjoyed, stress, repeat_it, note, created_at
+FROM sim.reflections
+WHERE run_id = $1
+`
+
+func (q *Queries) GetSimulationReflection(ctx context.Context, runID uuid.UUID) (SimReflection, error) {
+	row := q.db.QueryRow(ctx, getSimulationReflection, runID)
+	var i SimReflection
+	err := row.Scan(
+		&i.RunID,
+		&i.Enjoyed,
+		&i.Stress,
+		&i.RepeatIt,
+		&i.Note,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getSimulationRun = `-- name: GetSimulationRun :one
-SELECT id, user_id, simulation_id, status, score, started_at, completed_at
+SELECT id, user_id, simulation_id, status, score, sim_version, started_at, completed_at
 FROM sim.simulation_runs
 WHERE id = $1
 `
 
-func (q *Queries) GetSimulationRun(ctx context.Context, id uuid.UUID) (SimSimulationRun, error) {
+type GetSimulationRunRow struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	SimulationID uuid.UUID          `json:"simulation_id"`
+	Status       string             `json:"status"`
+	Score        int32              `json:"score"`
+	SimVersion   int32              `json:"sim_version"`
+	StartedAt    time.Time          `json:"started_at"`
+	CompletedAt  pgtype.Timestamptz `json:"completed_at"`
+}
+
+func (q *Queries) GetSimulationRun(ctx context.Context, id uuid.UUID) (GetSimulationRunRow, error) {
 	row := q.db.QueryRow(ctx, getSimulationRun, id)
-	var i SimSimulationRun
+	var i GetSimulationRunRow
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
 		&i.SimulationID,
 		&i.Status,
 		&i.Score,
+		&i.SimVersion,
 		&i.StartedAt,
 		&i.CompletedAt,
 	)
@@ -114,26 +201,44 @@ func (q *Queries) GetSimulationRunStepByClient(ctx context.Context, arg GetSimul
 }
 
 const insertSimulationRun = `-- name: InsertSimulationRun :one
-INSERT INTO sim.simulation_runs (id, user_id, simulation_id, status)
-VALUES ($1, $2, $3, 'in_progress')
-RETURNING id, user_id, simulation_id, status, score, started_at, completed_at
+INSERT INTO sim.simulation_runs (id, user_id, simulation_id, status, sim_version)
+VALUES ($1, $2, $3, 'in_progress', $4)
+RETURNING id, user_id, simulation_id, status, score, sim_version, started_at, completed_at
 `
 
 type InsertSimulationRunParams struct {
 	ID           uuid.UUID `json:"id"`
 	UserID       uuid.UUID `json:"user_id"`
 	SimulationID uuid.UUID `json:"simulation_id"`
+	SimVersion   int32     `json:"sim_version"`
 }
 
-func (q *Queries) InsertSimulationRun(ctx context.Context, arg InsertSimulationRunParams) (SimSimulationRun, error) {
-	row := q.db.QueryRow(ctx, insertSimulationRun, arg.ID, arg.UserID, arg.SimulationID)
-	var i SimSimulationRun
+type InsertSimulationRunRow struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	SimulationID uuid.UUID          `json:"simulation_id"`
+	Status       string             `json:"status"`
+	Score        int32              `json:"score"`
+	SimVersion   int32              `json:"sim_version"`
+	StartedAt    time.Time          `json:"started_at"`
+	CompletedAt  pgtype.Timestamptz `json:"completed_at"`
+}
+
+func (q *Queries) InsertSimulationRun(ctx context.Context, arg InsertSimulationRunParams) (InsertSimulationRunRow, error) {
+	row := q.db.QueryRow(ctx, insertSimulationRun,
+		arg.ID,
+		arg.UserID,
+		arg.SimulationID,
+		arg.SimVersion,
+	)
+	var i InsertSimulationRunRow
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
 		&i.SimulationID,
 		&i.Status,
 		&i.Score,
+		&i.SimVersion,
 		&i.StartedAt,
 		&i.CompletedAt,
 	)
@@ -179,28 +284,106 @@ func (q *Queries) InsertSimulationRunStep(ctx context.Context, arg InsertSimulat
 }
 
 const listCompletedRunsByUser = `-- name: ListCompletedRunsByUser :many
-SELECT id, user_id, simulation_id, status, score, started_at, completed_at
+SELECT id, user_id, simulation_id, status, score, sim_version, started_at, completed_at
 FROM sim.simulation_runs
 WHERE user_id = $1
 `
 
-func (q *Queries) ListCompletedRunsByUser(ctx context.Context, userID uuid.UUID) ([]SimSimulationRun, error) {
+type ListCompletedRunsByUserRow struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	SimulationID uuid.UUID          `json:"simulation_id"`
+	Status       string             `json:"status"`
+	Score        int32              `json:"score"`
+	SimVersion   int32              `json:"sim_version"`
+	StartedAt    time.Time          `json:"started_at"`
+	CompletedAt  pgtype.Timestamptz `json:"completed_at"`
+}
+
+func (q *Queries) ListCompletedRunsByUser(ctx context.Context, userID uuid.UUID) ([]ListCompletedRunsByUserRow, error) {
 	rows, err := q.db.Query(ctx, listCompletedRunsByUser, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SimSimulationRun{}
+	items := []ListCompletedRunsByUserRow{}
 	for rows.Next() {
-		var i SimSimulationRun
+		var i ListCompletedRunsByUserRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.UserID,
 			&i.SimulationID,
 			&i.Status,
 			&i.Score,
+			&i.SimVersion,
 			&i.StartedAt,
 			&i.CompletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReflectedCompletedRuns = `-- name: ListReflectedCompletedRuns :many
+SELECT r.id, r.user_id, r.simulation_id, r.status, r.score, r.sim_version,
+       r.started_at, r.completed_at,
+       refl.enjoyed, refl.stress, refl.repeat_it, refl.note, refl.created_at AS reflected_at,
+       s.track_id, s.situation
+FROM sim.simulation_runs r
+JOIN sim.reflections refl ON refl.run_id = r.id
+JOIN sim.simulations s ON s.id = r.simulation_id
+WHERE r.user_id = $1 AND r.status = 'completed'
+ORDER BY r.completed_at DESC
+`
+
+type ListReflectedCompletedRunsRow struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	SimulationID uuid.UUID          `json:"simulation_id"`
+	Status       string             `json:"status"`
+	Score        int32              `json:"score"`
+	SimVersion   int32              `json:"sim_version"`
+	StartedAt    time.Time          `json:"started_at"`
+	CompletedAt  pgtype.Timestamptz `json:"completed_at"`
+	Enjoyed      int16              `json:"enjoyed"`
+	Stress       int16              `json:"stress"`
+	RepeatIt     bool               `json:"repeat_it"`
+	Note         *string            `json:"note"`
+	ReflectedAt  time.Time          `json:"reflected_at"`
+	TrackID      *uuid.UUID         `json:"track_id"`
+	Situation    string             `json:"situation"`
+}
+
+func (q *Queries) ListReflectedCompletedRuns(ctx context.Context, userID uuid.UUID) ([]ListReflectedCompletedRunsRow, error) {
+	rows, err := q.db.Query(ctx, listReflectedCompletedRuns, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListReflectedCompletedRunsRow{}
+	for rows.Next() {
+		var i ListReflectedCompletedRunsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.SimulationID,
+			&i.Status,
+			&i.Score,
+			&i.SimVersion,
+			&i.StartedAt,
+			&i.CompletedAt,
+			&i.Enjoyed,
+			&i.Stress,
+			&i.RepeatIt,
+			&i.Note,
+			&i.ReflectedAt,
+			&i.TrackID,
+			&i.Situation,
 		); err != nil {
 			return nil, err
 		}
@@ -248,21 +431,33 @@ func (q *Queries) ListSimulationRunSteps(ctx context.Context, runID uuid.UUID) (
 }
 
 const listSimulationSteps = `-- name: ListSimulationSteps :many
-SELECT id, simulation_id, position, prompt, options, skill_weights, created_at
+SELECT id, simulation_id, position, prompt, options, skill_weights, terminal, next, created_at
 FROM sim.simulation_steps
 WHERE simulation_id = $1
 ORDER BY position
 `
 
-func (q *Queries) ListSimulationSteps(ctx context.Context, simulationID uuid.UUID) ([]SimSimulationStep, error) {
+type ListSimulationStepsRow struct {
+	ID           uuid.UUID       `json:"id"`
+	SimulationID uuid.UUID       `json:"simulation_id"`
+	Position     int32           `json:"position"`
+	Prompt       json.RawMessage `json:"prompt"`
+	Options      json.RawMessage `json:"options"`
+	SkillWeights json.RawMessage `json:"skill_weights"`
+	Terminal     bool            `json:"terminal"`
+	Next         json.RawMessage `json:"next"`
+	CreatedAt    time.Time       `json:"created_at"`
+}
+
+func (q *Queries) ListSimulationSteps(ctx context.Context, simulationID uuid.UUID) ([]ListSimulationStepsRow, error) {
 	rows, err := q.db.Query(ctx, listSimulationSteps, simulationID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SimSimulationStep{}
+	items := []ListSimulationStepsRow{}
 	for rows.Next() {
-		var i SimSimulationStep
+		var i ListSimulationStepsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.SimulationID,
@@ -270,6 +465,8 @@ func (q *Queries) ListSimulationSteps(ctx context.Context, simulationID uuid.UUI
 			&i.Prompt,
 			&i.Options,
 			&i.SkillWeights,
+			&i.Terminal,
+			&i.Next,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -283,21 +480,37 @@ func (q *Queries) ListSimulationSteps(ctx context.Context, simulationID uuid.UUI
 }
 
 const listSimulations = `-- name: ListSimulations :many
-SELECT id, slug, track_id, title, summary, status, version, created_at, updated_at
+SELECT id, slug, track_id, title, summary, status, version, situation, difficulty, duration_min, skill_ids, created_at, updated_at
 FROM sim.simulations
 WHERE status = 'published'
 ORDER BY slug
 `
 
-func (q *Queries) ListSimulations(ctx context.Context) ([]SimSimulation, error) {
+type ListSimulationsRow struct {
+	ID          uuid.UUID       `json:"id"`
+	Slug        string          `json:"slug"`
+	TrackID     *uuid.UUID      `json:"track_id"`
+	Title       json.RawMessage `json:"title"`
+	Summary     json.RawMessage `json:"summary"`
+	Status      string          `json:"status"`
+	Version     int32           `json:"version"`
+	Situation   string          `json:"situation"`
+	Difficulty  int16           `json:"difficulty"`
+	DurationMin int16           `json:"duration_min"`
+	SkillIds    []uuid.UUID     `json:"skill_ids"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+}
+
+func (q *Queries) ListSimulations(ctx context.Context) ([]ListSimulationsRow, error) {
 	rows, err := q.db.Query(ctx, listSimulations)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SimSimulation{}
+	items := []ListSimulationsRow{}
 	for rows.Next() {
-		var i SimSimulation
+		var i ListSimulationsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Slug,
@@ -306,6 +519,10 @@ func (q *Queries) ListSimulations(ctx context.Context) ([]SimSimulation, error) 
 			&i.Summary,
 			&i.Status,
 			&i.Version,
+			&i.Situation,
+			&i.Difficulty,
+			&i.DurationMin,
+			&i.SkillIds,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -317,4 +534,49 @@ func (q *Queries) ListSimulations(ctx context.Context) ([]SimSimulation, error) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveCareerFitReport = `-- name: SaveCareerFitReport :exec
+INSERT INTO sim.career_fit_reports (student_id, based_on_runs, result, computed_at)
+VALUES ($1, $2, $3, now())
+ON CONFLICT (student_id) DO UPDATE
+SET based_on_runs = EXCLUDED.based_on_runs, result = EXCLUDED.result, computed_at = now()
+`
+
+type SaveCareerFitReportParams struct {
+	StudentID   uuid.UUID       `json:"student_id"`
+	BasedOnRuns int32           `json:"based_on_runs"`
+	Result      json.RawMessage `json:"result"`
+}
+
+func (q *Queries) SaveCareerFitReport(ctx context.Context, arg SaveCareerFitReportParams) error {
+	_, err := q.db.Exec(ctx, saveCareerFitReport, arg.StudentID, arg.BasedOnRuns, arg.Result)
+	return err
+}
+
+const upsertSimulationReflection = `-- name: UpsertSimulationReflection :exec
+INSERT INTO sim.reflections (run_id, enjoyed, stress, repeat_it, note)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (run_id) DO UPDATE
+SET enjoyed = EXCLUDED.enjoyed, stress = EXCLUDED.stress,
+    repeat_it = EXCLUDED.repeat_it, note = EXCLUDED.note, created_at = now()
+`
+
+type UpsertSimulationReflectionParams struct {
+	RunID    uuid.UUID `json:"run_id"`
+	Enjoyed  int16     `json:"enjoyed"`
+	Stress   int16     `json:"stress"`
+	RepeatIt bool      `json:"repeat_it"`
+	Note     *string   `json:"note"`
+}
+
+func (q *Queries) UpsertSimulationReflection(ctx context.Context, arg UpsertSimulationReflectionParams) error {
+	_, err := q.db.Exec(ctx, upsertSimulationReflection,
+		arg.RunID,
+		arg.Enjoyed,
+		arg.Stress,
+		arg.RepeatIt,
+		arg.Note,
+	)
+	return err
 }

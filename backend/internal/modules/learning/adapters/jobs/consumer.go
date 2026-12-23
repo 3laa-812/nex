@@ -18,12 +18,14 @@ import (
 const (
 	ConsumerSkillState = "learning.skillstate"
 	ConsumerGap        = "learning.gap"
+	ConsumerActivity   = "learning.activity"
 )
 
 const (
 	eventSkillConfidence  = "skill_confidence.updated"
 	eventEvidenceAdded    = "evidence.added"
 	eventRoadmapPublished = "roadmap.published"
+	eventRoomSessionEnded = "room.session.ended"
 )
 
 // Service is the subset of the learning app API the consumers use.
@@ -32,6 +34,7 @@ type Service interface {
 	RebuildGapReports(ctx context.Context, tx db.Tx, userID uuid.UUID) error
 	RecomputeSkillState(ctx context.Context, tx db.Tx, userID uuid.UUID) error
 	RoadmapUsers(ctx context.Context, tx db.Tx, roadmapID uuid.UUID) ([]uuid.UUID, error)
+	RecordRoomAttendance(ctx context.Context, tx db.Tx, userID uuid.UUID, at time.Time) error
 }
 
 // Subscribe registers learning.skillstate for skill_confidence.updated and
@@ -98,6 +101,32 @@ func Subscribe(reg *events.Registry, svc Service) error {
 				return err
 			}
 			if err := svc.RebuildGapReports(ctx, tx, userID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	if err := reg.Subscribe(eventRoomSessionEnded, ConsumerActivity, func(ctx context.Context, tx db.Tx, e events.Event) error {
+		var data struct {
+			Attendees []struct {
+				UserID  uuid.UUID `json:"userId"`
+				Minutes int       `json:"minutes"`
+			} `json:"attendees"`
+		}
+		if err := json.Unmarshal(e.Data, &data); err != nil {
+			return fmt.Errorf("learning: decode %s: %w", eventRoomSessionEnded, err)
+		}
+		at := e.OccurredAt
+		if at.IsZero() {
+			at = time.Now().UTC()
+		}
+		for _, a := range data.Attendees {
+			if a.UserID == uuid.Nil || a.Minutes < 10 {
+				continue
+			}
+			if err := svc.RecordRoomAttendance(ctx, tx, a.UserID, at); err != nil {
 				return err
 			}
 		}

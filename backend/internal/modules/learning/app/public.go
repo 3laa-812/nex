@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,16 +23,21 @@ type MentoringPort interface {
 
 // Deps holds the learning dependencies.
 type Deps struct {
-	Tx       db.TxRunner
-	Store    LearningStore
-	Clock    Clock
-	Roadmaps RoadmapReader
-	Roles    RoleReader
+	Tx        db.TxRunner
+	Store     LearningStore
+	Clock     Clock
+	Roadmaps  RoadmapReader
+	Roles     RoleReader
+	Timezones TimezoneReader
 	// RoleLister powers the learning.gap consumer. It is optional for the
 	// read endpoints and required when that consumer is subscribed.
 	RoleLister RoleLister
 	// Mentoring powers the dashboard's mentoring section. Optional.
 	Mentoring MentoringPort
+	// Advisor sources. Optional; without them the advisor returns no matches.
+	AdvisorRoadmaps AdvisorRoadmaps
+	AdvisorProfile  AdvisorProfile
+	AdvisorSignals  AdvisorSignals
 }
 
 // Service holds the learning use cases.
@@ -41,17 +47,53 @@ type Service struct {
 	clock      Clock
 	roadmaps   RoadmapReader
 	roles      RoleReader
+	timezones  TimezoneReader
 	roleLister RoleLister
 	mentoring  MentoringPort
+	advisor    AdvisorRoadmaps
+	profile    AdvisorProfile
+	signals    AdvisorSignals
 }
 
 // New returns a Service.
 func New(deps Deps) *Service {
-	return &Service{tx: deps.Tx, store: deps.Store, clock: deps.Clock, roadmaps: deps.Roadmaps, roles: deps.Roles, roleLister: deps.RoleLister, mentoring: deps.Mentoring}
+	return &Service{
+		tx: deps.Tx, store: deps.Store, clock: deps.Clock, roadmaps: deps.Roadmaps,
+		roles: deps.Roles, roleLister: deps.RoleLister, mentoring: deps.Mentoring,
+		timezones: deps.Timezones,
+		advisor:   deps.AdvisorRoadmaps, profile: deps.AdvisorProfile, signals: deps.AdvisorSignals,
+	}
+}
+
+// userLocation resolves the student's IANA timezone, falling back to UTC.
+func (s *Service) userLocation(ctx context.Context, userID uuid.UUID) *time.Location {
+	if s.timezones != nil {
+		if tz, err := s.timezones.Timezone(ctx, userID); err == nil && tz != "" {
+			if loc, err := time.LoadLocation(tz); err == nil {
+				return loc
+			}
+		}
+	}
+	return time.UTC
+}
+
+// localDay returns the calendar day of at in the student's timezone, expressed
+// as a UTC midnight so the date column stores the local day.
+func (s *Service) localDay(ctx context.Context, userID uuid.UUID, at time.Time) time.Time {
+	loc := s.userLocation(ctx, userID)
+	local := at.In(loc)
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 }
 
 // SetMentoring wires the real mentoring port after construction.
 func (s *Service) SetMentoring(m MentoringPort) { s.mentoring = m }
+
+// RecordRoomAttendance records the qualifying activity day for a member who
+// attended at least ten minutes of a room session (M10-T4).
+func (s *Service) RecordRoomAttendance(ctx context.Context, tx db.Tx, userID uuid.UUID, at time.Time) error {
+	day := s.localDay(ctx, userID, at)
+	return s.store.RecordActivity(ctx, tx, userID, day, 1)
+}
 
 // GetRoadmapProgress implements the use case.
 func (s *Service) GetRoadmapProgress(ctx context.Context, userID, roadmapID uuid.UUID) ([]domain.TopicProgress, error) {
@@ -96,7 +138,7 @@ func (s *Service) UpdateTopicProgress(ctx context.Context, userID, roadmapID, to
 			out = created
 			// record activity if done
 			if status == domain.TopicDone {
-				if err := s.store.RecordActivity(ctx, tx, userID, s.clock.Now().UTC().Truncate(24*time.Hour), 1); err != nil {
+				if err := s.store.RecordActivity(ctx, tx, userID, s.localDay(ctx, userID, s.clock.Now()), 1); err != nil {
 					return err
 				}
 			}
@@ -118,7 +160,7 @@ func (s *Service) UpdateTopicProgress(ctx context.Context, userID, roadmapID, to
 		}
 		out = updated
 		if status == domain.TopicDone && existing.Status != domain.TopicDone {
-			if err := s.store.RecordActivity(ctx, tx, userID, s.clock.Now().UTC().Truncate(24*time.Hour), 1); err != nil {
+			if err := s.store.RecordActivity(ctx, tx, userID, s.localDay(ctx, userID, s.clock.Now()), 1); err != nil {
 				return err
 			}
 		}
@@ -151,11 +193,43 @@ func (s *Service) GetActivity(ctx context.Context, userID uuid.UUID, days int) (
 	return out, nil
 }
 
-// AdvisorRecommendations implements the use case.
-func (s *Service) AdvisorRecommendations(_ context.Context, _ domain.AdvisorRequest) ([]domain.AdvisorRecommendation, error) {
-	// Rules-based placeholder: returns no recommendations until catalog
-	// integration lands. Keeps the endpoint stable.
-	return []domain.AdvisorRecommendation{}, nil
+// AdvisorRecommendations scores published roadmaps with the rules-based
+// advisor. Request values take priority; missing profile and career-fit
+// signals fill the gaps.
+func (s *Service) AdvisorRecommendations(ctx context.Context, userID uuid.UUID, req domain.AdvisorRequest) ([]domain.AdvisorRecommendation, error) {
+	if s.profile != nil {
+		if interests, hours, goal, err := s.profile.AdvisorProfile(ctx, userID); err == nil {
+			if len(req.TrackInterests) == 0 && req.TrackID == nil {
+				req.TrackInterests = interests
+			}
+			if req.WeeklyHours == 0 {
+				req.WeeklyHours = hours
+			}
+			if len(req.Goals) == 0 && strings.TrimSpace(goal) != "" {
+				req.Goals = []string{goal}
+			}
+		}
+	}
+	if s.signals != nil {
+		if top, enjoyment, err := s.signals.CareerFitSignals(ctx, userID); err == nil {
+			if req.TopTrackID == nil {
+				req.TopTrackID = top
+			}
+			if len(req.TrackEnjoyment) == 0 {
+				req.TrackEnjoyment = enjoyment
+			}
+		}
+	}
+	if s.advisor == nil {
+		return []domain.AdvisorRecommendation{}, nil
+	}
+	candidates, err := s.advisor.AdvisorCandidates(ctx)
+	if err != nil {
+		return nil, err
+	}
+	recs := domain.RecommendRoadmaps(req, candidates)
+	s.persistAdvisorAnswers(ctx, userID, req)
+	return recs, nil
 }
 
 // computeSkillState computes and persists the caller's per-skill state inside tx.
@@ -467,7 +541,7 @@ func (s *Service) GetDashboard(ctx context.Context, userID uuid.UUID) (domain.Da
 	if err != nil {
 		return domain.Dashboard{}, err
 	}
-	recs, err := s.AdvisorRecommendations(ctx, domain.AdvisorRequest{})
+	recs, err := s.AdvisorRecommendations(ctx, userID, domain.AdvisorRequest{})
 	if err != nil {
 		return domain.Dashboard{}, err
 	}
