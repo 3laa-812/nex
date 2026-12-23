@@ -22,8 +22,9 @@ func (fakeTx) Run(ctx context.Context, fn func(context.Context, db.Tx) error) er
 }
 
 type fakeStore struct {
-	progress []domain.TopicProgress
-	states   []domain.SkillState
+	progress   []domain.TopicProgress
+	states     []domain.SkillState
+	gapReports map[uuid.UUID]map[uuid.UUID]domain.GapReport
 }
 
 func (f *fakeStore) GetTopicProgress(context.Context, db.Tx, uuid.UUID, uuid.UUID, uuid.UUID) (domain.TopicProgress, error) {
@@ -80,6 +81,47 @@ func (f *fakeStore) ListSkillState(_ context.Context, _ db.Tx, userID uuid.UUID)
 		}
 	}
 	return out, nil
+}
+
+func (f *fakeStore) ListUserIDsByRoadmap(_ context.Context, _ db.Tx, roadmapID uuid.UUID) ([]uuid.UUID, error) {
+	seen := map[uuid.UUID]bool{}
+	out := make([]uuid.UUID, 0)
+	for _, p := range f.progress {
+		if p.RoadmapID == roadmapID && !seen[p.UserID] {
+			seen[p.UserID] = true
+			out = append(out, p.UserID)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) GetGapReport(_ context.Context, _ db.Tx, userID, roleID uuid.UUID) (domain.GapReport, bool, error) {
+	if byRole, ok := f.gapReports[userID]; ok {
+		if report, ok := byRole[roleID]; ok {
+			return report, true, nil
+		}
+	}
+	return domain.GapReport{}, false, nil
+}
+
+func (f *fakeStore) LatestGapReport(_ context.Context, _ db.Tx, userID uuid.UUID) (domain.GapReport, bool, error) {
+	if byRole, ok := f.gapReports[userID]; ok {
+		for _, report := range byRole {
+			return report, true, nil
+		}
+	}
+	return domain.GapReport{}, false, nil
+}
+
+func (f *fakeStore) UpsertGapReport(_ context.Context, _ db.Tx, userID uuid.UUID, report domain.GapReport, _ time.Time) error {
+	if f.gapReports == nil {
+		f.gapReports = map[uuid.UUID]map[uuid.UUID]domain.GapReport{}
+	}
+	if f.gapReports[userID] == nil {
+		f.gapReports[userID] = map[uuid.UUID]domain.GapReport{}
+	}
+	f.gapReports[userID][report.RoleID] = report
+	return nil
 }
 
 type fakeRoadmaps struct {
@@ -182,5 +224,57 @@ func TestGetGapReportComputesGap(t *testing.T) {
 	}
 	if len(report.Items) != 1 || report.Items[0].Gap != 2 {
 		t.Fatalf("unexpected report: %+v", report)
+	}
+}
+
+// fakeMentoring is a test double for the MentoringPort.
+type fakeMentoring struct {
+	sessions []domain.MentoringSession
+	items    []domain.MentoringActionItem
+}
+
+func (f *fakeMentoring) UpcomingBookings(_ context.Context, _ uuid.UUID, _ int) ([]domain.MentoringSession, error) {
+	return f.sessions, nil
+}
+
+func (f *fakeMentoring) OpenActionItems(_ context.Context, _ uuid.UUID, _ int) ([]domain.MentoringActionItem, error) {
+	return f.items, nil
+}
+
+func TestGetDashboardIncludesMentoring(t *testing.T) {
+	userID := uuid.New()
+	store := &fakeStore{}
+	roadmaps := &fakeRoadmaps{}
+	roles := &fakeRoles{}
+	svc := newServiceForTest(store, roadmaps, roles)
+	fm := &fakeMentoring{
+		sessions: []domain.MentoringSession{{ID: uuid.New(), Kind: "qna"}},
+		items:    []domain.MentoringActionItem{{ID: uuid.New(), Title: "do thing"}},
+	}
+	svc.SetMentoring(fm)
+	dash, err := svc.GetDashboard(context.Background(), userID)
+	if err != nil {
+		t.Fatalf("GetDashboard: %v", err)
+	}
+	if len(dash.UpcomingMentoring) != 1 {
+		t.Fatalf("expected 1 mentoring session, got %d", len(dash.UpcomingMentoring))
+	}
+	if len(dash.OpenActionItems) != 1 {
+		t.Fatalf("expected 1 action item, got %d", len(dash.OpenActionItems))
+	}
+}
+
+func TestGetDashboardWithoutMentoring(t *testing.T) {
+	userID := uuid.New()
+	store := &fakeStore{}
+	roadmaps := &fakeRoadmaps{}
+	roles := &fakeRoles{}
+	svc := newServiceForTest(store, roadmaps, roles)
+	dash, err := svc.GetDashboard(context.Background(), userID)
+	if err != nil {
+		t.Fatalf("GetDashboard: %v", err)
+	}
+	if len(dash.UpcomingMentoring) != 0 || len(dash.OpenActionItems) != 0 {
+		t.Fatalf("expected empty mentoring fields, got %+v", dash)
 	}
 }

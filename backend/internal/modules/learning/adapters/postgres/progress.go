@@ -3,7 +3,9 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -165,13 +167,91 @@ func (Progress) ListTopicProgressByUser(ctx context.Context, tx db.Tx, userID uu
 	return out, nil
 }
 
-// UpsertSkillState implements the learning store.
+// UpsertSkillState implements the learning store. The SQL guard keeps an
+// evidence-sourced row from being overwritten by roadmap progress and an older
+// write from replacing a newer one.
 func (Progress) UpsertSkillState(ctx context.Context, tx db.Tx, s domain.SkillState) error {
+	source := s.Source
+	if source == "" {
+		source = domain.SkillSourceRoadmap
+	}
+	at := s.UpdatedAt
+	if at.IsZero() {
+		at = time.Now().UTC()
+	}
 	return learningdb.New(tx).UpsertSkillState(ctx, learningdb.UpsertSkillStateParams{
 		UserID:     s.UserID,
 		SkillID:    s.SkillID,
 		Level:      int16(s.Level), // #nosec G115 -- level small
 		Confidence: s.Confidence,
+		Source:     string(source),
+		UpdatedAt:  at,
+	})
+}
+
+// ListUserIDsByRoadmap returns the students with progress on a roadmap.
+func (Progress) ListUserIDsByRoadmap(ctx context.Context, tx db.Tx, roadmapID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := learningdb.New(tx).ListUserIDsByRoadmap(ctx, roadmapID)
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// GetGapReport returns the stored gap projection of one (student, role).
+func (Progress) GetGapReport(ctx context.Context, tx db.Tx, userID, roleID uuid.UUID) (domain.GapReport, bool, error) {
+	row, err := learningdb.New(tx).GetGapReport(ctx, learningdb.GetGapReportParams{
+		StudentID: userID,
+		RoleID:    roleID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.GapReport{}, false, nil
+	}
+	if err != nil {
+		return domain.GapReport{}, false, err
+	}
+	items := []domain.GapItem{}
+	if len(row.Items) > 0 {
+		if err := json.Unmarshal(row.Items, &items); err != nil {
+			return domain.GapReport{}, false, fmt.Errorf("learning: decode gap report: %w", err)
+		}
+	}
+	return domain.GapReport{RoleID: row.RoleID, Items: items}, true, nil
+}
+
+// LatestGapReport returns the newest stored gap projection for a user.
+func (Progress) LatestGapReport(ctx context.Context, tx db.Tx, userID uuid.UUID) (domain.GapReport, bool, error) {
+	row, err := learningdb.New(tx).LatestGapReport(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.GapReport{}, false, nil
+	}
+	if err != nil {
+		return domain.GapReport{}, false, err
+	}
+	items := []domain.GapItem{}
+	if len(row.Items) > 0 {
+		if err := json.Unmarshal(row.Items, &items); err != nil {
+			return domain.GapReport{}, false, fmt.Errorf("learning: decode gap report: %w", err)
+		}
+	}
+	return domain.GapReport{RoleID: row.RoleID, Items: items}, true, nil
+}
+
+// UpsertGapReport writes the gap projection of one (student, role).
+func (Progress) UpsertGapReport(ctx context.Context, tx db.Tx, studentID uuid.UUID, report domain.GapReport, computedAt time.Time) error {
+	items := report.Items
+	if items == nil {
+		items = []domain.GapItem{}
+	}
+	raw, err := json.Marshal(items)
+	if err != nil {
+		return fmt.Errorf("learning: encode gap report: %w", err)
+	}
+	return learningdb.New(tx).UpsertGapReport(ctx, learningdb.UpsertGapReportParams{
+		StudentID:  studentID,
+		RoleID:     report.RoleID,
+		Items:      raw,
+		ComputedAt: computedAt,
 	})
 }
 

@@ -1046,6 +1046,467 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's evidence rows, newest first. */
+        get: operations["getMyEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/profile-visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update the caller's proof-profile visibility. */
+        patch: operations["updateProfileVisibility"];
+        trace?: never;
+    };
+    "/v1/profiles/{handle}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A public proof profile by handle. */
+        get: operations["getPublicProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/submissions/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a rubric review for a submission.
+         * @description Reviewer role only. The caller must hold the active assignment. The server validates every rubric criterion, computes the verdict and records evidence in the same transaction as the review. A peer review stays pending until a second peer agrees; a disagreement requests a mentor review.
+         */
+        post: operations["submitReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reviewer/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's review assignments.
+         * @description Reviewer role only. Keyset paginated by due time, oldest first. The default state is assigned.
+         */
+        get: operations["listReviewerQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reviewer/assignments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One assigned review with the submission snapshot, process log and rubric.
+         * @description Reviewer role only. The caller must own the assignment.
+         */
+        get: operations["getReviewerAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/reviewer-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the caller's reviewer capacity and skills.
+         * @description Reviewer role only. weeklyCap is 0 to 50; skillIds are the mission skills the reviewer can verify (empty means any skill).
+         */
+        put: operations["putReviewerSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mentors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discover mentors (search stub until M12). */
+        get: operations["listMentors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mentors/{id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Free slots for a mentor in a window. */
+        get: operations["getMentorAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the caller's availability rules and time off. */
+        put: operations["putMyAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a booking. */
+        post: operations["createBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the caller's bookings. */
+        get: operations["listMyBookings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a booking. */
+        get: operations["getBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the pre-session brief for a booking.
+         * @description Mentor only. The brief is built on confirmation and stored on the booking.
+         */
+        get: operations["getBookingBrief"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a booking. */
+        post: operations["cancelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a booking completed. */
+        post: operations["completeBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}/no-show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a booking no-show. */
+        post: operations["noShowBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get session notes. */
+        get: operations["getBookingNotes"];
+        /** Update session notes. */
+        put: operations["putBookingNotes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}/action-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List action items. */
+        get: operations["listActionItems"];
+        put?: never;
+        /** Create an action item. */
+        post: operations["createActionItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/action-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update an action item. */
+        patch: operations["patchActionItem"];
+        trace?: never;
+    };
+    "/v1/bookings/{id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List feedback. */
+        get: operations["listBookingFeedback"];
+        put?: never;
+        /** Submit feedback. */
+        post: operations["createBookingFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List open public rooms. */
+        get: operations["listRooms"];
+        put?: never;
+        /** Create a room. */
+        post: operations["createRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a room. */
+        get: operations["getRoom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms/{id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join a room with an atomic seat claim. */
+        post: operations["joinRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Replay room messages after a sequence number. */
+        get: operations["listRoomMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms/{id}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave a room and free the seat. */
+        post: operations["leaveRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1124,6 +1585,8 @@ export interface components {
             activity: components["schemas"]["ActivitySummary"];
             skills: components["schemas"]["SkillStateList"];
             recommendations: components["schemas"]["AdvisorRecommendationList"];
+            upcomingMentoring?: components["schemas"]["Booking"][];
+            openActionItems?: components["schemas"]["ActionItem"][];
         };
         SimulationList: {
             items: components["schemas"]["SimulationSummary"][];
@@ -1289,6 +1752,7 @@ export interface components {
             sizeBytes: number;
             state: string;
             scanState: string;
+            thumbnailKey?: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -1837,6 +2301,416 @@ export interface components {
         RubricPage: {
             items: components["schemas"]["Rubric"][];
             nextCursor: string | null;
+        };
+        Evidence: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            skillId: string;
+            /** @enum {string} */
+            kind: "mission" | "mentor_review" | "company_review" | "simulation";
+            level: number;
+            /** Format: date-time */
+            occurredAt: string;
+            reviewerName?: string | null;
+            /** Format: uuid */
+            submissionId?: string | null;
+            /** Format: uuid */
+            supersedesId?: string | null;
+            /** @enum {string} */
+            visibility?: "public" | "private";
+        };
+        EvidenceList: {
+            items: components["schemas"]["Evidence"][];
+        };
+        ProfileSettings: {
+            /** @enum {string} */
+            visibility: "private" | "link" | "public";
+            hiddenSkillIds?: string[];
+        };
+        ProfileVisibilityUpdate: {
+            /** @enum {string} */
+            visibility?: "private" | "link" | "public";
+            hiddenSkillIds?: string[];
+        };
+        PublicSkill: {
+            /** Format: uuid */
+            id: string;
+            name?: string;
+            /** @enum {string} */
+            confidence: "none" | "low" | "medium" | "high";
+            processVerified: boolean;
+            evidenceCount: number;
+            /** Format: date-time */
+            lastEvidenceAt?: string | null;
+        };
+        ProofProfile: {
+            handle: string;
+            name: string;
+            headline?: string | null;
+            skills: components["schemas"]["PublicSkill"][];
+        };
+        ReviewerSettingsInput: {
+            weeklyCap: number;
+            skillIds: string[];
+        };
+        ReviewerSettings: {
+            weeklyCap: number;
+            skillIds: string[];
+        };
+        AvailabilityRule: {
+            /** Format: uuid */
+            id?: string;
+            weekday: number;
+            startTime: string;
+            endTime: string;
+            tz: string;
+            slotMinutes: number;
+            active: boolean;
+        };
+        TimeOff: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+        };
+        Slot: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+        };
+        AvailabilityResponse: {
+            items: components["schemas"]["Slot"][];
+        };
+        PutAvailabilityRequest: {
+            rules: components["schemas"]["AvailabilityRule"][];
+            timeOff: components["schemas"]["TimeOff"][];
+        };
+        Booking: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            mentorId: string;
+            /** Format: uuid */
+            studentId: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            kind: string;
+            /** @enum {string} */
+            state: "held" | "confirmed" | "completed" | "cancelled" | "no_show" | "expired";
+            /** Format: uuid */
+            cancelledBy?: string | null;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            cancelledLate?: boolean;
+            meetingUrl?: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateBookingRequest: {
+            /** Format: uuid */
+            mentorId: string;
+            /** Format: date-time */
+            start: string;
+            /** @enum {integer} */
+            minutes: 30 | 45 | 60;
+            kind?: string;
+            topic?: string;
+            /** @description Free-form answers from the student, for example a goal. */
+            intake?: {
+                [key: string]: unknown;
+            };
+        };
+        BriefProgressItem: {
+            /** Format: uuid */
+            roadmapId: string;
+            roadmapTitle?: string;
+            /** Format: uuid */
+            topicId: string;
+            /** @enum {string} */
+            status: "not_started" | "in_progress" | "done";
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BriefTopicNote: {
+            /** Format: uuid */
+            roadmapId: string;
+            roadmapTitle?: string;
+            /** Format: uuid */
+            topicId: string;
+            note: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BriefGap: {
+            /** Format: uuid */
+            roleId: string;
+            roleTitle?: string;
+            items: components["schemas"]["GapItem"][];
+        };
+        BriefLastSession: {
+            /** Format: uuid */
+            bookingId: string;
+            summary: string;
+            /** Format: date-time */
+            endedAt: string;
+        };
+        BriefSimulation: {
+            /** Format: uuid */
+            simulationId: string;
+            score: number;
+            /** Format: date-time */
+            completedAt: string;
+        };
+        BookingBrief: {
+            /** Format: uuid */
+            bookingId: string;
+            goal?: string;
+            intake?: {
+                [key: string]: unknown;
+            };
+            roadmapProgress?: components["schemas"]["BriefProgressItem"][];
+            topicNotes?: components["schemas"]["BriefTopicNote"][];
+            openActionItems?: components["schemas"]["ActionItem"][];
+            latestGap?: components["schemas"]["BriefGap"] | null;
+            lastSession?: components["schemas"]["BriefLastSession"] | null;
+            recentSimulation?: components["schemas"]["BriefSimulation"] | null;
+            /** Format: date-time */
+            generatedAt: string;
+        };
+        BookingListResponse: {
+            items: components["schemas"]["Booking"][];
+            nextCursor?: string | null;
+        };
+        MentorCard: {
+            /** Format: uuid */
+            id: string;
+            name?: string;
+            headline?: string | null;
+            topics?: string[];
+        };
+        MentorListResponse: {
+            items: components["schemas"]["MentorCard"][];
+            nextCursor?: string | null;
+        };
+        SessionNotes: {
+            /** Format: uuid */
+            bookingId: string;
+            mentorSummary?: string | null;
+            studentNotes?: string | null;
+            version: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PutNotesRequest: {
+            mentorSummary?: string | null;
+            studentNotes?: string | null;
+        };
+        ActionItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            bookingId: string;
+            title: string;
+            /** Format: date-time */
+            dueAt?: string | null;
+            /** @enum {string} */
+            state: "open" | "done" | "dropped";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateActionItemRequest: {
+            title: string;
+            /** Format: date-time */
+            dueAt?: string;
+        };
+        PatchActionItemRequest: {
+            /** @enum {string} */
+            state?: "open" | "done" | "dropped";
+        };
+        Feedback: {
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: uuid */
+            authorId: string;
+            rating: number;
+            wouldRebook?: boolean | null;
+            comment?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateFeedbackRequest: {
+            rating: number;
+            wouldRebook?: boolean;
+            comment?: string;
+        };
+        RoomSubject: {
+            /** Format: uuid */
+            courseId?: string;
+            /** Format: uuid */
+            topicId?: string;
+            /** Format: uuid */
+            missionId?: string;
+            label?: string;
+        };
+        Room: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ownerId: string;
+            /** @enum {string} */
+            kind: "focus" | "study" | "mission" | "mock_interview";
+            title: string;
+            subject?: components["schemas"]["RoomSubject"] | null;
+            /** @enum {string} */
+            visibility: "public" | "invite";
+            inviteCode?: string | null;
+            capacity: number;
+            memberCount: number;
+            /** @enum {string} */
+            status: "open" | "closed";
+            schedule?: {
+                [key: string]: unknown;
+            }[];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateRoomRequest: {
+            /** @enum {string} */
+            kind: "focus" | "study" | "mission" | "mock_interview";
+            title: string;
+            capacity: number;
+            /** @enum {string} */
+            visibility?: "public" | "invite";
+            subject?: components["schemas"]["RoomSubject"];
+        };
+        RoomListResponse: {
+            items: components["schemas"]["Room"][];
+            nextCursor?: string | null;
+        };
+        JoinRoomResponse: {
+            wsTicket: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: int64 */
+            lastSeq: number;
+        };
+        RoomMessage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            roomId: string;
+            /** Format: int64 */
+            seq: number;
+            /** Format: uuid */
+            authorId: string;
+            /** @enum {string} */
+            kind: "chat" | "goal" | "checkin" | "system";
+            body: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RoomMessageListResponse: {
+            items: components["schemas"]["RoomMessage"][];
+        };
+        ReviewScore: {
+            criterionKey: string;
+            score: number;
+        };
+        ReviewInput: {
+            /** Format: uuid */
+            rubricId: string;
+            scores: components["schemas"]["ReviewScore"][];
+            /** @enum {string} */
+            verdict: "verified" | "needs_revision";
+            feedback?: string;
+        };
+        ReviewResult: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            submissionState: "submitted" | "in_review" | "verified" | "needs_revision";
+            evidenceCreated: number;
+        };
+        ReviewerQueueItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            submissionId: string;
+            /** Format: uuid */
+            missionId: string;
+            missionTitle: string;
+            /** @enum {string} */
+            state: "assigned" | "completed" | "expired" | "declined";
+            /** @enum {string} */
+            reviewerKind: "mentor" | "peer" | "company";
+            /** Format: date-time */
+            assignedAt: string;
+            /** Format: date-time */
+            dueAt: string;
+            /** @enum {string} */
+            submissionState: "draft" | "submitted" | "in_review" | "verified" | "needs_revision";
+            attempt: number;
+            difficulty: number;
+        };
+        ReviewerQueuePage: {
+            items: components["schemas"]["ReviewerQueueItem"][];
+            nextCursor: string | null;
+        };
+        ReviewSnapshot: {
+            /** Format: uuid */
+            submissionId: string;
+            /** Format: uuid */
+            missionId: string;
+            /** Format: uuid */
+            teamId?: string | null;
+            /** Format: uuid */
+            submittedBy?: string;
+            state: string;
+            summary?: string | null;
+            repoUrl?: string | null;
+            commitSha?: string | null;
+            snapshotKey?: string | null;
+            snapshotUrl?: string | null;
+            /** Format: date-time */
+            snapshotUrlExpiresAt?: string | null;
+            attempt: number;
+            /** Format: date-time */
+            submittedAt?: string | null;
+            artifacts: components["schemas"]["SubmissionArtifact"][];
+        };
+        ReviewerAssignmentDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            submissionId: string;
+            /** Format: uuid */
+            missionId: string;
+            missionTitle: string;
+            /** @enum {string} */
+            state: "assigned" | "completed" | "expired" | "declined";
+            /** @enum {string} */
+            reviewerKind: "mentor" | "peer" | "company";
+            /** Format: date-time */
+            assignedAt: string;
+            /** Format: date-time */
+            dueAt: string;
+            /** @enum {string} */
+            submissionState: "draft" | "submitted" | "in_review" | "verified" | "needs_revision";
+            attempt: number;
+            difficulty: number;
+            snapshot: components["schemas"]["ReviewSnapshot"];
+            processLog: components["schemas"]["ProcessLogEntry"][];
+            rubric: components["schemas"]["Rubric"];
         };
     };
     responses: {
@@ -3581,6 +4455,826 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMyEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Evidence list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateProfileVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileVisibilityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated visibility. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPublicProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                handle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proof profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofProfile"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    submitReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewInput"];
+            };
+        };
+        responses: {
+            /** @description Stored review and resulting submission state. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listReviewerQueue: {
+        parameters: {
+            query?: {
+                state?: "assigned" | "completed" | "expired" | "declined";
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of review assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerQueuePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getReviewerAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignment detail for the reviewer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerAssignmentDetail"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putReviewerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewerSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Stored reviewer settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMentors: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mentors. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentorListResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMentorAvailability: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Free slots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putMyAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutAvailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBookingRequest"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMyBookings: {
+        parameters: {
+            query?: {
+                state?: string;
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bookings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingListResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Booking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getBookingBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Brief. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingBrief"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    cancelBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    noShowBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No-show recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getBookingNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionNotes"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putBookingNotes: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutNotesRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionNotes"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listActionItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Action items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionItem"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createActionItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateActionItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionItem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    patchActionItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchActionItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionItem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listBookingFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feedback. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createBookingFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRooms: {
+        parameters: {
+            query?: {
+                kind?: "focus" | "study" | "mission" | "mock_interview";
+                subject?: string;
+                /** @description Opaque keyset cursor from nextCursor. Never offsets. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rooms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomListResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoomRequest"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Room. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    joinRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Joined. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinRoomResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRoomMessages: {
+        parameters: {
+            query?: {
+                afterSeq?: number;
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Messages ordered by seq. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomMessageListResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    leaveRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];

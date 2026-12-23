@@ -41,6 +41,7 @@ above. Pins are exact. Upgrade on purpose, one row at a time, with CI green.
 | getkin/kin-openapi | v0.153.0 | request validation middleware (optional) |
 | golangci-lint | v2.15.0 | lint (tool) |
 | go.uber.org/goleak | v1.3.0 | goroutine leak checks in tests |
+| golang.org/x/image | v0.25.0 | image decode/encode and scaling for media thumbnails (M6-T3) |
 
 In `go.mod` today: chi, pgx, goose, env, uuid, goleak, `x/sync`,
 testcontainers-go, oapi-codegen/runtime, otel (+ sdk/trace), and

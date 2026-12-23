@@ -1,0 +1,687 @@
+// Package app is the mentoring use cases.
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/3laa-812/nex/backend/internal/modules/mentoring/domain"
+	"github.com/3laa-812/nex/backend/internal/platform/apperr"
+	"github.com/3laa-812/nex/backend/internal/platform/db"
+)
+
+// Repository is the mentoring persistence port.
+type Repository interface {
+	GetAvailability(ctx context.Context, mentorID uuid.UUID, from, to time.Time) ([]domain.Slot, error)
+	GetRulesAndOffs(ctx context.Context, mentorID uuid.UUID) ([]domain.AvailabilityRule, []domain.TimeOff, error)
+	PutAvailability(ctx context.Context, mentorID uuid.UUID, rules []domain.AvailabilityRule, offs []domain.TimeOff) error
+	CreateBooking(ctx context.Context, tx db.Tx, mentorID, studentID uuid.UUID, start, end time.Time, kind string, topic *string, intake []byte) (uuid.UUID, error)
+	GetBooking(ctx context.Context, id uuid.UUID) (domain.Booking, error)
+	ListBookingsForUser(ctx context.Context, userID uuid.UUID, state string, cursorTime time.Time, cursorID uuid.UUID, cursorSet bool, limit int) ([]domain.Booking, error)
+	UpdateBookingState(ctx context.Context, id uuid.UUID, from, to domain.BookingState, cancelledBy *uuid.UUID) (bool, error)
+	FlipExpiredHolds(ctx context.Context, tx db.Tx) error
+	CountMentorBookingsInWeek(ctx context.Context, tx db.Tx, mentorID uuid.UUID, weekStart, weekEnd time.Time) (int, error)
+	LockMentor(ctx context.Context, tx db.Tx, mentorID uuid.UUID) error
+	SetMeetingURL(ctx context.Context, id uuid.UUID, url string) error
+	SweepNoShow(ctx context.Context, cutoff time.Time) error
+	SetBookingBrief(ctx context.Context, id uuid.UUID, brief []byte) error
+	GetBookingBrief(ctx context.Context, id uuid.UUID) ([]byte, error)
+	LastSessionSummary(ctx context.Context, mentorID, studentID, excludeID uuid.UUID) (*domain.BriefLastSession, error)
+	ListActionItemsForUser(ctx context.Context, userID uuid.UUID, state string, limit int) ([]domain.ActionItem, error)
+	GetSessionNotes(ctx context.Context, bookingID uuid.UUID) (domain.SessionNotes, error)
+	UpsertSessionNotes(ctx context.Context, bookingID uuid.UUID, mentorSummary, studentNotes *string, expectedVersion int) (int, error)
+	ListActionItems(ctx context.Context, bookingID uuid.UUID) ([]domain.ActionItem, error)
+	CreateActionItem(ctx context.Context, bookingID, studentID, mentorID uuid.UUID, title string, dueAt *time.Time, topicID *uuid.UUID) (uuid.UUID, error)
+	UpdateActionItem(ctx context.Context, id, callerID uuid.UUID, state domain.ActionItemState) (bool, error)
+	GetActionItem(ctx context.Context, id uuid.UUID) (domain.ActionItem, error)
+	ListFeedback(ctx context.Context, bookingID uuid.UUID) ([]domain.Feedback, error)
+	CreateFeedback(ctx context.Context, bookingID, authorID uuid.UUID, rating int, wouldRebook *bool, comment *string) error
+}
+
+// MentorDirectory resolves mentor profile facts cross-module.
+type MentorDirectory interface {
+	MentorProfile(ctx context.Context, mentorID uuid.UUID) (status string, weeklyCap int, err error)
+}
+
+// MeetingProvider creates a meeting link for a booking.
+type MeetingProvider interface {
+	CreateMeeting(ctx context.Context, bookingID uuid.UUID) (string, error)
+}
+
+// MentorDiscovery searches mentors (stub until M12).
+type MentorDiscovery interface {
+	Search(ctx context.Context, query string, limit int) ([]domain.MentorCard, error)
+}
+
+// LearningBriefPort supplies learning facts for the pre-session brief.
+type LearningBriefPort interface {
+	Progress(ctx context.Context, userID uuid.UUID) ([]domain.BriefProgressItem, []domain.BriefTopicNote, error)
+	LatestGap(ctx context.Context, userID uuid.UUID) (*domain.BriefGap, error)
+}
+
+// SimBriefPort supplies simulation facts for the pre-session brief.
+type SimBriefPort interface {
+	RecentSimulation(ctx context.Context, userID uuid.UUID) (*domain.BriefSimulation, error)
+}
+
+// CatalogBriefPort resolves titles used in the pre-session brief.
+type CatalogBriefPort interface {
+	RoadmapTitle(ctx context.Context, roadmapID uuid.UUID) (string, error)
+	RoleTitle(ctx context.Context, roleID uuid.UUID) (string, error)
+}
+
+// BriefSources groups the cross-module ports that build the brief.
+type BriefSources struct {
+	Learning LearningBriefPort
+	Sim      SimBriefPort
+	Catalog  CatalogBriefPort
+}
+
+// Service implements the mentoring use cases.
+type Service struct {
+	repo      Repository
+	mentors   MentorDirectory
+	meetings  MeetingProvider
+	discovery MentorDiscovery
+	brief     BriefSources
+	tx        db.TxRunner
+	cache     map[cacheKey]cacheEntry
+	mu        sync.Mutex
+}
+
+type cacheKey struct {
+	mentor uuid.UUID
+	from   int64
+	to     int64
+}
+
+type cacheEntry struct {
+	slots []domain.Slot
+	until time.Time
+}
+
+// NewService creates a Service.
+func NewService(repo Repository, mentors MentorDirectory, meetings MeetingProvider, discovery MentorDiscovery, tx db.TxRunner) *Service {
+	return &Service{repo: repo, mentors: mentors, meetings: meetings, discovery: discovery, tx: tx, cache: make(map[cacheKey]cacheEntry)}
+}
+
+// SetBriefSources wires the cross-module ports used to build the brief.
+func (s *Service) SetBriefSources(src BriefSources) { s.brief = src }
+
+// GetAvailability returns free slots for a mentor.
+func (s *Service) GetAvailability(ctx context.Context, mentorID uuid.UUID, from, to time.Time) ([]domain.Slot, error) {
+	if from.After(to) {
+		return nil, domain.ErrInvalidAvailability
+	}
+	if to.Sub(from) > 60*24*time.Hour {
+		to = from.Add(60 * 24 * time.Hour)
+	}
+	key := cacheKey{mentor: mentorID, from: from.UTC().Unix(), to: to.UTC().Unix()}
+	s.mu.Lock()
+	if e, ok := s.cache[key]; ok && time.Now().Before(e.until) {
+		s.mu.Unlock()
+		return e.slots, nil
+	}
+	s.mu.Unlock()
+	slots, err := s.repo.GetAvailability(ctx, mentorID, from.UTC(), to.UTC())
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	s.cache[key] = cacheEntry{slots: slots, until: time.Now().Add(30 * time.Second)}
+	s.mu.Unlock()
+	return slots, nil
+}
+
+// PutAvailability replaces a mentor's rules and time off.
+func (s *Service) PutAvailability(ctx context.Context, mentorID uuid.UUID, rules []domain.AvailabilityRule, offs []domain.TimeOff) error {
+	if err := s.repo.PutAvailability(ctx, mentorID, rules, offs); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	for k := range s.cache {
+		if k.mentor == mentorID {
+			delete(s.cache, k)
+		}
+	}
+	s.mu.Unlock()
+	return nil
+}
+
+// CreateBooking creates a confirmed booking.
+func (s *Service) CreateBooking(ctx context.Context, studentID uuid.UUID, mentorID uuid.UUID, start time.Time, minutes int, kind string, topic *string, intake []byte) (domain.Booking, error) {
+	if studentID == mentorID {
+		return domain.Booking{}, domain.ErrSelfBooking
+	}
+	if minutes != 30 && minutes != 45 && minutes != 60 {
+		return domain.Booking{}, domain.ErrInvalidAvailability
+	}
+	if kind == "" {
+		kind = "qna"
+	}
+	if !validKind(kind) {
+		return domain.Booking{}, domain.ErrInvalidAvailability
+	}
+	now := time.Now().UTC()
+	if start.Before(now.Add(2 * time.Hour)) {
+		return domain.Booking{}, domain.ErrInvalidAvailability
+	}
+	if start.After(now.Add(60 * 24 * time.Hour)) {
+		return domain.Booking{}, domain.ErrInvalidAvailability
+	}
+	end := start.Add(time.Duration(minutes) * time.Minute)
+
+	// mentor approved + cap
+	capN := 5
+	if s.mentors != nil {
+		st, c, err := s.mentors.MentorProfile(ctx, mentorID)
+		if err != nil {
+			return domain.Booking{}, err
+		}
+		if st != "approved" {
+			return domain.Booking{}, domain.ErrNotApprovedMentor
+		}
+		if c > 0 {
+			capN = c
+		}
+	}
+
+	// fits availability
+	rules, offs, err := s.repo.GetRulesAndOffs(ctx, mentorID)
+	if err != nil {
+		return domain.Booking{}, err
+	}
+	if !domain.FitsAvailability(rules, offs, start, end) {
+		return domain.Booking{}, domain.ErrInvalidAvailability
+	}
+
+	// compute ISO week bounds in UTC
+	weekStart := start.UTC().Truncate(24 * time.Hour)
+	for weekStart.Weekday() != time.Monday {
+		weekStart = weekStart.AddDate(0, 0, -1)
+	}
+	weekEnd := weekStart.AddDate(0, 0, 7)
+
+	var newID uuid.UUID
+	err = s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		if err := s.repo.FlipExpiredHolds(ctx, tx); err != nil {
+			return err
+		}
+		if err := s.repo.LockMentor(ctx, tx, mentorID); err != nil {
+			return err
+		}
+		n, err := s.repo.CountMentorBookingsInWeek(ctx, tx, mentorID, weekStart, weekEnd)
+		if err != nil {
+			return err
+		}
+		if n >= capN {
+			return domain.ErrMentorCapacity
+		}
+		id, err := s.repo.CreateBooking(ctx, tx, mentorID, studentID, start, end, kind, topic, intake)
+		if err != nil {
+			return err
+		}
+		newID = id
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, domain.ErrSlotTaken) {
+			return domain.Booking{}, domain.ErrSlotTaken
+		}
+		if errors.Is(err, domain.ErrMentorCapacity) {
+			return domain.Booking{}, domain.ErrMentorCapacity
+		}
+		return domain.Booking{}, err
+	}
+	b, err := s.repo.GetBooking(ctx, newID)
+	if err != nil {
+		return domain.Booking{}, err
+	}
+	if s.meetings != nil {
+		if url, err := s.meetings.CreateMeeting(ctx, newID); err == nil && url != "" {
+			_ = s.repo.SetMeetingURL(ctx, newID, url)
+			b.MeetingURL = &url
+		}
+	}
+	if br, berr := s.buildBrief(ctx, b); berr == nil {
+		if raw, merr := json.Marshal(br); merr == nil {
+			_ = s.repo.SetBookingBrief(ctx, newID, raw)
+		}
+	}
+	return b, nil
+}
+
+// SweepNoShow marks confirmed bookings past cutoff as no-show.
+func (s *Service) SweepNoShow(ctx context.Context, cutoff time.Time) error {
+	return s.repo.SweepNoShow(ctx, cutoff)
+}
+
+// FlipExpiredHolds marks expired holds.
+func (s *Service) FlipExpiredHolds(ctx context.Context) error {
+	return s.repo.FlipExpiredHolds(ctx, nil)
+}
+
+const (
+	briefProgressLimit = 10
+	briefNotesLimit    = 3
+	briefActionLimit   = 5
+)
+
+// GetBrief returns the stored pre-session brief for the mentor, building and
+// storing it on first read when a booking has none yet.
+func (s *Service) GetBrief(ctx context.Context, callerID, bookingID uuid.UUID, isAdmin bool) (domain.Brief, error) {
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return domain.Brief{}, err
+	}
+	if !isAdmin && b.MentorID != callerID {
+		return domain.Brief{}, domain.ErrNotParticipant
+	}
+	raw, err := s.repo.GetBookingBrief(ctx, bookingID)
+	if err != nil {
+		return domain.Brief{}, err
+	}
+	if len(raw) > 0 {
+		var br domain.Brief
+		if err := json.Unmarshal(raw, &br); err == nil {
+			br.BookingID = b.ID
+			return br, nil
+		}
+	}
+	br, err := s.buildBrief(ctx, b)
+	if err != nil {
+		return domain.Brief{}, err
+	}
+	if raw, merr := json.Marshal(br); merr == nil {
+		_ = s.repo.SetBookingBrief(ctx, bookingID, raw)
+	}
+	return br, nil
+}
+
+// buildBrief assembles the mentor's pre-session brief from the booking and the
+// other modules' ports. A failing optional source leaves its section empty.
+func (s *Service) buildBrief(ctx context.Context, b domain.Booking) (domain.Brief, error) {
+	out := domain.Brief{
+		BookingID:   b.ID,
+		GeneratedAt: time.Now().UTC(),
+	}
+	if b.Topic != nil {
+		out.Goal = strings.TrimSpace(*b.Topic)
+	}
+	if len(b.Intake) > 0 && string(b.Intake) != "null" {
+		out.Intake = json.RawMessage(append([]byte(nil), b.Intake...))
+		var m map[string]any
+		if json.Unmarshal(b.Intake, &m) == nil {
+			if g, ok := m["goal"].(string); ok && strings.TrimSpace(g) != "" {
+				out.Goal = strings.TrimSpace(g)
+			}
+		}
+	}
+
+	items, err := s.repo.ListActionItemsForUser(ctx, b.StudentID, "open", briefActionLimit)
+	if err != nil {
+		return domain.Brief{}, err
+	}
+	for _, it := range items {
+		out.OpenActionItems = append(out.OpenActionItems, domain.BriefActionItem{
+			ID:        it.ID,
+			BookingID: it.BookingID,
+			Title:     it.Title,
+			State:     it.State,
+			DueAt:     it.DueAt,
+			CreatedAt: it.CreatedAt,
+		})
+	}
+
+	last, err := s.repo.LastSessionSummary(ctx, b.MentorID, b.StudentID, b.ID)
+	if err != nil {
+		return domain.Brief{}, err
+	}
+	out.LastSession = last
+
+	if s.brief.Learning != nil {
+		if progress, notes, err := s.brief.Learning.Progress(ctx, b.StudentID); err == nil {
+			sort.SliceStable(progress, func(i, j int) bool {
+				return progress[i].UpdatedAt.After(progress[j].UpdatedAt)
+			})
+			if len(progress) > briefProgressLimit {
+				progress = progress[:briefProgressLimit]
+			}
+			out.RoadmapProgress = progress
+			sort.SliceStable(notes, func(i, j int) bool {
+				return notes[i].UpdatedAt.After(notes[j].UpdatedAt)
+			})
+			if len(notes) > briefNotesLimit {
+				notes = notes[:briefNotesLimit]
+			}
+			out.TopicNotes = notes
+		}
+		if gap, err := s.brief.Learning.LatestGap(ctx, b.StudentID); err == nil {
+			out.LatestGap = gap
+		}
+	}
+
+	if s.brief.Sim != nil {
+		if sim, err := s.brief.Sim.RecentSimulation(ctx, b.StudentID); err == nil {
+			out.RecentSimulation = sim
+		}
+	}
+
+	if s.brief.Catalog != nil {
+		titles := map[uuid.UUID]string{}
+		title := func(id uuid.UUID) string {
+			if t, ok := titles[id]; ok {
+				return t
+			}
+			t, err := s.brief.Catalog.RoadmapTitle(ctx, id)
+			if err != nil {
+				t = ""
+			}
+			titles[id] = t
+			return t
+		}
+		for i := range out.RoadmapProgress {
+			out.RoadmapProgress[i].RoadmapTitle = title(out.RoadmapProgress[i].RoadmapID)
+		}
+		for i := range out.TopicNotes {
+			out.TopicNotes[i].RoadmapTitle = title(out.TopicNotes[i].RoadmapID)
+		}
+		if out.LatestGap != nil {
+			if t, err := s.brief.Catalog.RoleTitle(ctx, out.LatestGap.RoleID); err == nil {
+				out.LatestGap.RoleTitle = t
+			}
+		}
+	}
+	return out, nil
+}
+
+// DiscoverMentors searches mentors.
+func (s *Service) DiscoverMentors(ctx context.Context, query string, limit int) ([]domain.MentorCard, error) {
+	if s.discovery == nil {
+		return []domain.MentorCard{}, nil
+	}
+	return s.discovery.Search(ctx, query, limit)
+}
+
+// UpcomingBookings returns the caller's upcoming confirmed/held bookings.
+func (s *Service) UpcomingBookings(ctx context.Context, userID uuid.UUID, limit int) ([]domain.Booking, error) {
+	if limit <= 0 {
+		limit = 5
+	}
+	now := time.Now().UTC()
+	out := []domain.Booking{}
+	for _, st := range []string{"confirmed", "held"} {
+		bs, err := s.repo.ListBookingsForUser(ctx, userID, st, time.Time{}, uuid.Nil, false, limit)
+		if err != nil {
+			return nil, err
+		}
+		for _, b := range bs {
+			if b.Start.After(now) {
+				out = append(out, b)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+func validKind(kind string) bool {
+	switch kind {
+	case "roadmap_review", "cv_review", "project_review", "mock_interview", "academic_help", "qna":
+		return true
+	}
+	return false
+}
+
+// OpenActionItems returns open action items for the user.
+func (s *Service) OpenActionItems(ctx context.Context, userID uuid.UUID, limit int) ([]domain.ActionItem, error) {
+	return s.repo.ListActionItemsForUser(ctx, userID, "open", limit)
+}
+
+// CancelBooking cancels a booking if the caller is a participant and state allows.
+func (s *Service) CancelBooking(ctx context.Context, callerID, bookingID uuid.UUID) (domain.Booking, error) {
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return domain.Booking{}, err
+	}
+	if b.StudentID != callerID && b.MentorID != callerID {
+		return domain.Booking{}, domain.ErrNotParticipant
+	}
+	if !domain.CanTransition(b.State, domain.BookingCancelled) {
+		return domain.Booking{}, domain.ErrInvalidTransition
+	}
+	cb := callerID
+	ok, err := s.repo.UpdateBookingState(ctx, bookingID, b.State, domain.BookingCancelled, &cb)
+	if err != nil {
+		return domain.Booking{}, err
+	}
+	if !ok {
+		return domain.Booking{}, domain.ErrInvalidTransition
+	}
+	return s.repo.GetBooking(ctx, bookingID)
+}
+
+// CompleteBooking marks a booking completed (mentor only, after start).
+func (s *Service) CompleteBooking(ctx context.Context, callerID, bookingID uuid.UUID) (domain.Booking, error) {
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return domain.Booking{}, err
+	}
+	if b.MentorID != callerID {
+		return domain.Booking{}, domain.ErrNotParticipant
+	}
+	if time.Now().UTC().Before(b.Start) {
+		return domain.Booking{}, domain.ErrInvalidAvailability
+	}
+	if !domain.CanTransition(b.State, domain.BookingCompleted) {
+		return domain.Booking{}, domain.ErrInvalidTransition
+	}
+	ok, err := s.repo.UpdateBookingState(ctx, bookingID, b.State, domain.BookingCompleted, nil)
+	if err != nil {
+		return domain.Booking{}, err
+	}
+	if !ok {
+		return domain.Booking{}, domain.ErrInvalidTransition
+	}
+	return s.repo.GetBooking(ctx, bookingID)
+}
+
+// NoShowBooking marks a booking no-show (mentor only, after start).
+func (s *Service) NoShowBooking(ctx context.Context, callerID, bookingID uuid.UUID) (domain.Booking, error) {
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return domain.Booking{}, err
+	}
+	if b.MentorID != callerID {
+		return domain.Booking{}, domain.ErrNotParticipant
+	}
+	if time.Now().UTC().Before(b.Start) {
+		return domain.Booking{}, domain.ErrInvalidAvailability
+	}
+	if !domain.CanTransition(b.State, domain.BookingNoShow) {
+		return domain.Booking{}, domain.ErrInvalidTransition
+	}
+	ok, err := s.repo.UpdateBookingState(ctx, bookingID, b.State, domain.BookingNoShow, nil)
+	if err != nil {
+		return domain.Booking{}, err
+	}
+	if !ok {
+		return domain.Booking{}, domain.ErrInvalidTransition
+	}
+	return s.repo.GetBooking(ctx, bookingID)
+}
+
+// GetBooking returns a booking if caller participates.
+func (s *Service) GetBooking(ctx context.Context, callerID uuid.UUID, bookingID uuid.UUID, isAdmin bool) (domain.Booking, error) {
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return domain.Booking{}, err
+	}
+	if !isAdmin && b.StudentID != callerID && b.MentorID != callerID {
+		return domain.Booking{}, domain.ErrNotParticipant
+	}
+	return b, nil
+}
+
+// ListBookings returns bookings for the caller.
+func (s *Service) ListBookings(ctx context.Context, userID uuid.UUID, state string, cursorTime time.Time, cursorID uuid.UUID, cursorSet bool, limit int) ([]domain.Booking, *uuid.UUID, *time.Time, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	items, err := s.repo.ListBookingsForUser(ctx, userID, state, cursorTime, cursorID, cursorSet, limit+1)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	var nextCursorTime *time.Time
+	var nextCursorID *uuid.UUID
+	if len(items) > limit {
+		items = items[:limit]
+		last := items[len(items)-1]
+		t := last.CreatedAt
+		id := last.ID
+		nextCursorTime = &t
+		nextCursorID = &id
+	}
+	return items, nextCursorID, nextCursorTime, nil
+}
+
+// GetSessionNotes returns notes if caller participates.
+func (s *Service) GetSessionNotes(ctx context.Context, callerID, bookingID uuid.UUID) (domain.SessionNotes, error) {
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return domain.SessionNotes{}, err
+	}
+	if b.StudentID != callerID && b.MentorID != callerID {
+		return domain.SessionNotes{}, domain.ErrNotParticipant
+	}
+	return s.repo.GetSessionNotes(ctx, bookingID)
+}
+
+// PutSessionNotes updates notes with optimistic concurrency (expectedVersion 0 = create).
+func (s *Service) PutSessionNotes(ctx context.Context, callerID, bookingID uuid.UUID, mentorSummary, studentNotes *string, expectedVersion int) (int, error) {
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return 0, err
+	}
+	if b.StudentID != callerID && b.MentorID != callerID {
+		return 0, domain.ErrNotParticipant
+	}
+	// Each participant writes only their own field.
+	if b.MentorID == callerID && b.StudentID != callerID {
+		studentNotes = nil
+	}
+	if b.StudentID == callerID && b.MentorID != callerID {
+		mentorSummary = nil
+	}
+	return s.repo.UpsertSessionNotes(ctx, bookingID, mentorSummary, studentNotes, expectedVersion)
+}
+
+// ListActionItems returns action items if caller participates.
+func (s *Service) ListActionItems(ctx context.Context, callerID, bookingID uuid.UUID) ([]domain.ActionItem, error) {
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return nil, err
+	}
+	if b.StudentID != callerID && b.MentorID != callerID {
+		return nil, domain.ErrNotParticipant
+	}
+	return s.repo.ListActionItems(ctx, bookingID)
+}
+
+// CreateActionItem creates an action item (mentor only).
+func (s *Service) CreateActionItem(ctx context.Context, callerID, bookingID uuid.UUID, title string, dueAt *time.Time, topicID *uuid.UUID) (domain.ActionItem, error) {
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return domain.ActionItem{}, err
+	}
+	if b.MentorID != callerID {
+		return domain.ActionItem{}, domain.ErrNotParticipant
+	}
+	id, err := s.repo.CreateActionItem(ctx, bookingID, b.StudentID, b.MentorID, title, dueAt, topicID)
+	if err != nil {
+		return domain.ActionItem{}, err
+	}
+	ai, err := s.repo.GetActionItem(ctx, id)
+	if err != nil {
+		return domain.ActionItem{}, err
+	}
+	return ai, nil
+}
+
+// UpdateActionItem updates state (participant).
+func (s *Service) UpdateActionItem(ctx context.Context, callerID, id uuid.UUID, state domain.ActionItemState) (domain.ActionItem, error) {
+	ai, err := s.repo.GetActionItem(ctx, id)
+	if err != nil {
+		return domain.ActionItem{}, err
+	}
+	if ai.StudentID != callerID && ai.MentorID != callerID {
+		return domain.ActionItem{}, domain.ErrNotParticipant
+	}
+	ok, err := s.repo.UpdateActionItem(ctx, id, callerID, state)
+	if err != nil {
+		return domain.ActionItem{}, err
+	}
+	if !ok {
+		return domain.ActionItem{}, domain.ErrNotParticipant
+	}
+	return s.repo.GetActionItem(ctx, id)
+}
+
+// ListFeedback returns feedback if caller participates.
+func (s *Service) ListFeedback(ctx context.Context, callerID, bookingID uuid.UUID) ([]domain.Feedback, error) {
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return nil, err
+	}
+	if b.StudentID != callerID && b.MentorID != callerID {
+		return nil, domain.ErrNotParticipant
+	}
+	return s.repo.ListFeedback(ctx, bookingID)
+}
+
+// CreateFeedback submits feedback (participant, once).
+func (s *Service) CreateFeedback(ctx context.Context, callerID, bookingID uuid.UUID, rating int, wouldRebook *bool, comment *string) error {
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return err
+	}
+	if b.StudentID != callerID && b.MentorID != callerID {
+		return domain.ErrNotParticipant
+	}
+	return s.repo.CreateFeedback(ctx, bookingID, callerID, rating, wouldRebook, comment)
+}
+
+// MapError translates domain errors into app errors.
+func MapError(err error) error {
+	switch {
+	case errors.Is(err, domain.ErrSlotTaken):
+		return apperr.Wrap(apperr.KindConflict, "slot_taken", err.Error(), err)
+	case errors.Is(err, domain.ErrInvalidAvailability):
+		return apperr.Wrap(apperr.KindValidation, "invalid_request", err.Error(), err)
+	case errors.Is(err, domain.ErrInvalidTransition):
+		return apperr.Wrap(apperr.KindConflict, "invalid_state", err.Error(), err)
+	case errors.Is(err, domain.ErrNotParticipant):
+		return apperr.Wrap(apperr.KindForbidden, "forbidden", err.Error(), err)
+	case errors.Is(err, domain.ErrMentorCapacity):
+		return apperr.Wrap(apperr.KindConflict, "capacity_reached", err.Error(), err)
+	case errors.Is(err, domain.ErrNotApprovedMentor):
+		return apperr.Wrap(apperr.KindForbidden, "mentor_not_approved", err.Error(), err)
+	case errors.Is(err, domain.ErrSelfBooking):
+		return apperr.Wrap(apperr.KindValidation, "invalid_request", err.Error(), err)
+	case errors.Is(err, domain.ErrVersionConflict):
+		return apperr.Wrap(apperr.KindPreconditionFailed, "version_conflict", err.Error(), err)
+	case errors.Is(err, domain.ErrDuplicateFeedback):
+		return apperr.Wrap(apperr.KindConflict, "duplicate_feedback", err.Error(), err)
+	}
+	return err
+}

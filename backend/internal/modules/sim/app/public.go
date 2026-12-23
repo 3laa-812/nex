@@ -159,6 +159,26 @@ func (s *Service) SubmitStep(ctx context.Context, runID uuid.UUID, clientStepID,
 	return rs, nil
 }
 
+// RecentCompletedRun returns the newest completed run for a user, or nil.
+func (s *Service) RecentCompletedRun(ctx context.Context, userID uuid.UUID) (*domain.Run, error) {
+	runs, err := s.runs.ListCompletedRuns(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	var best *domain.Run
+	for i := range runs {
+		r := runs[i]
+		if r.CompletedAt == nil {
+			continue
+		}
+		if best == nil || r.CompletedAt.After(*best.CompletedAt) {
+			chosen := r
+			best = &chosen
+		}
+	}
+	return best, nil
+}
+
 // CareerFit computes a projection.
 func (s *Service) CareerFit(ctx context.Context, userID uuid.UUID) (domain.CareerFit, error) {
 	runs, err := s.runs.ListCompletedRuns(ctx, userID)

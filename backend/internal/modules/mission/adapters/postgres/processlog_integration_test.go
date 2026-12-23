@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/3laa-812/nex/backend/internal/modules/mission/domain"
+	"github.com/3laa-812/nex/backend/internal/platform/db"
 )
 
 func seedSubmission(t *testing.T, ctx context.Context, store *Store, missionID, owner uuid.UUID) uuid.UUID {
@@ -31,44 +32,67 @@ func TestProcessLogAppendReplayAndPage(t *testing.T) {
 	insertMission(t, ctx, store, missionID, "process-log-mission", "published", 1)
 	subID := seedSubmission(t, ctx, store, missionID, owner)
 
+	runner := db.NewRunner(store.pool)
 	body := domain.ProcessLogBody{Text: "tried the naive join, it timed out"}
 	base := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 	for i := range 3 {
-		_, err := store.InsertProcessLog(ctx, nil, domain.ProcessLogEntry{
-			ID: uuid.New(), SubmissionID: subID, AuthorID: owner,
-			ClientID: uuid.New(), Kind: domain.ProcessLogNote,
-			Body: body, CreatedAt: base.Add(time.Duration(i) * time.Minute),
-		})
-		require.NoError(t, err)
+		require.NoError(t, runner.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+			_, err := store.InsertProcessLog(ctx, tx, domain.ProcessLogEntry{
+				ID: uuid.New(), SubmissionID: subID, AuthorID: owner,
+				ClientID: uuid.New(), Kind: domain.ProcessLogNote,
+				Body: body, CreatedAt: base.Add(time.Duration(i) * time.Minute),
+			})
+			return err
+		}))
 	}
 
 	// Paging: two pages of two and one.
-	first, err := store.ListProcessLog(ctx, nil, subID, nil, uuid.Nil, 2)
-	require.NoError(t, err)
+	var first []domain.ProcessLogEntry
+	require.NoError(t, runner.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		var err error
+		first, err = store.ListProcessLog(ctx, tx, subID, nil, uuid.Nil, 2)
+		return err
+	}))
 	require.Len(t, first, 2)
 	after := first[1].CreatedAt
-	second, err := store.ListProcessLog(ctx, nil, subID, &after, first[1].ID, 2)
-	require.NoError(t, err)
+	var second []domain.ProcessLogEntry
+	require.NoError(t, runner.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		var err error
+		second, err = store.ListProcessLog(ctx, tx, subID, &after, first[1].ID, 2)
+		return err
+	}))
 	require.Len(t, second, 1)
-	require.Equal(t, base.Add(2*time.Minute), second[0].CreatedAt)
+	require.Equal(t, base.Add(2*time.Minute), second[0].CreatedAt.UTC())
 
 	// A client id replay returns the stored entry, not a new row.
 	clientID := uuid.New()
 	firstEntry := domain.ProcessLogEntry{
 		ID: uuid.New(), SubmissionID: subID, AuthorID: owner,
 		ClientID: clientID, Kind: domain.ProcessLogDecision,
-		Body: domain.ProcessLogBody{Text: "switched to an index"},
+		Body:      domain.ProcessLogBody{Text: "switched to an index"},
 		CreatedAt: time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC),
 	}
-	stored, err := store.InsertProcessLog(ctx, nil, firstEntry)
-	require.NoError(t, err)
-	found, ok, err := store.FindByClient(ctx, nil, subID, owner, clientID)
-	require.NoError(t, err)
+	var stored domain.ProcessLogEntry
+	require.NoError(t, runner.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		var err error
+		stored, err = store.InsertProcessLog(ctx, tx, firstEntry)
+		return err
+	}))
+	var found domain.ProcessLogEntry
+	var ok bool
+	require.NoError(t, runner.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		var err error
+		found, ok, err = store.FindByClient(ctx, tx, subID, owner, clientID)
+		return err
+	}))
 	require.True(t, ok)
 	require.Equal(t, stored.ID, found.ID)
 
-	_, ok, err = store.FindByClient(ctx, nil, subID, owner, uuid.New())
-	require.NoError(t, err)
+	require.NoError(t, runner.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		var err error
+		_, ok, err = store.FindByClient(ctx, tx, subID, owner, uuid.New())
+		return err
+	}))
 	require.False(t, ok)
 }
 
@@ -79,14 +103,16 @@ func TestProcessLogRejectsUpdateAndDelete(t *testing.T) {
 	insertMission(t, ctx, store, missionID, "process-log-immutable", "published", 1)
 	subID := seedSubmission(t, ctx, store, missionID, owner)
 
-	_, err := store.InsertProcessLog(ctx, nil, domain.ProcessLogEntry{
-		ID: uuid.New(), SubmissionID: subID, AuthorID: owner,
-		ClientID: uuid.New(), Kind: domain.ProcessLogNote,
-		Body: domain.ProcessLogBody{Text: "hello"},
-	})
-	require.NoError(t, err)
+	require.NoError(t, db.NewRunner(store.pool).Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		_, err := store.InsertProcessLog(ctx, tx, domain.ProcessLogEntry{
+			ID: uuid.New(), SubmissionID: subID, AuthorID: owner,
+			ClientID: uuid.New(), Kind: domain.ProcessLogNote,
+			Body: domain.ProcessLogBody{Text: "hello"},
+		})
+		return err
+	}))
 
-	_, err = store.pool.Exec(ctx, `UPDATE mission.process_log SET body = '{}' WHERE submission_id = $1`, subID)
+	_, err := store.pool.Exec(ctx, `UPDATE mission.process_log SET body = '{}' WHERE submission_id = $1`, subID)
 	require.Error(t, err, "the append-only trigger must reject updates")
 	_, err = store.pool.Exec(ctx, `DELETE FROM mission.process_log WHERE submission_id = $1`, subID)
 	require.Error(t, err, "the append-only trigger must reject deletes")

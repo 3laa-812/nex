@@ -55,6 +55,15 @@ func (r *Skills) List(ctx context.Context, tx db.Tx, trackID *uuid.UUID, afterSl
 	return out, nil
 }
 
+// Get returns one skill by id.
+func (r *Skills) Get(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Skill, error) {
+	row, err := q(tx).GetSkill(ctx, id)
+	if err != nil {
+		return domain.Skill{}, fmt.Errorf("catalog: get skill: %w", err)
+	}
+	return toSkill(row)
+}
+
 // Roles reads target job roles with their role skills.
 type Roles struct{}
 

@@ -48,6 +48,16 @@ func (f *fakeRepo) MarkRejected(_ context.Context, id uuid.UUID, scan ScanState)
 	return true, nil
 }
 
+func (f *fakeRepo) UpdateSizeBytes(_ context.Context, _ uuid.UUID, size int64) error {
+	f.obj.SizeBytes = size
+	return nil
+}
+
+func (f *fakeRepo) SetThumbnail(_ context.Context, _ uuid.UUID, key string) error {
+	f.obj.ThumbnailKey = &key
+	return nil
+}
+
 type fakeStore struct {
 	info ObjectInfo
 	err  error

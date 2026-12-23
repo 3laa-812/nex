@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
@@ -31,6 +32,15 @@ type ObjectRepo interface {
 	Get(ctx context.Context, id uuid.UUID) (Object, error)
 	MarkAvailable(ctx context.Context, id uuid.UUID, scan ScanState) (bool, error)
 	MarkRejected(ctx context.Context, id uuid.UUID, scan ScanState) (bool, error)
+	UpdateSizeBytes(ctx context.Context, id uuid.UUID, size int64) error
+	SetThumbnail(ctx context.Context, id uuid.UUID, key string) error
+}
+
+// ImageProcessor rewrites an image upload: it strips embedded metadata (EXIF
+// and similar) and writes a thumbnail next to the original. It is optional;
+// when nil, images keep their original bytes.
+type ImageProcessor interface {
+	Process(ctx context.Context, o Object) error
 }
 
 // ObjectStore is the part of Store the processor needs.
@@ -66,11 +76,12 @@ func (f VerifierFunc) Verify(ctx context.Context, o Object, info ObjectInfo) err
 type Processor struct {
 	river.WorkerDefaults[ProcessArgs]
 
-	repo     ObjectRepo
-	store    ObjectStore
-	verifier Verifier
-	scanner  Scanner
-	log      *slog.Logger
+	repo      ObjectRepo
+	store     ObjectStore
+	verifier  Verifier
+	scanner   Scanner
+	imageProc ImageProcessor
+	log       *slog.Logger
 }
 
 // NewProcessor builds the worker. verifier may be nil.
@@ -84,6 +95,13 @@ func NewProcessor(repo ObjectRepo, store ObjectStore, verifier Verifier, log *sl
 // WithScanner attaches a malware scanner. Without one, scan state is skipped.
 func (p *Processor) WithScanner(s Scanner) *Processor {
 	p.scanner = s
+	return p
+}
+
+// WithImageProcessor attaches an image processor that strips metadata and
+// writes a thumbnail. Without one, image bytes are left untouched.
+func (p *Processor) WithImageProcessor(ip ImageProcessor) *Processor {
+	p.imageProc = ip
 	return p
 }
 
@@ -132,6 +150,17 @@ func (p *Processor) Work(ctx context.Context, job *river.Job[ProcessArgs]) error
 			return fmt.Errorf("media: scan %s: %w", id, err)
 		}
 		scan = ScanPassed
+	}
+
+	// Image uploads get their metadata stripped and a thumbnail written next
+	// to the original. A failure here is retried by River, like a scan error.
+	if p.imageProc != nil && strings.HasPrefix(strings.ToLower(o.ContentType), "image/") {
+		if err := p.imageProc.Process(ctx, o); err != nil {
+			if errors.Is(err, ErrRejected) {
+				return p.reject(ctx, id, err.Error())
+			}
+			return fmt.Errorf("media: process image %s: %w", id, err)
+		}
 	}
 
 	changed, err := p.repo.MarkAvailable(ctx, id, scan)

@@ -19,21 +19,28 @@ import (
 // for at least three months ahead.
 const AheadMonths = 3
 
+// AheadWeeks is how many future weeks the job keeps ready for weekly tables.
+// Twelve weeks cover the same three-month horizon.
+const AheadWeeks = 12
+
 // Table is one partitioned table and the prefix its partitions are named with.
+// Weekly tables are partitioned by ISO week; all other tables by month.
 type Table struct {
 	Schema string
 	Name   string
 	Prefix string
+	Weekly bool
 }
 
 // The partitioned tables the daily job maintains.
 var (
-	Outbox   = Table{Schema: "platform", Name: "outbox", Prefix: "outbox"}
-	AuditLog = Table{Schema: "platform", Name: "audit_log", Prefix: "audit_log"}
+	Outbox       = Table{Schema: "platform", Name: "outbox", Prefix: "outbox"}
+	AuditLog     = Table{Schema: "platform", Name: "audit_log", Prefix: "audit_log"}
+	RoomsMessage = Table{Schema: "rooms", Name: "messages", Prefix: "messages", Weekly: true}
 )
 
 // tables is the set Ensure maintains.
-var tables = []Table{Outbox, AuditLog}
+var tables = []Table{Outbox, AuditLog, RoomsMessage}
 
 // Month is a calendar month in UTC. Partition names are month based:
 // outbox_2027_01 covers [2027-01-01, 2027-02-01).
@@ -91,6 +98,58 @@ func parsePartition(prefix, name string) (Month, bool) {
 	return Month{Year: y, Month: time.Month(mo)}, true
 }
 
+// Week is a Monday-to-Monday week in UTC. Partition names include the Monday
+// date: messages_2026_12_21 covers [2026-12-21, 2026-12-28).
+type Week struct {
+	Start time.Time
+}
+
+// WeekOf returns the week that contains t.
+func WeekOf(t time.Time) Week {
+	t = t.UTC()
+	days := (int(t.Weekday()) + 6) % 7 // Monday = 0
+	day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	return Week{Start: day.AddDate(0, 0, -days)}
+}
+
+// Add returns the week n weeks after w.
+func (w Week) Add(n int) Week {
+	return Week{Start: w.Start.AddDate(0, 0, 7*n)}
+}
+
+// End is the next Monday, exclusive.
+func (w Week) End() time.Time {
+	return w.Start.AddDate(0, 0, 7)
+}
+
+// PartitionName returns the partition name for this week.
+func (w Week) PartitionName(prefix string) string {
+	return fmt.Sprintf("%s_%04d_%02d_%02d", prefix, w.Start.Year(), int(w.Start.Month()), w.Start.Day())
+}
+
+// parseWeekPartition reads a weekly partition name back into a week.
+func parseWeekPartition(prefix, name string) (Week, bool) {
+	rest, ok := strings.CutPrefix(name, prefix+"_")
+	if !ok {
+		return Week{}, false
+	}
+	parts := strings.Split(rest, "_")
+	if len(parts) != 3 || len(parts[0]) != 4 || len(parts[1]) != 2 || len(parts[2]) != 2 {
+		return Week{}, false
+	}
+	y, err1 := strconv.Atoi(parts[0])
+	mo, err2 := strconv.Atoi(parts[1])
+	d, err3 := strconv.Atoi(parts[2])
+	if err1 != nil || err2 != nil || err3 != nil || mo < 1 || mo > 12 || d < 1 || d > 31 {
+		return Week{}, false
+	}
+	start := time.Date(y, time.Month(mo), d, 0, 0, 0, 0, time.UTC)
+	if start.Day() != d || start.Month() != time.Month(mo) || start.Weekday() != time.Monday {
+		return Week{}, false
+	}
+	return Week{Start: start}, true
+}
+
 // Report is what one Ensure run did. DefaultRows counts rows that landed in a
 // *_default partition; a non-zero count is an alert.
 type Report struct {
@@ -100,13 +159,14 @@ type Report struct {
 
 // Manager ensures and inspects partitions.
 type Manager struct {
-	pool  *pgxpool.Pool
-	ahead int
+	pool       *pgxpool.Pool
+	ahead      int
+	aheadWeeks int
 }
 
-// NewManager returns a Manager that keeps AheadMonths ready.
+// NewManager returns a Manager that keeps AheadMonths and AheadWeeks ready.
 func NewManager(pool *pgxpool.Pool) *Manager {
-	return &Manager{pool: pool, ahead: AheadMonths}
+	return &Manager{pool: pool, ahead: AheadMonths, aheadWeeks: AheadWeeks}
 }
 
 // Ensure runs for the current time.
@@ -119,20 +179,38 @@ func (m *Manager) Ensure(ctx context.Context) (Report, error) {
 // to run many times and from many workers.
 func (m *Manager) EnsureAt(ctx context.Context, now time.Time) (Report, error) {
 	report := Report{DefaultRows: make(map[string]int64, len(tables))}
-	start := MonthOf(now)
 	for _, t := range tables {
-		for i := 0; i <= m.ahead; i++ {
-			month := start.Add(i)
-			name := month.PartitionName(t.Prefix)
-			exists, err := m.exists(ctx, t, name)
-			if err != nil {
-				return Report{}, err
-			}
-			if !exists {
-				if err := m.create(ctx, t, month); err != nil {
+		if t.Weekly {
+			start := WeekOf(now)
+			for i := 0; i <= m.aheadWeeks; i++ {
+				week := start.Add(i)
+				name := week.PartitionName(t.Prefix)
+				exists, err := m.exists(ctx, t, name)
+				if err != nil {
 					return Report{}, err
 				}
-				report.Created = append(report.Created, t.Schema+"."+name)
+				if !exists {
+					if err := m.create(ctx, t, name, week.Start, week.End()); err != nil {
+						return Report{}, err
+					}
+					report.Created = append(report.Created, t.Schema+"."+name)
+				}
+			}
+		} else {
+			start := MonthOf(now)
+			for i := 0; i <= m.ahead; i++ {
+				month := start.Add(i)
+				name := month.PartitionName(t.Prefix)
+				exists, err := m.exists(ctx, t, name)
+				if err != nil {
+					return Report{}, err
+				}
+				if !exists {
+					if err := m.create(ctx, t, name, month.Start(), month.End()); err != nil {
+						return Report{}, err
+					}
+					report.Created = append(report.Created, t.Schema+"."+name)
+				}
 			}
 		}
 		n, err := m.defaultRows(ctx, t)
@@ -152,18 +230,18 @@ func (m *Manager) exists(ctx context.Context, t Table, name string) (bool, error
 	return found != nil, nil
 }
 
-func (m *Manager) create(ctx context.Context, t Table, month Month) error {
+func (m *Manager) create(ctx context.Context, t Table, name string, start, end time.Time) error {
 	// Identifiers and bounds are built from validated values only, never from
 	// input: partition DDL cannot take bind parameters.
 	stmt := fmt.Sprintf(
 		"CREATE TABLE IF NOT EXISTS %s PARTITION OF %s FOR VALUES FROM (%s) TO (%s)",
-		pgx.Identifier{t.Schema, month.PartitionName(t.Prefix)}.Sanitize(),
+		pgx.Identifier{t.Schema, name}.Sanitize(),
 		pgx.Identifier{t.Schema, t.Name}.Sanitize(),
-		quoteTime(month.Start()),
-		quoteTime(month.End()),
+		quoteTime(start),
+		quoteTime(end),
 	) //nolint:gosec // G201: format values are generated, not user input
 	if _, err := m.pool.Exec(ctx, stmt); err != nil {
-		return fmt.Errorf("partitions: create %s.%s: %w", t.Schema, month.PartitionName(t.Prefix), err)
+		return fmt.Errorf("partitions: create %s.%s: %w", t.Schema, name, err)
 	}
 	return nil
 }
@@ -199,9 +277,16 @@ func (m *Manager) Old(ctx context.Context, t Table, cutoff time.Time) ([]string,
 		if err := rows.Scan(&name); err != nil {
 			return nil, fmt.Errorf("partitions: scan %s.%s: %w", t.Schema, t.Name, err)
 		}
-		month, ok := parsePartition(t.Prefix, name)
-		if !ok || month.End().After(cutoff) {
-			continue
+		if t.Weekly {
+			week, ok := parseWeekPartition(t.Prefix, name)
+			if !ok || week.End().After(cutoff) {
+				continue
+			}
+		} else {
+			month, ok := parsePartition(t.Prefix, name)
+			if !ok || month.End().After(cutoff) {
+				continue
+			}
 		}
 		out = append(out, name)
 	}

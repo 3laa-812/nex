@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/3laa-812/nex/backend/internal/modules/evidence/domain"
+	"github.com/3laa-812/nex/backend/internal/platform/db"
 	"github.com/3laa-812/nex/backend/internal/platform/testkit"
 )
 
@@ -24,18 +25,20 @@ func insertItem(t *testing.T, ctx context.Context, store *Store, studentID, skil
 	t.Helper()
 	id := uuid.New()
 	reviewer := uuid.New()
-	_, err := store.InsertItem(ctx, nil, domain.Item{
-		ID:          id,
-		StudentID:   studentID,
-		SkillID:     skillID,
-		Kind:        kind,
-		ReviewerID:  &reviewer,
-		Level:       level,
-		OccurredAt:  time.Now().UTC(),
-		ContentHash: []byte("hash-" + id.String()),
-		CreatedAt:   time.Now().UTC(),
-	})
-	require.NoError(t, err)
+	require.NoError(t, db.NewRunner(store.pool).Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		_, err := store.InsertItem(ctx, tx, domain.Item{
+			ID:          id,
+			StudentID:   studentID,
+			SkillID:     skillID,
+			Kind:        kind,
+			ReviewerID:  &reviewer,
+			Level:       level,
+			OccurredAt:  time.Now().UTC(),
+			ContentHash: []byte("hash-" + id.String()),
+			CreatedAt:   time.Now().UTC(),
+		})
+		return err
+	}))
 	return id
 }
 

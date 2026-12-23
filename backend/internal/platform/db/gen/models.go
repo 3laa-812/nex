@@ -69,6 +69,7 @@ type PlatformMediaObject struct {
 	AvailableAt  pgtype.Timestamptz `json:"available_at"`
 	ScanState    string             `json:"scan_state"`
 	SubmissionID *uuid.UUID         `json:"submission_id"`
+	ThumbnailKey *string            `json:"thumbnail_key"`
 }
 
 type PlatformOutbox struct {

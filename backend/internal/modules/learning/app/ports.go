@@ -21,6 +21,10 @@ type LearningStore interface {
 	ListActivityDays(ctx context.Context, tx db.Tx, userID uuid.UUID, since time.Time) ([]domain.ActivityDay, error)
 	UpsertSkillState(ctx context.Context, tx db.Tx, s domain.SkillState) error
 	ListSkillState(ctx context.Context, tx db.Tx, userID uuid.UUID) ([]domain.SkillState, error)
+	ListUserIDsByRoadmap(ctx context.Context, tx db.Tx, roadmapID uuid.UUID) ([]uuid.UUID, error)
+	GetGapReport(ctx context.Context, tx db.Tx, userID, roleID uuid.UUID) (domain.GapReport, bool, error)
+	LatestGapReport(ctx context.Context, tx db.Tx, userID uuid.UUID) (domain.GapReport, bool, error)
+	UpsertGapReport(ctx context.Context, tx db.Tx, studentID uuid.UUID, report domain.GapReport, computedAt time.Time) error
 }
 
 // Clock is the time source.
@@ -41,4 +45,10 @@ type RoadmapReader interface {
 // RoleReader reads a target role's required skills.
 type RoleReader interface {
 	RequiredSkills(ctx context.Context, roleID uuid.UUID) ([]domain.RoleSkillRequirement, error)
+}
+
+// RoleLister lists every role with its required skills, so the learning.gap
+// consumer can rebuild a student's gap report projections.
+type RoleLister interface {
+	AllRequirements(ctx context.Context) ([]domain.RoleRequirements, error)
 }

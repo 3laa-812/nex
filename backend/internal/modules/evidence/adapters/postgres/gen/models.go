@@ -25,6 +25,13 @@ type EvidenceEvidenceItem struct {
 	CreatedAt    time.Time  `json:"created_at"`
 }
 
+type EvidenceProfileSetting struct {
+	StudentID      uuid.UUID   `json:"student_id"`
+	Visibility     string      `json:"visibility"`
+	HiddenSkillIds []uuid.UUID `json:"hidden_skill_ids"`
+	UpdatedAt      time.Time   `json:"updated_at"`
+}
+
 type EvidenceSkillConfidence struct {
 	StudentID  uuid.UUID `json:"student_id"`
 	SkillID    uuid.UUID `json:"skill_id"`

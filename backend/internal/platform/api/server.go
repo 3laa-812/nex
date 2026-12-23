@@ -87,7 +87,57 @@ type Server struct {
 		AppendProcessLog(context.Context, apigen.AppendProcessLogRequestObject) (apigen.AppendProcessLogResponseObject, error)
 		ListProcessLog(context.Context, apigen.ListProcessLogRequestObject) (apigen.ListProcessLogResponseObject, error)
 	}
-	uploads Uploads
+	uploads   Uploads
+	evidence  Evidence
+	verify    Verify
+	mentoring Mentoring
+	rooms     Rooms
+}
+
+// Rooms is the rooms module HTTP adapter.
+type Rooms interface {
+	ListRooms(context.Context, apigen.ListRoomsRequestObject) (apigen.ListRoomsResponseObject, error)
+	CreateRoom(context.Context, apigen.CreateRoomRequestObject) (apigen.CreateRoomResponseObject, error)
+	GetRoom(context.Context, apigen.GetRoomRequestObject) (apigen.GetRoomResponseObject, error)
+	ListRoomMessages(context.Context, apigen.ListRoomMessagesRequestObject) (apigen.ListRoomMessagesResponseObject, error)
+	JoinRoom(context.Context, apigen.JoinRoomRequestObject) (apigen.JoinRoomResponseObject, error)
+	LeaveRoom(context.Context, apigen.LeaveRoomRequestObject) (apigen.LeaveRoomResponseObject, error)
+}
+
+// Verify is the verify module HTTP adapter.
+type Verify interface {
+	SubmitReview(context.Context, apigen.SubmitReviewRequestObject) (apigen.SubmitReviewResponseObject, error)
+	PutReviewerSettings(context.Context, apigen.PutReviewerSettingsRequestObject) (apigen.PutReviewerSettingsResponseObject, error)
+	ListReviewerQueue(context.Context, apigen.ListReviewerQueueRequestObject) (apigen.ListReviewerQueueResponseObject, error)
+	GetReviewerAssignment(context.Context, apigen.GetReviewerAssignmentRequestObject) (apigen.GetReviewerAssignmentResponseObject, error)
+}
+
+// Mentoring is the mentoring module HTTP adapter.
+type Mentoring interface {
+	ListMentors(context.Context, apigen.ListMentorsRequestObject) (apigen.ListMentorsResponseObject, error)
+	GetMentorAvailability(context.Context, apigen.GetMentorAvailabilityRequestObject) (apigen.GetMentorAvailabilityResponseObject, error)
+	PutMyAvailability(context.Context, apigen.PutMyAvailabilityRequestObject) (apigen.PutMyAvailabilityResponseObject, error)
+	CreateBooking(context.Context, apigen.CreateBookingRequestObject) (apigen.CreateBookingResponseObject, error)
+	ListMyBookings(context.Context, apigen.ListMyBookingsRequestObject) (apigen.ListMyBookingsResponseObject, error)
+	GetBooking(context.Context, apigen.GetBookingRequestObject) (apigen.GetBookingResponseObject, error)
+	GetBookingBrief(context.Context, apigen.GetBookingBriefRequestObject) (apigen.GetBookingBriefResponseObject, error)
+	CancelBooking(context.Context, apigen.CancelBookingRequestObject) (apigen.CancelBookingResponseObject, error)
+	CompleteBooking(context.Context, apigen.CompleteBookingRequestObject) (apigen.CompleteBookingResponseObject, error)
+	NoShowBooking(context.Context, apigen.NoShowBookingRequestObject) (apigen.NoShowBookingResponseObject, error)
+	GetBookingNotes(context.Context, apigen.GetBookingNotesRequestObject) (apigen.GetBookingNotesResponseObject, error)
+	PutBookingNotes(context.Context, apigen.PutBookingNotesRequestObject) (apigen.PutBookingNotesResponseObject, error)
+	ListActionItems(context.Context, apigen.ListActionItemsRequestObject) (apigen.ListActionItemsResponseObject, error)
+	CreateActionItem(context.Context, apigen.CreateActionItemRequestObject) (apigen.CreateActionItemResponseObject, error)
+	PatchActionItem(context.Context, apigen.PatchActionItemRequestObject) (apigen.PatchActionItemResponseObject, error)
+	ListBookingFeedback(context.Context, apigen.ListBookingFeedbackRequestObject) (apigen.ListBookingFeedbackResponseObject, error)
+	CreateBookingFeedback(context.Context, apigen.CreateBookingFeedbackRequestObject) (apigen.CreateBookingFeedbackResponseObject, error)
+}
+
+// Evidence is the evidence module HTTP adapter.
+type Evidence interface {
+	GetMyEvidence(context.Context, apigen.GetMyEvidenceRequestObject) (apigen.GetMyEvidenceResponseObject, error)
+	UpdateProfileVisibility(context.Context, apigen.UpdateProfileVisibilityRequestObject) (apigen.UpdateProfileVisibilityResponseObject, error)
+	GetPublicProfile(context.Context, apigen.GetPublicProfileRequestObject) (apigen.GetPublicProfileResponseObject, error)
 }
 
 // Uploads is the media upload HTTP adapter.
@@ -201,6 +251,258 @@ func (s *Server) SetMission(h any) {
 
 // SetUploads mounts the media upload HTTP adapter.
 func (s *Server) SetUploads(u Uploads) { s.uploads = u }
+
+// SetEvidence mounts the evidence HTTP adapter.
+func (s *Server) SetEvidence(h Evidence) { s.evidence = h }
+
+// SetVerify mounts the verify HTTP adapter.
+func (s *Server) SetVerify(v Verify) { s.verify = v }
+
+// SetMentoring mounts the mentoring HTTP adapter.
+func (s *Server) SetMentoring(v Mentoring) { s.mentoring = v }
+
+// SetRooms mounts the rooms HTTP adapter.
+func (s *Server) SetRooms(v Rooms) { s.rooms = v }
+
+// ListRooms delegates to the rooms handler when mounted.
+func (s *Server) ListRooms(ctx context.Context, r apigen.ListRoomsRequestObject) (apigen.ListRoomsResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.ListRooms(ctx, r)
+}
+
+// CreateRoom delegates to the rooms handler when mounted.
+func (s *Server) CreateRoom(ctx context.Context, r apigen.CreateRoomRequestObject) (apigen.CreateRoomResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.CreateRoom(ctx, r)
+}
+
+// GetRoom delegates to the rooms handler when mounted.
+func (s *Server) GetRoom(ctx context.Context, r apigen.GetRoomRequestObject) (apigen.GetRoomResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.GetRoom(ctx, r)
+}
+
+// ListRoomMessages delegates to the rooms handler when mounted.
+func (s *Server) ListRoomMessages(ctx context.Context, r apigen.ListRoomMessagesRequestObject) (apigen.ListRoomMessagesResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.ListRoomMessages(ctx, r)
+}
+
+// JoinRoom delegates to the rooms handler when mounted.
+func (s *Server) JoinRoom(ctx context.Context, r apigen.JoinRoomRequestObject) (apigen.JoinRoomResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.JoinRoom(ctx, r)
+}
+
+// LeaveRoom delegates to the rooms handler when mounted.
+func (s *Server) LeaveRoom(ctx context.Context, r apigen.LeaveRoomRequestObject) (apigen.LeaveRoomResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.LeaveRoom(ctx, r)
+}
+
+// SubmitReview delegates to the verify handler when mounted.
+func (s *Server) SubmitReview(ctx context.Context, r apigen.SubmitReviewRequestObject) (apigen.SubmitReviewResponseObject, error) {
+	if s.verify == nil {
+		return nil, apperr.NotImplemented("verify is not mounted")
+	}
+	return s.verify.SubmitReview(ctx, r)
+}
+
+// ListReviewerQueue delegates to the verify handler when mounted.
+func (s *Server) ListReviewerQueue(ctx context.Context, r apigen.ListReviewerQueueRequestObject) (apigen.ListReviewerQueueResponseObject, error) {
+	if s.verify == nil {
+		return nil, apperr.NotImplemented("verify is not mounted")
+	}
+	return s.verify.ListReviewerQueue(ctx, r)
+}
+
+// GetReviewerAssignment delegates to the verify handler when mounted.
+func (s *Server) GetReviewerAssignment(ctx context.Context, r apigen.GetReviewerAssignmentRequestObject) (apigen.GetReviewerAssignmentResponseObject, error) {
+	if s.verify == nil {
+		return nil, apperr.NotImplemented("verify is not mounted")
+	}
+	return s.verify.GetReviewerAssignment(ctx, r)
+}
+
+// PutReviewerSettings delegates to the verify handler when mounted.
+func (s *Server) PutReviewerSettings(ctx context.Context, r apigen.PutReviewerSettingsRequestObject) (apigen.PutReviewerSettingsResponseObject, error) {
+	if s.verify == nil {
+		return nil, apperr.NotImplemented("verify is not mounted")
+	}
+	return s.verify.PutReviewerSettings(ctx, r)
+}
+
+// GetMyEvidence delegates to the evidence handler when mounted.
+func (s *Server) GetMyEvidence(ctx context.Context, r apigen.GetMyEvidenceRequestObject) (apigen.GetMyEvidenceResponseObject, error) {
+	if s.evidence == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "evidence is not mounted", nil)
+	}
+	return s.evidence.GetMyEvidence(ctx, r)
+}
+
+// UpdateProfileVisibility delegates to the evidence handler when mounted.
+func (s *Server) UpdateProfileVisibility(ctx context.Context, r apigen.UpdateProfileVisibilityRequestObject) (apigen.UpdateProfileVisibilityResponseObject, error) {
+	if s.evidence == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "evidence is not mounted", nil)
+	}
+	return s.evidence.UpdateProfileVisibility(ctx, r)
+}
+
+// GetPublicProfile delegates to the evidence handler when mounted.
+func (s *Server) GetPublicProfile(ctx context.Context, r apigen.GetPublicProfileRequestObject) (apigen.GetPublicProfileResponseObject, error) {
+	if s.evidence == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "evidence is not mounted", nil)
+	}
+	return s.evidence.GetPublicProfile(ctx, r)
+}
+
+// GetMentorAvailability delegates to the mentoring handler when mounted.
+func (s *Server) GetMentorAvailability(ctx context.Context, r apigen.GetMentorAvailabilityRequestObject) (apigen.GetMentorAvailabilityResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.GetMentorAvailability(ctx, r)
+}
+
+// PutMyAvailability delegates to the mentoring handler when mounted.
+func (s *Server) PutMyAvailability(ctx context.Context, r apigen.PutMyAvailabilityRequestObject) (apigen.PutMyAvailabilityResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.PutMyAvailability(ctx, r)
+}
+
+// CreateBooking delegates to the mentoring handler when mounted.
+func (s *Server) CreateBooking(ctx context.Context, r apigen.CreateBookingRequestObject) (apigen.CreateBookingResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.CreateBooking(ctx, r)
+}
+
+// ListMyBookings delegates to the mentoring handler when mounted.
+func (s *Server) ListMyBookings(ctx context.Context, r apigen.ListMyBookingsRequestObject) (apigen.ListMyBookingsResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.ListMyBookings(ctx, r)
+}
+
+// GetBooking delegates to the mentoring handler when mounted.
+func (s *Server) GetBooking(ctx context.Context, r apigen.GetBookingRequestObject) (apigen.GetBookingResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.GetBooking(ctx, r)
+}
+
+// GetBookingBrief delegates to the mentoring handler when mounted.
+func (s *Server) GetBookingBrief(ctx context.Context, r apigen.GetBookingBriefRequestObject) (apigen.GetBookingBriefResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.GetBookingBrief(ctx, r)
+}
+
+// CancelBooking delegates to the mentoring handler when mounted.
+func (s *Server) CancelBooking(ctx context.Context, r apigen.CancelBookingRequestObject) (apigen.CancelBookingResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.CancelBooking(ctx, r)
+}
+
+// CompleteBooking delegates to the mentoring handler when mounted.
+func (s *Server) CompleteBooking(ctx context.Context, r apigen.CompleteBookingRequestObject) (apigen.CompleteBookingResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.CompleteBooking(ctx, r)
+}
+
+// NoShowBooking delegates to the mentoring handler when mounted.
+func (s *Server) NoShowBooking(ctx context.Context, r apigen.NoShowBookingRequestObject) (apigen.NoShowBookingResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.NoShowBooking(ctx, r)
+}
+
+// GetBookingNotes delegates to the mentoring handler when mounted.
+func (s *Server) GetBookingNotes(ctx context.Context, r apigen.GetBookingNotesRequestObject) (apigen.GetBookingNotesResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.GetBookingNotes(ctx, r)
+}
+
+// PutBookingNotes delegates to the mentoring handler when mounted.
+func (s *Server) PutBookingNotes(ctx context.Context, r apigen.PutBookingNotesRequestObject) (apigen.PutBookingNotesResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.PutBookingNotes(ctx, r)
+}
+
+// ListActionItems delegates to the mentoring handler when mounted.
+func (s *Server) ListActionItems(ctx context.Context, r apigen.ListActionItemsRequestObject) (apigen.ListActionItemsResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.ListActionItems(ctx, r)
+}
+
+// CreateActionItem delegates to the mentoring handler when mounted.
+func (s *Server) CreateActionItem(ctx context.Context, r apigen.CreateActionItemRequestObject) (apigen.CreateActionItemResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.CreateActionItem(ctx, r)
+}
+
+// PatchActionItem delegates to the mentoring handler when mounted.
+func (s *Server) PatchActionItem(ctx context.Context, r apigen.PatchActionItemRequestObject) (apigen.PatchActionItemResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.PatchActionItem(ctx, r)
+}
+
+// ListBookingFeedback delegates to the mentoring handler when mounted.
+func (s *Server) ListBookingFeedback(ctx context.Context, r apigen.ListBookingFeedbackRequestObject) (apigen.ListBookingFeedbackResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.ListBookingFeedback(ctx, r)
+}
+
+// ListMentors delegates to the mentoring handler when mounted.
+func (s *Server) ListMentors(ctx context.Context, r apigen.ListMentorsRequestObject) (apigen.ListMentorsResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.ListMentors(ctx, r)
+}
+
+// CreateBookingFeedback delegates to the mentoring handler when mounted.
+func (s *Server) CreateBookingFeedback(ctx context.Context, r apigen.CreateBookingFeedbackRequestObject) (apigen.CreateBookingFeedbackResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.CreateBookingFeedback(ctx, r)
+}
 
 // Mount registers every OpenAPI operation on r.
 func (s *Server) Mount(r chi.Router) {

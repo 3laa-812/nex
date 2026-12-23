@@ -61,13 +61,37 @@ type AdvisorRecommendation struct {
 	Reason    string
 }
 
+// SkillSource identifies where a skill state row came from.
+type SkillSource string
+
+const (
+	// SkillSourceRoadmap means the state came from roadmap progress.
+	SkillSourceRoadmap SkillSource = "roadmap"
+	// SkillSourceEvidence means the state came from evidence.
+	SkillSourceEvidence SkillSource = "evidence"
+)
+
 // SkillState is one learner's derived level for one skill.
 type SkillState struct {
 	UserID     uuid.UUID
 	SkillID    uuid.UUID
 	Level      int
 	Confidence float64
+	Source     SkillSource
 	UpdatedAt  time.Time
+}
+
+// ConfidenceValue maps a confidence band to a numeric value.
+func ConfidenceValue(band string) (float64, bool) {
+	switch band {
+	case "high":
+		return 1.0, true
+	case "medium":
+		return 0.5, true
+	case "low":
+		return 0.25, true
+	}
+	return 0, false
 }
 
 // ErrRoleNotFound is returned when a job role cannot be found.
@@ -93,6 +117,12 @@ type RoleSkillRequirement struct {
 	RequiredLevel int
 }
 
+// RoleRequirements is the set of skills required by a target role.
+type RoleRequirements struct {
+	RoleID uuid.UUID
+	Skills []RoleSkillRequirement
+}
+
 // ActivitySummary is the composed activity view.
 type ActivitySummary struct {
 	CurrentStreak int
@@ -100,9 +130,33 @@ type ActivitySummary struct {
 	Days          []ActivityDay
 }
 
+// MentoringSession is a compact upcoming mentoring booking for the dashboard.
+type MentoringSession struct {
+	ID         uuid.UUID
+	MentorID   uuid.UUID
+	StudentID  uuid.UUID
+	Start      time.Time
+	End        time.Time
+	Kind       string
+	State      string
+	MeetingURL *string
+}
+
+// MentoringActionItem is a compact open action item for the dashboard.
+type MentoringActionItem struct {
+	ID        uuid.UUID
+	BookingID uuid.UUID
+	Title     string
+	State     string
+	DueAt     *time.Time
+	CreatedAt time.Time
+}
+
 // Dashboard is the composed learning dashboard.
 type Dashboard struct {
-	Activity        ActivitySummary
-	Skills          []SkillState
-	Recommendations []AdvisorRecommendation
+	Activity          ActivitySummary
+	Skills            []SkillState
+	Recommendations   []AdvisorRecommendation
+	UpcomingMentoring []MentoringSession
+	OpenActionItems   []MentoringActionItem
 }

@@ -41,6 +41,15 @@ func (f *fakeSkills) List(_ context.Context, _ db.Tx, _ *uuid.UUID, _ *string, _
 	return f.rows, nil
 }
 
+func (f *fakeSkills) Get(_ context.Context, _ db.Tx, id uuid.UUID) (domain.Skill, error) {
+	for _, s := range f.rows {
+		if s.ID == id {
+			return s, nil
+		}
+	}
+	return domain.Skill{}, nil
+}
+
 type fakeRoles struct{ rows []domain.JobRole }
 
 func (f *fakeRoles) List(context.Context, db.Tx, *uuid.UUID, *string, int32) ([]domain.JobRole, error) {

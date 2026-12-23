@@ -79,6 +79,38 @@ func (f *fakeSubmissions) Resubmit(context.Context, db.Tx, uuid.UUID) (domain.Su
 	return f.resubmitted, f.resubmitOK, f.err
 }
 
+func (f *fakeSubmissions) TeamMemberIDs(context.Context, db.Tx, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, f.err
+}
+
+func (f *fakeSubmissions) PreviousSubmissionIDs(context.Context, db.Tx, uuid.UUID, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, f.err
+}
+
+func (f *fakeSubmissions) MarkInReview(context.Context, db.Tx, uuid.UUID) (bool, error) {
+	return true, f.err
+}
+
+func (f *fakeSubmissions) ResetToSubmitted(context.Context, db.Tx, uuid.UUID) (bool, error) {
+	return true, f.err
+}
+
+func (f *fakeSubmissions) AwaitingReview(context.Context, db.Tx, int) ([]domain.SubmissionInfo, error) {
+	return nil, f.err
+}
+
+func (f *fakeSubmissions) ReviewContext(context.Context, db.Tx, uuid.UUID) (domain.ReviewContext, error) {
+	return domain.ReviewContext{}, f.err
+}
+
+func (f *fakeSubmissions) ProcessLogAuthors(context.Context, db.Tx, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, f.err
+}
+
+func (f *fakeSubmissions) MarkReviewed(context.Context, db.Tx, uuid.UUID, string) (bool, error) {
+	return true, f.err
+}
+
 type fakeMedia struct {
 	total  int64
 	err    error

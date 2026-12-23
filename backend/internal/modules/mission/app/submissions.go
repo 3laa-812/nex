@@ -25,6 +25,14 @@ type SubmissionRepository interface {
 	GetSubmission(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Submission, error)
 	ListArtifacts(ctx context.Context, tx db.Tx, submissionID uuid.UUID) ([]domain.Artifact, error)
 	Resubmit(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Submission, bool, error)
+	TeamMemberIDs(ctx context.Context, tx db.Tx, teamID uuid.UUID) ([]uuid.UUID, error)
+	PreviousSubmissionIDs(ctx context.Context, tx db.Tx, missionID, studentID, excludeID uuid.UUID) ([]uuid.UUID, error)
+	MarkInReview(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error)
+	ResetToSubmitted(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error)
+	AwaitingReview(ctx context.Context, tx db.Tx, limit int) ([]domain.SubmissionInfo, error)
+	ReviewContext(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.ReviewContext, error)
+	ProcessLogAuthors(ctx context.Context, tx db.Tx, submissionID uuid.UUID) ([]uuid.UUID, error)
+	MarkReviewed(ctx context.Context, tx db.Tx, id uuid.UUID, state string) (bool, error)
 }
 
 // MediaLinker links available uploads to a submission. It answers the total
@@ -189,6 +197,124 @@ func (s *Service) Resubmit(ctx context.Context, id, callerID uuid.UUID) (domain.
 		return domain.Submission{}, err
 	}
 	return out, nil
+}
+
+// TeamMemberIDs returns the members of a team for the verify conflict rules.
+func (s *Service) TeamMemberIDs(ctx context.Context, tx db.Tx, teamID uuid.UUID) ([]uuid.UUID, error) {
+	if s.opts.Submissions == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "internal_error", "submissions are not configured", nil)
+	}
+	return s.opts.Submissions.TeamMemberIDs(ctx, tx, teamID)
+}
+
+// PreviousSubmissionIDs lists the student's earlier submissions for a mission.
+func (s *Service) PreviousSubmissionIDs(ctx context.Context, tx db.Tx, missionID, studentID, excludeID uuid.UUID) ([]uuid.UUID, error) {
+	if s.opts.Submissions == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "internal_error", "submissions are not configured", nil)
+	}
+	return s.opts.Submissions.PreviousSubmissionIDs(ctx, tx, missionID, studentID, excludeID)
+}
+
+// MarkInReview moves a submitted submission to in_review for assignment.
+func (s *Service) MarkInReview(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error) {
+	if s.opts.Submissions == nil {
+		return false, apperr.Wrap(apperr.KindInternal, "internal_error", "submissions are not configured", nil)
+	}
+	return s.opts.Submissions.MarkInReview(ctx, tx, id)
+}
+
+// ResetToSubmitted returns an in_review submission to submitted after its
+// assignment expired.
+func (s *Service) ResetToSubmitted(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error) {
+	if s.opts.Submissions == nil {
+		return false, apperr.Wrap(apperr.KindInternal, "internal_error", "submissions are not configured", nil)
+	}
+	return s.opts.Submissions.ResetToSubmitted(ctx, tx, id)
+}
+
+// ReviewContext returns the submission, mission and contributor facts the
+// verify review transaction needs. Team members count as contributors when
+// they wrote at least one process-log entry; the submitting student always
+// counts.
+func (s *Service) ReviewContext(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.ReviewContext, error) {
+	if s.opts.Submissions == nil {
+		return domain.ReviewContext{}, apperr.Wrap(apperr.KindInternal, "internal_error", "submissions are not configured", nil)
+	}
+	rc, err := s.opts.Submissions.ReviewContext(ctx, tx, id)
+	if err != nil {
+		return domain.ReviewContext{}, err
+	}
+	authors, err := s.opts.Submissions.ProcessLogAuthors(ctx, tx, id)
+	if err != nil {
+		return domain.ReviewContext{}, err
+	}
+	authorSet := make(map[uuid.UUID]struct{}, len(authors))
+	for _, a := range authors {
+		authorSet[a] = struct{}{}
+	}
+	contributors := []uuid.UUID{rc.StudentID}
+	seen := map[uuid.UUID]struct{}{rc.StudentID: {}}
+	if rc.TeamID != nil {
+		members, err := s.opts.Submissions.TeamMemberIDs(ctx, tx, *rc.TeamID)
+		if err != nil {
+			return domain.ReviewContext{}, err
+		}
+		for _, member := range members {
+			if _, ok := authorSet[member]; !ok {
+				continue
+			}
+			if _, dup := seen[member]; dup {
+				continue
+			}
+			seen[member] = struct{}{}
+			contributors = append(contributors, member)
+		}
+	}
+	rc.Contributors = contributors
+	return rc, nil
+}
+
+// ReviewArtifacts lists the submission's artifact links for the reviewer
+// detail view. Authorization happens in the verify module first.
+func (s *Service) ReviewArtifacts(ctx context.Context, tx db.Tx, submissionID uuid.UUID) ([]domain.Artifact, error) {
+	if s.opts.Submissions == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "internal_error", "submissions are not configured", nil)
+	}
+	return s.opts.Submissions.ListArtifacts(ctx, tx, submissionID)
+}
+
+// ReviewProcessLog returns the submission's process log for the reviewer
+// detail view, oldest first, capped at limit entries.
+func (s *Service) ReviewProcessLog(ctx context.Context, tx db.Tx, submissionID uuid.UUID, limit int) ([]domain.ProcessLogEntry, error) {
+	if s.opts.ProcessLog == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "internal_error", "the process log is not configured", nil)
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 200
+	}
+	return s.opts.ProcessLog.ListProcessLog(ctx, tx, submissionID, nil, uuid.Nil, int32(limit)) // #nosec G115 -- limit is 1..200
+}
+
+// MarkReviewed moves an in_review submission to verified or needs_revision.
+func (s *Service) MarkReviewed(ctx context.Context, tx db.Tx, id uuid.UUID, state string) (bool, error) {
+	if s.opts.Submissions == nil {
+		return false, apperr.Wrap(apperr.KindInternal, "internal_error", "submissions are not configured", nil)
+	}
+	if state != string(domain.SubmissionVerified) && state != string(domain.SubmissionNeedsRevision) {
+		return false, fmt.Errorf("mission: invalid review state %q", state)
+	}
+	return s.opts.Submissions.MarkReviewed(ctx, tx, id, state)
+}
+
+// AwaitingReview lists submissions in submitted state for the sweep retry.
+func (s *Service) AwaitingReview(ctx context.Context, tx db.Tx, limit int) ([]domain.SubmissionInfo, error) {
+	if s.opts.Submissions == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "internal_error", "submissions are not configured", nil)
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	return s.opts.Submissions.AwaitingReview(ctx, tx, limit)
 }
 
 // appendSubmissionCreated writes the event the verify module will consume.

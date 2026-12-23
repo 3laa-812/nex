@@ -7,10 +7,34 @@ package learningdb
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+const getGapReport = `-- name: GetGapReport :one
+SELECT student_id, role_id, items, computed_at
+FROM learning.gap_reports
+WHERE student_id = $1 AND role_id = $2
+`
+
+type GetGapReportParams struct {
+	StudentID uuid.UUID `json:"student_id"`
+	RoleID    uuid.UUID `json:"role_id"`
+}
+
+func (q *Queries) GetGapReport(ctx context.Context, arg GetGapReportParams) (LearningGapReport, error) {
+	row := q.db.QueryRow(ctx, getGapReport, arg.StudentID, arg.RoleID)
+	var i LearningGapReport
+	err := row.Scan(
+		&i.StudentID,
+		&i.RoleID,
+		&i.Items,
+		&i.ComputedAt,
+	)
+	return i, err
+}
 
 const getTopicProgress = `-- name: GetTopicProgress :one
 SELECT user_id, roadmap_id, topic_id, status, note, version, updated_at
@@ -74,6 +98,26 @@ func (q *Queries) InsertTopicProgress(ctx context.Context, arg InsertTopicProgre
 	return i, err
 }
 
+const latestGapReport = `-- name: LatestGapReport :one
+SELECT student_id, role_id, items, computed_at
+FROM learning.gap_reports
+WHERE student_id = $1
+ORDER BY computed_at DESC
+LIMIT 1
+`
+
+func (q *Queries) LatestGapReport(ctx context.Context, studentID uuid.UUID) (LearningGapReport, error) {
+	row := q.db.QueryRow(ctx, latestGapReport, studentID)
+	var i LearningGapReport
+	err := row.Scan(
+		&i.StudentID,
+		&i.RoleID,
+		&i.Items,
+		&i.ComputedAt,
+	)
+	return i, err
+}
+
 const listActivityDays = `-- name: ListActivityDays :many
 SELECT user_id, day, count
 FROM learning.activity_days
@@ -113,15 +157,23 @@ WHERE user_id = $1
 ORDER BY skill_id
 `
 
-func (q *Queries) ListSkillState(ctx context.Context, userID uuid.UUID) ([]LearningSkillState, error) {
+type ListSkillStateRow struct {
+	UserID     uuid.UUID `json:"user_id"`
+	SkillID    uuid.UUID `json:"skill_id"`
+	Level      int16     `json:"level"`
+	Confidence float64   `json:"confidence"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+func (q *Queries) ListSkillState(ctx context.Context, userID uuid.UUID) ([]ListSkillStateRow, error) {
 	rows, err := q.db.Query(ctx, listSkillState, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []LearningSkillState{}
+	items := []ListSkillStateRow{}
 	for rows.Next() {
-		var i LearningSkillState
+		var i ListSkillStateRow
 		if err := rows.Scan(
 			&i.UserID,
 			&i.SkillID,
@@ -212,6 +264,33 @@ func (q *Queries) ListTopicProgressByUser(ctx context.Context, userID uuid.UUID)
 	return items, nil
 }
 
+const listUserIDsByRoadmap = `-- name: ListUserIDsByRoadmap :many
+SELECT DISTINCT user_id
+FROM learning.topic_progress
+WHERE roadmap_id = $1
+ORDER BY user_id
+`
+
+func (q *Queries) ListUserIDsByRoadmap(ctx context.Context, roadmapID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listUserIDsByRoadmap, roadmapID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recordActivityDay = `-- name: RecordActivityDay :exec
 INSERT INTO learning.activity_days (user_id, day, count)
 VALUES ($1, $2, $3)
@@ -267,13 +346,42 @@ func (q *Queries) UpdateTopicProgress(ctx context.Context, arg UpdateTopicProgre
 	return i, err
 }
 
+const upsertGapReport = `-- name: UpsertGapReport :exec
+INSERT INTO learning.gap_reports (student_id, role_id, items, computed_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (student_id, role_id) DO UPDATE
+SET items = EXCLUDED.items,
+    computed_at = EXCLUDED.computed_at
+WHERE EXCLUDED.computed_at >= learning.gap_reports.computed_at
+`
+
+type UpsertGapReportParams struct {
+	StudentID  uuid.UUID       `json:"student_id"`
+	RoleID     uuid.UUID       `json:"role_id"`
+	Items      json.RawMessage `json:"items"`
+	ComputedAt time.Time       `json:"computed_at"`
+}
+
+func (q *Queries) UpsertGapReport(ctx context.Context, arg UpsertGapReportParams) error {
+	_, err := q.db.Exec(ctx, upsertGapReport,
+		arg.StudentID,
+		arg.RoleID,
+		arg.Items,
+		arg.ComputedAt,
+	)
+	return err
+}
+
 const upsertSkillState = `-- name: UpsertSkillState :exec
-INSERT INTO learning.skill_state (user_id, skill_id, level, confidence, updated_at)
-VALUES ($1, $2, $3, $4, now())
+INSERT INTO learning.skill_state (user_id, skill_id, level, confidence, source, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (user_id, skill_id) DO UPDATE
 SET level = EXCLUDED.level,
     confidence = EXCLUDED.confidence,
-    updated_at = now()
+    source = EXCLUDED.source,
+    updated_at = EXCLUDED.updated_at
+WHERE EXCLUDED.updated_at >= learning.skill_state.updated_at
+  AND (learning.skill_state.source = 'roadmap' OR EXCLUDED.source = 'evidence')
 `
 
 type UpsertSkillStateParams struct {
@@ -281,6 +389,8 @@ type UpsertSkillStateParams struct {
 	SkillID    uuid.UUID `json:"skill_id"`
 	Level      int16     `json:"level"`
 	Confidence float64   `json:"confidence"`
+	Source     string    `json:"source"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 func (q *Queries) UpsertSkillState(ctx context.Context, arg UpsertSkillStateParams) error {
@@ -289,6 +399,8 @@ func (q *Queries) UpsertSkillState(ctx context.Context, arg UpsertSkillStatePara
 		arg.SkillID,
 		arg.Level,
 		arg.Confidence,
+		arg.Source,
+		arg.UpdatedAt,
 	)
 	return err
 }

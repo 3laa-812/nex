@@ -73,12 +73,13 @@ func (v Visibility) Valid() bool {
 
 // Errors returned by the ledger rules.
 var (
-	ErrKindInvalid      = errors.New("evidence: kind is not allowed")
-	ErrLevelInvalid     = errors.New("evidence: level must be between 1 and 4")
-	ErrStudentFailed    = errors.New("evidence: student id is required")
-	ErrSkillFailed      = errors.New("evidence: skill id is required")
-	ErrContentFailed    = errors.New("evidence: content is required")
-	ErrVisibilityFailed = errors.New("evidence: visibility must be private, link or public")
+	ErrKindInvalid             = errors.New("evidence: kind is not allowed")
+	ErrLevelInvalid            = errors.New("evidence: level must be between 1 and 4")
+	ErrStudentFailed           = errors.New("evidence: student id is required")
+	ErrSkillFailed             = errors.New("evidence: skill id is required")
+	ErrContentFailed           = errors.New("evidence: content is required")
+	ErrVisibilityFailed        = errors.New("evidence: visibility must be private, link or public")
+	ErrProfileSettingsNotFound = errors.New("evidence: profile settings not found")
 )
 
 // Item is one immutable row of the proof ledger.

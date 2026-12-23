@@ -51,7 +51,7 @@ func (q *Queries) CountMediaCreatedSince(ctx context.Context, arg CountMediaCrea
 }
 
 const getMediaObject = `-- name: GetMediaObject :one
-SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id FROM platform.media_objects WHERE id = $1
+SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id, thumbnail_key FROM platform.media_objects WHERE id = $1
 `
 
 func (q *Queries) GetMediaObject(ctx context.Context, id uuid.UUID) (PlatformMediaObject, error) {
@@ -70,12 +70,13 @@ func (q *Queries) GetMediaObject(ctx context.Context, id uuid.UUID) (PlatformMed
 		&i.AvailableAt,
 		&i.ScanState,
 		&i.SubmissionID,
+		&i.ThumbnailKey,
 	)
 	return i, err
 }
 
 const getMediaObjectByKey = `-- name: GetMediaObjectByKey :one
-SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id FROM platform.media_objects WHERE object_key = $1
+SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id, thumbnail_key FROM platform.media_objects WHERE object_key = $1
 `
 
 func (q *Queries) GetMediaObjectByKey(ctx context.Context, objectKey string) (PlatformMediaObject, error) {
@@ -94,6 +95,7 @@ func (q *Queries) GetMediaObjectByKey(ctx context.Context, objectKey string) (Pl
 		&i.AvailableAt,
 		&i.ScanState,
 		&i.SubmissionID,
+		&i.ThumbnailKey,
 	)
 	return i, err
 }
@@ -108,7 +110,7 @@ VALUES (
   $5,
   $6
 )
-RETURNING id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id
+RETURNING id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id, thumbnail_key
 `
 
 type InsertMediaObjectParams struct {
@@ -145,12 +147,13 @@ func (q *Queries) InsertMediaObject(ctx context.Context, arg InsertMediaObjectPa
 		&i.AvailableAt,
 		&i.ScanState,
 		&i.SubmissionID,
+		&i.ThumbnailKey,
 	)
 	return i, err
 }
 
 const listPendingMediaBefore = `-- name: ListPendingMediaBefore :many
-SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id FROM platform.media_objects
+SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id, thumbnail_key FROM platform.media_objects
 WHERE state = 'pending' AND created_at < $1
 ORDER BY created_at
 LIMIT $2
@@ -184,6 +187,7 @@ func (q *Queries) ListPendingMediaBefore(ctx context.Context, arg ListPendingMed
 			&i.AvailableAt,
 			&i.ScanState,
 			&i.SubmissionID,
+			&i.ThumbnailKey,
 		); err != nil {
 			return nil, err
 		}
@@ -196,7 +200,7 @@ func (q *Queries) ListPendingMediaBefore(ctx context.Context, arg ListPendingMed
 }
 
 const lockMediaForSubmission = `-- name: LockMediaForSubmission :one
-SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id FROM platform.media_objects
+SELECT id, owner_id, kind, object_key, content_type, size_bytes, sha256, state, created_at, available_at, scan_state, submission_id, thumbnail_key FROM platform.media_objects
 WHERE id = $1 AND owner_id = $2
   AND state = 'available' AND submission_id IS NULL
 FOR UPDATE
@@ -225,6 +229,7 @@ func (q *Queries) LockMediaForSubmission(ctx context.Context, arg LockMediaForSu
 		&i.AvailableAt,
 		&i.ScanState,
 		&i.SubmissionID,
+		&i.ThumbnailKey,
 	)
 	return i, err
 }
@@ -283,6 +288,24 @@ func (q *Queries) MarkMediaRejected(ctx context.Context, arg MarkMediaRejectedPa
 	return result.RowsAffected(), nil
 }
 
+const setMediaThumbnail = `-- name: SetMediaThumbnail :exec
+UPDATE platform.media_objects
+SET thumbnail_key = $1
+WHERE id = $2
+`
+
+type SetMediaThumbnailParams struct {
+	ThumbnailKey *string   `json:"thumbnail_key"`
+	ID           uuid.UUID `json:"id"`
+}
+
+// Records the key of the thumbnail the processing job wrote next to the
+// original object. Null until a thumbnail exists.
+func (q *Queries) SetMediaThumbnail(ctx context.Context, arg SetMediaThumbnailParams) error {
+	_, err := q.db.Exec(ctx, setMediaThumbnail, arg.ThumbnailKey, arg.ID)
+	return err
+}
+
 const sumStagedMediaBytes = `-- name: SumStagedMediaBytes :one
 SELECT coalesce(sum(size_bytes), 0)::bigint FROM platform.media_objects
 WHERE owner_id = $1 AND state IN ('pending', 'available')
@@ -296,4 +319,22 @@ func (q *Queries) SumStagedMediaBytes(ctx context.Context, ownerID uuid.UUID) (i
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const updateMediaSizeBytes = `-- name: UpdateMediaSizeBytes :exec
+UPDATE platform.media_objects
+SET size_bytes = $1
+WHERE id = $2
+`
+
+type UpdateMediaSizeBytesParams struct {
+	SizeBytes int64     `json:"size_bytes"`
+	ID        uuid.UUID `json:"id"`
+}
+
+// The processing job may re-encode an image (metadata strip), which changes
+// the stored size. Keep the row in sync so quota accounting stays correct.
+func (q *Queries) UpdateMediaSizeBytes(ctx context.Context, arg UpdateMediaSizeBytesParams) error {
+	_, err := q.db.Exec(ctx, updateMediaSizeBytes, arg.SizeBytes, arg.ID)
+	return err
 }

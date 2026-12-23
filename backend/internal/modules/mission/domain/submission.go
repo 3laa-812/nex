@@ -65,6 +65,39 @@ type Submission struct {
 	Artifacts   []Artifact
 }
 
+// SubmissionInfo is the minimal review-facing view of a submission: the ids
+// and mission skills the verify module needs for assignment.
+type SubmissionInfo struct {
+	ID        uuid.UUID
+	MissionID uuid.UUID
+	StudentID uuid.UUID
+	TeamID    *uuid.UUID
+	Attempt   int
+	SkillIDs  []uuid.UUID
+}
+
+// ReviewContext is the submission, mission and contributor facts the review
+// transaction needs. Contributors always includes the submitting student and
+// adds team members with at least one process-log entry.
+type ReviewContext struct {
+	SubmissionID uuid.UUID
+	MissionID    uuid.UUID
+	MissionTitle string
+	StudentID    uuid.UUID
+	TeamID       *uuid.UUID
+	Attempt      int
+	State        SubmissionState
+	Summary      *string
+	RepoURL      *string
+	CommitSHA    *string
+	SnapshotKey  *string
+	SubmittedAt  *time.Time
+	RubricID     uuid.UUID
+	Difficulty   int
+	SkillIDs     []uuid.UUID
+	Contributors []uuid.UUID
+}
+
 // CreateInput is a submission request.
 type CreateInput struct {
 	MissionID uuid.UUID

@@ -11,6 +11,26 @@ import (
 	"github.com/google/uuid"
 )
 
+const getSkill = `-- name: GetSkill :one
+SELECT id, track_id, slug, name, description
+FROM catalog.skills
+WHERE id = $1
+`
+
+// One skill by id, for the proof profile.
+func (q *Queries) GetSkill(ctx context.Context, id uuid.UUID) (CatalogSkill, error) {
+	row := q.db.QueryRow(ctx, getSkill, id)
+	var i CatalogSkill
+	err := row.Scan(
+		&i.ID,
+		&i.TrackID,
+		&i.Slug,
+		&i.Name,
+		&i.Description,
+	)
+	return i, err
+}
+
 const listSkills = `-- name: ListSkills :many
 SELECT id, track_id, slug, name, description
 FROM catalog.skills

@@ -24,6 +24,20 @@ UPDATE platform.media_objects
 SET state = 'available', scan_state = sqlc.arg('scan_state'), available_at = now()
 WHERE id = sqlc.arg('id') AND state = 'pending';
 
+-- name: UpdateMediaSizeBytes :exec
+-- The processing job may re-encode an image (metadata strip), which changes
+-- the stored size. Keep the row in sync so quota accounting stays correct.
+UPDATE platform.media_objects
+SET size_bytes = sqlc.arg('size_bytes')
+WHERE id = sqlc.arg('id');
+
+-- name: SetMediaThumbnail :exec
+-- Records the key of the thumbnail the processing job wrote next to the
+-- original object. Null until a thumbnail exists.
+UPDATE platform.media_objects
+SET thumbnail_key = sqlc.arg('thumbnail_key')
+WHERE id = sqlc.arg('id');
+
 -- name: MarkMediaRejected :execrows
 UPDATE platform.media_objects
 SET state = 'rejected', scan_state = sqlc.arg('scan_state')

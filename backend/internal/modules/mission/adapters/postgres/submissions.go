@@ -2,7 +2,10 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"sort"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -132,6 +135,140 @@ func toSubmission(r missiondb.MissionSubmission) domain.Submission {
 		out.SubmittedAt = &t
 	}
 	return out
+}
+
+// TeamMemberIDs implements the app port.
+func (s *Store) TeamMemberIDs(ctx context.Context, tx db.Tx, teamID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.q.WithTx(tx).ListTeamMemberIDs(ctx, teamID)
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// PreviousSubmissionIDs implements the app port.
+func (s *Store) PreviousSubmissionIDs(ctx context.Context, tx db.Tx, missionID, studentID, excludeID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.q.WithTx(tx).ListPreviousSubmissionIDs(ctx, missiondb.ListPreviousSubmissionIDsParams{
+		MissionID: missionID,
+		StudentID: studentID,
+		ExcludeID: excludeID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// MarkInReview implements the app port.
+func (s *Store) MarkInReview(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error) {
+	n, err := s.q.WithTx(tx).MarkSubmissionInReview(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+// ResetToSubmitted implements the app port.
+func (s *Store) ResetToSubmitted(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error) {
+	n, err := s.q.WithTx(tx).ResetSubmissionToSubmitted(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+// ReviewContext implements the app port.
+func (s *Store) ReviewContext(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.ReviewContext, error) {
+	row, err := s.q.WithTx(tx).GetSubmissionReviewContext(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ReviewContext{}, domain.ErrSubmissionNotFound
+	}
+	if err != nil {
+		return domain.ReviewContext{}, err
+	}
+	var submittedAt *time.Time
+	if row.SubmittedAt.Valid {
+		t := row.SubmittedAt.Time
+		submittedAt = &t
+	}
+	return domain.ReviewContext{
+		SubmissionID: row.ID,
+		MissionID:    row.MissionID,
+		MissionTitle: decodeTitle(row.Title),
+		StudentID:    row.SubmittedBy,
+		TeamID:       row.TeamID,
+		Attempt:      int(row.Attempt),
+		State:        domain.SubmissionState(row.State),
+		Summary:      row.Summary,
+		RepoURL:      row.RepoUrl,
+		CommitSHA:    row.CommitSha,
+		SnapshotKey:  row.SnapshotKey,
+		SubmittedAt:  submittedAt,
+		RubricID:     row.RubricID,
+		Difficulty:   int(row.Difficulty),
+		SkillIDs:     row.SkillIds,
+	}, nil
+}
+
+func decodeTitle(raw []byte) string {
+	var title domain.LocalizedText
+	if err := json.Unmarshal(raw, &title); err != nil {
+		return ""
+	}
+	if v := title["en"]; v != "" {
+		return v
+	}
+	if v := title["ar"]; v != "" {
+		return v
+	}
+	keys := make([]string, 0, len(title))
+	for k := range title {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if v := title[k]; v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// ProcessLogAuthors implements the app port.
+func (s *Store) ProcessLogAuthors(ctx context.Context, tx db.Tx, submissionID uuid.UUID) ([]uuid.UUID, error) {
+	return s.q.WithTx(tx).ListProcessLogAuthors(ctx, submissionID)
+}
+
+// MarkReviewed implements the app port.
+func (s *Store) MarkReviewed(ctx context.Context, tx db.Tx, id uuid.UUID, state string) (bool, error) {
+	n, err := s.q.WithTx(tx).MarkSubmissionReviewed(ctx, missiondb.MarkSubmissionReviewedParams{
+		State: state,
+		ID:    id,
+	})
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+// AwaitingReview implements the app port.
+func (s *Store) AwaitingReview(ctx context.Context, tx db.Tx, limit int) ([]domain.SubmissionInfo, error) {
+	rows, err := s.q.WithTx(tx).ListSubmissionsAwaitingReview(ctx, int32(limit)) // #nosec G115 -- limit is small
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.SubmissionInfo, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, domain.SubmissionInfo{
+			ID:        r.ID,
+			MissionID: r.MissionID,
+			StudentID: r.SubmittedBy,
+			TeamID:    r.TeamID,
+			Attempt:   int(r.Attempt),
+			SkillIDs:  r.SkillIds,
+		})
+	}
+	return out, nil
 }
 
 // SetSnapshotKey implements the app port. changed is false when the row

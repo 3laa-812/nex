@@ -14,6 +14,12 @@ import (
 	"github.com/3laa-812/nex/backend/internal/platform/db"
 )
 
+// MentoringPort is the real mentoring data source (replaces the fake dashboard port).
+type MentoringPort interface {
+	UpcomingBookings(ctx context.Context, userID uuid.UUID, limit int) ([]domain.MentoringSession, error)
+	OpenActionItems(ctx context.Context, userID uuid.UUID, limit int) ([]domain.MentoringActionItem, error)
+}
+
 // Deps holds the learning dependencies.
 type Deps struct {
 	Tx       db.TxRunner
@@ -21,21 +27,31 @@ type Deps struct {
 	Clock    Clock
 	Roadmaps RoadmapReader
 	Roles    RoleReader
+	// RoleLister powers the learning.gap consumer. It is optional for the
+	// read endpoints and required when that consumer is subscribed.
+	RoleLister RoleLister
+	// Mentoring powers the dashboard's mentoring section. Optional.
+	Mentoring MentoringPort
 }
 
 // Service holds the learning use cases.
 type Service struct {
-	tx       db.TxRunner
-	store    LearningStore
-	clock    Clock
-	roadmaps RoadmapReader
-	roles    RoleReader
+	tx         db.TxRunner
+	store      LearningStore
+	clock      Clock
+	roadmaps   RoadmapReader
+	roles      RoleReader
+	roleLister RoleLister
+	mentoring  MentoringPort
 }
 
 // New returns a Service.
 func New(deps Deps) *Service {
-	return &Service{tx: deps.Tx, store: deps.Store, clock: deps.Clock, roadmaps: deps.Roadmaps, roles: deps.Roles}
+	return &Service{tx: deps.Tx, store: deps.Store, clock: deps.Clock, roadmaps: deps.Roadmaps, roles: deps.Roles, roleLister: deps.RoleLister, mentoring: deps.Mentoring}
 }
+
+// SetMentoring wires the real mentoring port after construction.
+func (s *Service) SetMentoring(m MentoringPort) { s.mentoring = m }
 
 // GetRoadmapProgress implements the use case.
 func (s *Service) GetRoadmapProgress(ctx context.Context, userID, roadmapID uuid.UUID) ([]domain.TopicProgress, error) {
@@ -181,19 +197,146 @@ func (s *Service) computeSkillState(ctx context.Context, tx db.Tx, userID uuid.U
 			aggregated[sid] = cur
 		}
 	}
-	now := s.clock.Now()
+	now := s.clock.Now().UTC()
 	for sid, v := range aggregated {
 		if err := s.store.UpsertSkillState(ctx, tx, domain.SkillState{
 			UserID:     userID,
 			SkillID:    sid,
 			Level:      v.level,
 			Confidence: v.conf,
+			Source:     domain.SkillSourceRoadmap,
 			UpdatedAt:  now,
 		}); err != nil {
 			return nil, err
 		}
 	}
 	return s.store.ListSkillState(ctx, tx, userID)
+}
+
+// ApplySkillConfidence is the learning.skillstate consumer's effect: it
+// upserts the local skill state from a skill_confidence.updated event. The
+// event's occurredAt is the row timestamp, so a replay or an older event never
+// overwrites a newer row (natural idempotency).
+func (s *Service) ApplySkillConfidence(ctx context.Context, tx db.Tx, userID, skillID uuid.UUID, level int, band string, at time.Time) error {
+	if userID == uuid.Nil || skillID == uuid.Nil {
+		return apperr.BadRequest("skill state needs a student and a skill")
+	}
+	if level < 0 || level > 4 {
+		return apperr.BadRequest("skill level must be between 0 and 4")
+	}
+	conf, ok := domain.ConfidenceValue(band)
+	if !ok {
+		return apperr.BadRequest("confidence must be high, medium or low")
+	}
+	if at.IsZero() {
+		at = s.clock.Now().UTC()
+	}
+	return s.store.UpsertSkillState(ctx, tx, domain.SkillState{
+		UserID:     userID,
+		SkillID:    skillID,
+		Level:      level,
+		Confidence: conf,
+		Source:     domain.SkillSourceEvidence,
+		UpdatedAt:  at.UTC(),
+	})
+}
+
+// RecomputeSkillState refreshes the roadmap-derived skill state of one user
+// inside tx. Evidence-sourced rows are left alone by the store guard.
+func (s *Service) RecomputeSkillState(ctx context.Context, tx db.Tx, userID uuid.UUID) error {
+	_, err := s.computeSkillState(ctx, tx, userID)
+	return err
+}
+
+// RoadmapUsers returns the students with progress on a roadmap, for the
+// roadmap.published consumer.
+func (s *Service) RoadmapUsers(ctx context.Context, tx db.Tx, roadmapID uuid.UUID) ([]uuid.UUID, error) {
+	return s.store.ListUserIDsByRoadmap(ctx, tx, roadmapID)
+}
+
+// RebuildGapReports recomputes every role's gap report for one student from
+// the current skill state and writes the projection. It runs inside the
+// consumer's transaction and is natural idempotent.
+func (s *Service) RebuildGapReports(ctx context.Context, tx db.Tx, userID uuid.UUID) error {
+	if s.roleLister == nil {
+		return apperr.Wrap(apperr.KindInternal, "internal_error", "learning: role lister is not wired", nil)
+	}
+	states, err := s.store.ListSkillState(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	roles, err := s.roleLister.AllRequirements(ctx)
+	if err != nil {
+		return err
+	}
+	now := s.clock.Now().UTC()
+	for _, role := range roles {
+		report := domain.GapReport{RoleID: role.RoleID, Items: gapItems(role.Skills, states)}
+		if err := s.store.UpsertGapReport(ctx, tx, userID, report, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// gapItems builds the sorted gap items of one role from the skill states.
+func gapItems(reqs []domain.RoleSkillRequirement, states []domain.SkillState) []domain.GapItem {
+	levelMap := make(map[uuid.UUID]int, len(states))
+	for _, st := range states {
+		levelMap[st.SkillID] = st.Level
+	}
+	items := make([]domain.GapItem, 0, len(reqs))
+	for _, rs := range reqs {
+		cur := levelMap[rs.SkillID]
+		gap := rs.RequiredLevel - cur
+		if gap < 0 {
+			gap = 0
+		}
+		items = append(items, domain.GapItem{
+			SkillID:       rs.SkillID,
+			RequiredLevel: rs.RequiredLevel,
+			CurrentLevel:  cur,
+			Gap:           gap,
+		})
+	}
+	return items
+}
+
+// ListProgress returns all topic progress rows for a learner.
+func (s *Service) ListProgress(ctx context.Context, userID uuid.UUID) ([]domain.TopicProgress, error) {
+	var out []domain.TopicProgress
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		v, err := s.store.ListTopicProgressByUser(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		out = v
+		return nil
+	})
+	if err != nil {
+		return nil, Translate(err)
+	}
+	return out, nil
+}
+
+// LatestGapReport returns the newest stored gap report for a learner, or nil.
+func (s *Service) LatestGapReport(ctx context.Context, userID uuid.UUID) (*domain.GapReport, error) {
+	var out *domain.GapReport
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		rep, ok, err := s.store.LatestGapReport(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		if ok {
+			r := rep
+			out = &r
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, Translate(err)
+	}
+	return out, nil
 }
 
 // GetSkillState computes and returns the caller's per-skill state.
@@ -224,29 +367,29 @@ func (s *Service) GetGapReport(ctx context.Context, userID, roleID uuid.UUID) (d
 			}
 			return err
 		}
-		states, err := s.computeSkillState(ctx, tx, userID)
+		stored, ok, err := s.store.GetGapReport(ctx, tx, userID, roleID)
 		if err != nil {
 			return err
 		}
-		levelMap := map[uuid.UUID]int{}
-		for _, st := range states {
-			levelMap[st.SkillID] = st.Level
+		if ok {
+			out = stored
+			return nil
 		}
-		items := make([]domain.GapItem, 0, len(reqs))
-		for _, rs := range reqs {
-			cur := levelMap[rs.SkillID]
-			gap := rs.RequiredLevel - cur
-			if gap < 0 {
-				gap = 0
+		states, err := s.store.ListSkillState(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		if len(states) == 0 {
+			states, err = s.computeSkillState(ctx, tx, userID)
+			if err != nil {
+				return err
 			}
-			items = append(items, domain.GapItem{
-				SkillID:       rs.SkillID,
-				RequiredLevel: rs.RequiredLevel,
-				CurrentLevel:  cur,
-				Gap:           gap,
-			})
 		}
-		out = domain.GapReport{RoleID: roleID, Items: items}
+		report := domain.GapReport{RoleID: roleID, Items: gapItems(reqs, states)}
+		if err := s.store.UpsertGapReport(ctx, tx, userID, report, s.clock.Now().UTC()); err != nil {
+			return err
+		}
+		out = report
 		return nil
 	})
 	if err != nil {
@@ -329,7 +472,7 @@ func (s *Service) GetDashboard(ctx context.Context, userID uuid.UUID) (domain.Da
 		return domain.Dashboard{}, err
 	}
 	cur, long := Streaks(days)
-	return domain.Dashboard{
+	dash := domain.Dashboard{
 		Activity: domain.ActivitySummary{
 			CurrentStreak: cur,
 			LongestStreak: long,
@@ -337,5 +480,14 @@ func (s *Service) GetDashboard(ctx context.Context, userID uuid.UUID) (domain.Da
 		},
 		Skills:          skills,
 		Recommendations: recs,
-	}, nil
+	}
+	if s.mentoring != nil {
+		if bs, err := s.mentoring.UpcomingBookings(ctx, userID, 5); err == nil {
+			dash.UpcomingMentoring = bs
+		}
+		if ais, err := s.mentoring.OpenActionItems(ctx, userID, 10); err == nil {
+			dash.OpenActionItems = ais
+		}
+	}
+	return dash, nil
 }

@@ -30,12 +30,14 @@ CREATE INDEX evidence_items_student_skill_idx
 -- Append-only by rule (03-database §9): UPDATE and DELETE raise, so no code
 -- path can edit or delete a ledger row. The same guard the mission process
 -- log carries; corrections are new rows, never mutations.
+-- +goose StatementBegin
 CREATE FUNCTION evidence.deny_mutation() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   RAISE EXCEPTION 'evidence.evidence_items is append-only';
 END;
 $$;
+-- +goose StatementEnd
 
 CREATE TRIGGER evidence_items_no_update
   BEFORE UPDATE ON evidence.evidence_items

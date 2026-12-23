@@ -86,12 +86,13 @@ func (h *Handler) CompleteUpload(ctx context.Context, req apigen.CompleteUploadR
 		return nil, translate(err)
 	}
 	return apigen.CompleteUpload200JSONResponse(apigen.UploadObject{
-		Id:          obj.ID,
-		Kind:        string(obj.Kind),
-		ContentType: obj.ContentType,
-		SizeBytes:   obj.SizeBytes,
-		State:       string(obj.State),
-		ScanState:   string(obj.ScanState),
-		CreatedAt:   obj.CreatedAt,
+		Id:           obj.ID,
+		Kind:         string(obj.Kind),
+		ContentType:  obj.ContentType,
+		SizeBytes:    obj.SizeBytes,
+		State:        string(obj.State),
+		ScanState:    string(obj.ScanState),
+		ThumbnailKey: obj.ThumbnailKey,
+		CreatedAt:    obj.CreatedAt,
 	}), nil
 }

@@ -7,8 +7,10 @@ package missiondb
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getEnrollmentForSubmit = `-- name: GetEnrollmentForSubmit :one
@@ -57,6 +59,56 @@ func (q *Queries) GetSubmission(ctx context.Context, id uuid.UUID) (MissionSubmi
 		&i.Version,
 		&i.CreatedAt,
 		&i.SubmittedAt,
+	)
+	return i, err
+}
+
+const getSubmissionReviewContext = `-- name: GetSubmissionReviewContext :one
+SELECT s.id, s.mission_id, s.submitted_by, s.team_id, s.attempt, s.state,
+       s.summary, s.repo_url, s.commit_sha, s.snapshot_key, s.submitted_at,
+       m.title, m.rubric_id, m.difficulty, m.skill_ids
+FROM mission.submissions s
+JOIN mission.missions m ON m.id = s.mission_id
+WHERE s.id = $1
+`
+
+type GetSubmissionReviewContextRow struct {
+	ID          uuid.UUID          `json:"id"`
+	MissionID   uuid.UUID          `json:"mission_id"`
+	SubmittedBy uuid.UUID          `json:"submitted_by"`
+	TeamID      *uuid.UUID         `json:"team_id"`
+	Attempt     int16              `json:"attempt"`
+	State       string             `json:"state"`
+	Summary     *string            `json:"summary"`
+	RepoUrl     *string            `json:"repo_url"`
+	CommitSha   *string            `json:"commit_sha"`
+	SnapshotKey *string            `json:"snapshot_key"`
+	SubmittedAt pgtype.Timestamptz `json:"submitted_at"`
+	Title       json.RawMessage    `json:"title"`
+	RubricID    uuid.UUID          `json:"rubric_id"`
+	Difficulty  int16              `json:"difficulty"`
+	SkillIds    []uuid.UUID        `json:"skill_ids"`
+}
+
+func (q *Queries) GetSubmissionReviewContext(ctx context.Context, id uuid.UUID) (GetSubmissionReviewContextRow, error) {
+	row := q.db.QueryRow(ctx, getSubmissionReviewContext, id)
+	var i GetSubmissionReviewContextRow
+	err := row.Scan(
+		&i.ID,
+		&i.MissionID,
+		&i.SubmittedBy,
+		&i.TeamID,
+		&i.Attempt,
+		&i.State,
+		&i.Summary,
+		&i.RepoUrl,
+		&i.CommitSha,
+		&i.SnapshotKey,
+		&i.SubmittedAt,
+		&i.Title,
+		&i.RubricID,
+		&i.Difficulty,
+		&i.SkillIds,
 	)
 	return i, err
 }
@@ -168,6 +220,70 @@ func (q *Queries) IsTeamMember(ctx context.Context, arg IsTeamMemberParams) (boo
 	return member, err
 }
 
+const listPreviousSubmissionIDs = `-- name: ListPreviousSubmissionIDs :many
+SELECT id
+FROM mission.submissions
+WHERE mission_id = $1
+  AND submitted_by = $2
+  AND id <> $3
+ORDER BY created_at, id
+`
+
+type ListPreviousSubmissionIDsParams struct {
+	MissionID uuid.UUID `json:"mission_id"`
+	StudentID uuid.UUID `json:"student_id"`
+	ExcludeID uuid.UUID `json:"exclude_id"`
+}
+
+// Earlier submissions by the same student for the same mission, for the
+// "keep a second opinion" conflict rule.
+func (q *Queries) ListPreviousSubmissionIDs(ctx context.Context, arg ListPreviousSubmissionIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listPreviousSubmissionIDs, arg.MissionID, arg.StudentID, arg.ExcludeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProcessLogAuthors = `-- name: ListProcessLogAuthors :many
+SELECT DISTINCT author_id
+FROM mission.process_log
+WHERE submission_id = $1
+ORDER BY author_id
+`
+
+func (q *Queries) ListProcessLogAuthors(ctx context.Context, submissionID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listProcessLogAuthors, submissionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var author_id uuid.UUID
+		if err := rows.Scan(&author_id); err != nil {
+			return nil, err
+		}
+		items = append(items, author_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSubmissionArtifacts = `-- name: ListSubmissionArtifacts :many
 SELECT media_id, deliverable_key
 FROM mission.submission_artifacts
@@ -200,6 +316,96 @@ func (q *Queries) ListSubmissionArtifacts(ctx context.Context, submissionID uuid
 	return items, nil
 }
 
+const listSubmissionsAwaitingReview = `-- name: ListSubmissionsAwaitingReview :many
+SELECT s.id, s.mission_id, s.submitted_by, s.team_id, s.attempt, m.skill_ids
+FROM mission.submissions s
+JOIN mission.missions m ON m.id = s.mission_id
+WHERE s.state = 'submitted'
+ORDER BY s.submitted_at NULLS FIRST, s.id
+LIMIT $1
+`
+
+type ListSubmissionsAwaitingReviewRow struct {
+	ID          uuid.UUID   `json:"id"`
+	MissionID   uuid.UUID   `json:"mission_id"`
+	SubmittedBy uuid.UUID   `json:"submitted_by"`
+	TeamID      *uuid.UUID  `json:"team_id"`
+	Attempt     int16       `json:"attempt"`
+	SkillIds    []uuid.UUID `json:"skill_ids"`
+}
+
+// Submissions still in submitted state, for the assignment sweep retry.
+func (q *Queries) ListSubmissionsAwaitingReview(ctx context.Context, limit int32) ([]ListSubmissionsAwaitingReviewRow, error) {
+	rows, err := q.db.Query(ctx, listSubmissionsAwaitingReview, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSubmissionsAwaitingReviewRow{}
+	for rows.Next() {
+		var i ListSubmissionsAwaitingReviewRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MissionID,
+			&i.SubmittedBy,
+			&i.TeamID,
+			&i.Attempt,
+			&i.SkillIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTeamMemberIDs = `-- name: ListTeamMemberIDs :many
+SELECT student_id
+FROM mission.team_members
+WHERE team_id = $1
+ORDER BY student_id
+`
+
+// Team members are excluded from reviewing their own team's submission
+// (05-domain-rules §7 conflict of interest).
+func (q *Queries) ListTeamMemberIDs(ctx context.Context, teamID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listTeamMemberIDs, teamID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var student_id uuid.UUID
+		if err := rows.Scan(&student_id); err != nil {
+			return nil, err
+		}
+		items = append(items, student_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markSubmissionInReview = `-- name: MarkSubmissionInReview :execrows
+UPDATE mission.submissions
+SET state = 'in_review', version = version + 1
+WHERE id = $1 AND state = 'submitted'
+`
+
+// Assignment moves submitted -> in_review with a guarded update.
+func (q *Queries) MarkSubmissionInReview(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, markSubmissionInReview, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const markSubmissionResubmitted = `-- name: MarkSubmissionResubmitted :one
 UPDATE mission.submissions
 SET state = 'submitted', attempt = attempt + 1, submitted_at = now(),
@@ -229,6 +435,40 @@ func (q *Queries) MarkSubmissionResubmitted(ctx context.Context, id uuid.UUID) (
 		&i.SubmittedAt,
 	)
 	return i, err
+}
+
+const markSubmissionReviewed = `-- name: MarkSubmissionReviewed :execrows
+UPDATE mission.submissions
+SET state = $1, version = version + 1
+WHERE id = $2 AND state = 'in_review'
+`
+
+type MarkSubmissionReviewedParams struct {
+	State string    `json:"state"`
+	ID    uuid.UUID `json:"id"`
+}
+
+func (q *Queries) MarkSubmissionReviewed(ctx context.Context, arg MarkSubmissionReviewedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markSubmissionReviewed, arg.State, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const resetSubmissionToSubmitted = `-- name: ResetSubmissionToSubmitted :execrows
+UPDATE mission.submissions
+SET state = 'submitted', version = version + 1
+WHERE id = $1 AND state = 'in_review'
+`
+
+// Expiring an overdue assignment returns the submission to the pool.
+func (q *Queries) ResetSubmissionToSubmitted(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, resetSubmissionToSubmitted, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setSubmissionSnapshotKey = `-- name: SetSubmissionSnapshotKey :execrows

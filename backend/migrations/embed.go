@@ -20,8 +20,10 @@ var Order = []string{
 	"learning",
 	"sim",
 	"mission",
-	// "verify",
+	"verify",
 	"evidence",
-	// "mentoring", "rooms", "notify", "payment", "search",
+	"mentoring",
+	"rooms",
+	// "notify", "payment", "search",
 	// "admin", "employer",
 }

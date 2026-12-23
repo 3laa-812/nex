@@ -12,6 +12,25 @@ import (
 	"github.com/google/uuid"
 )
 
+const getProfileSettings = `-- name: GetProfileSettings :one
+SELECT student_id, visibility, hidden_skill_ids, updated_at
+FROM evidence.profile_settings
+WHERE student_id = $1
+`
+
+// One student's visibility preference. Missing means private.
+func (q *Queries) GetProfileSettings(ctx context.Context, studentID uuid.UUID) (EvidenceProfileSetting, error) {
+	row := q.db.QueryRow(ctx, getProfileSettings, studentID)
+	var i EvidenceProfileSetting
+	err := row.Scan(
+		&i.StudentID,
+		&i.Visibility,
+		&i.HiddenSkillIds,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const insertEvidenceItem = `-- name: InsertEvidenceItem :one
 INSERT INTO evidence.evidence_items (
   id, student_id, skill_id, kind, review_id, submission_id,
@@ -101,6 +120,46 @@ func (q *Queries) ListConfidenceByStudent(ctx context.Context, studentID uuid.UU
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEligiblePeers = `-- name: ListEligiblePeers :many
+SELECT student_id
+FROM evidence.evidence_items
+WHERE level >= 2
+  AND (
+    cardinality($1::uuid[]) = 0
+    OR skill_id = ANY($1::uuid[])
+  )
+GROUP BY student_id
+ORDER BY MAX(occurred_at) DESC, student_id
+LIMIT $2
+`
+
+type ListEligiblePeersParams struct {
+	SkillIds  []uuid.UUID `json:"skill_ids"`
+	PageLimit int32       `json:"page_limit"`
+}
+
+// Students with a verified evidence item at level 2 or more in any mission
+// skill (any skill when the mission declares none), newest evidence first.
+func (q *Queries) ListEligiblePeers(ctx context.Context, arg ListEligiblePeersParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEligiblePeers, arg.SkillIds, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var student_id uuid.UUID
+		if err := rows.Scan(&student_id); err != nil {
+			return nil, err
+		}
+		items = append(items, student_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -243,6 +302,36 @@ SELECT pg_advisory_xact_lock(hashtextextended($1, 0))
 func (q *Queries) LockConfidencePair(ctx context.Context, lockKey string) error {
 	_, err := q.db.Exec(ctx, lockConfidencePair, lockKey)
 	return err
+}
+
+const upsertProfileSettings = `-- name: UpsertProfileSettings :one
+INSERT INTO evidence.profile_settings (student_id, visibility, hidden_skill_ids)
+VALUES (
+  $1, $2, $3
+)
+ON CONFLICT (student_id) DO UPDATE SET
+  visibility       = EXCLUDED.visibility,
+  hidden_skill_ids = EXCLUDED.hidden_skill_ids
+RETURNING student_id, visibility, hidden_skill_ids, updated_at
+`
+
+type UpsertProfileSettingsParams struct {
+	StudentID      uuid.UUID   `json:"student_id"`
+	Visibility     string      `json:"visibility"`
+	HiddenSkillIds []uuid.UUID `json:"hidden_skill_ids"`
+}
+
+// Replaces the visibility preference and the hidden skill list.
+func (q *Queries) UpsertProfileSettings(ctx context.Context, arg UpsertProfileSettingsParams) (EvidenceProfileSetting, error) {
+	row := q.db.QueryRow(ctx, upsertProfileSettings, arg.StudentID, arg.Visibility, arg.HiddenSkillIds)
+	var i EvidenceProfileSetting
+	err := row.Scan(
+		&i.StudentID,
+		&i.Visibility,
+		&i.HiddenSkillIds,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const upsertSkillConfidence = `-- name: UpsertSkillConfidence :exec

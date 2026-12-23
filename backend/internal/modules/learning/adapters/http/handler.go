@@ -326,13 +326,45 @@ func (h *Handler) GetDashboard(ctx context.Context, _ apigen.GetDashboardRequest
 			Reason:    r.Reason,
 		})
 	}
+	// mentoring
+	mentoringItems := make([]apigen.Booking, 0, len(d.UpcomingMentoring))
+	for _, b := range d.UpcomingMentoring {
+		item := apigen.Booking{
+			Id:         b.ID,
+			MentorId:   b.MentorID,
+			StudentId:  b.StudentID,
+			Start:      b.Start,
+			End:        b.End,
+			Kind:       b.Kind,
+			State:      apigen.BookingState(b.State),
+			MeetingUrl: b.MeetingURL,
+		}
+		mentoringItems = append(mentoringItems, item)
+	}
+	actionItems := make([]apigen.ActionItem, 0, len(d.OpenActionItems))
+	for _, a := range d.OpenActionItems {
+		ai := apigen.ActionItem{
+			Id:        a.ID,
+			BookingId: a.BookingID,
+			Title:     a.Title,
+			State:     apigen.ActionItemState(a.State),
+			CreatedAt: a.CreatedAt,
+		}
+		if a.DueAt != nil {
+			t := *a.DueAt
+			ai.DueAt = &t
+		}
+		actionItems = append(actionItems, ai)
+	}
 	return apigen.GetDashboard200JSONResponse(apigen.Dashboard{
 		Activity: apigen.ActivitySummary{
 			CurrentStreak: d.Activity.CurrentStreak,
 			LongestStreak: d.Activity.LongestStreak,
 			Days:          outDays,
 		},
-		Skills:          apigen.SkillStateList{Items: skillItems},
-		Recommendations: apigen.AdvisorRecommendationList{Items: recItems},
+		Skills:            apigen.SkillStateList{Items: skillItems},
+		Recommendations:   apigen.AdvisorRecommendationList{Items: recItems},
+		UpcomingMentoring: &mentoringItems,
+		OpenActionItems:   &actionItems,
 	}), nil
 }

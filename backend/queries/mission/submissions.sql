@@ -53,3 +53,61 @@ RETURNING *;
 UPDATE mission.submissions
 SET snapshot_key = sqlc.arg('snapshot_key'), version = version + 1
 WHERE id = sqlc.arg('id') AND snapshot_key IS NULL;
+
+-- name: ListTeamMemberIDs :many
+-- Team members are excluded from reviewing their own team's submission
+-- (05-domain-rules §7 conflict of interest).
+SELECT student_id
+FROM mission.team_members
+WHERE team_id = sqlc.arg('team_id')
+ORDER BY student_id;
+
+-- name: ListPreviousSubmissionIDs :many
+-- Earlier submissions by the same student for the same mission, for the
+-- "keep a second opinion" conflict rule.
+SELECT id
+FROM mission.submissions
+WHERE mission_id = sqlc.arg('mission_id')
+  AND submitted_by = sqlc.arg('student_id')
+  AND id <> sqlc.arg('exclude_id')
+ORDER BY created_at, id;
+
+-- name: MarkSubmissionInReview :execrows
+-- Assignment moves submitted -> in_review with a guarded update.
+UPDATE mission.submissions
+SET state = 'in_review', version = version + 1
+WHERE id = sqlc.arg('id') AND state = 'submitted';
+
+-- name: ResetSubmissionToSubmitted :execrows
+-- Expiring an overdue assignment returns the submission to the pool.
+UPDATE mission.submissions
+SET state = 'submitted', version = version + 1
+WHERE id = sqlc.arg('id') AND state = 'in_review';
+
+-- name: GetSubmissionReviewContext :one
+SELECT s.id, s.mission_id, s.submitted_by, s.team_id, s.attempt, s.state,
+       s.summary, s.repo_url, s.commit_sha, s.snapshot_key, s.submitted_at,
+       m.title, m.rubric_id, m.difficulty, m.skill_ids
+FROM mission.submissions s
+JOIN mission.missions m ON m.id = s.mission_id
+WHERE s.id = sqlc.arg('id');
+
+-- name: ListProcessLogAuthors :many
+SELECT DISTINCT author_id
+FROM mission.process_log
+WHERE submission_id = sqlc.arg('submission_id')
+ORDER BY author_id;
+
+-- name: MarkSubmissionReviewed :execrows
+UPDATE mission.submissions
+SET state = sqlc.arg('state'), version = version + 1
+WHERE id = sqlc.arg('id') AND state = 'in_review';
+
+-- name: ListSubmissionsAwaitingReview :many
+-- Submissions still in submitted state, for the assignment sweep retry.
+SELECT s.id, s.mission_id, s.submitted_by, s.team_id, s.attempt, m.skill_ids
+FROM mission.submissions s
+JOIN mission.missions m ON m.id = s.mission_id
+WHERE s.state = 'submitted'
+ORDER BY s.submitted_at NULLS FIRST, s.id
+LIMIT sqlc.arg('limit');

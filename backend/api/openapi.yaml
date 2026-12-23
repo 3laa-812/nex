@@ -18,6 +18,7 @@ tags:
   - name: admin
   - name: catalog
   - name: learning
+  - name: verify
 paths:
   /healthz:
     get:
@@ -1409,6 +1410,676 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /v1/me/evidence:
+    get:
+      tags: [evidence]
+      operationId: getMyEvidence
+      summary: The caller's evidence rows, newest first.
+      responses:
+        "200":
+          description: Evidence list.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvidenceList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/me/profile-visibility:
+    patch:
+      tags: [evidence]
+      operationId: updateProfileVisibility
+      summary: Update the caller's proof-profile visibility.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileVisibilityUpdate" }
+      responses:
+        "200":
+          description: Updated visibility.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProfileSettings" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/profiles/{handle}:
+    get:
+      tags: [evidence]
+      operationId: getPublicProfile
+      summary: A public proof profile by handle.
+      security: []
+      parameters:
+        - name: handle
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Proof profile.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProofProfile" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/submissions/{id}/reviews:
+    post:
+      tags: [verify]
+      operationId: submitReview
+      summary: Submit a rubric review for a submission.
+      description: Reviewer role only. The caller must hold the active assignment.
+        The server validates every rubric criterion, computes the verdict and
+        records evidence in the same transaction as the review. A peer review
+        stays pending until a second peer agrees; a disagreement requests a
+        mentor review.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReviewInput" }
+      responses:
+        "201":
+          description: Stored review and resulting submission state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReviewResult" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/reviewer/queue:
+    get:
+      tags: [verify]
+      operationId: listReviewerQueue
+      summary: The caller's review assignments.
+      description: Reviewer role only. Keyset paginated by due time, oldest
+        first. The default state is assigned.
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema: { type: string, enum: [assigned, completed, expired, declined], default: assigned }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of review assignments.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReviewerQueuePage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/reviewer/assignments/{id}:
+    get:
+      tags: [verify]
+      operationId: getReviewerAssignment
+      summary: One assigned review with the submission snapshot, process log and rubric.
+      description: Reviewer role only. The caller must own the assignment.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Assignment detail for the reviewer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReviewerAssignmentDetail" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/reviewer-settings:
+    put:
+      tags: [verify]
+      operationId: putReviewerSettings
+      summary: Set the caller's reviewer capacity and skills.
+      description: Reviewer role only. weeklyCap is 0 to 50; skillIds are the
+        mission skills the reviewer can verify (empty means any skill).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReviewerSettingsInput" }
+      responses:
+        "200":
+          description: Stored reviewer settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReviewerSettings" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+
+  /v1/mentors:
+    get:
+      tags: [mentoring]
+      operationId: listMentors
+      summary: Discover mentors (search stub until M12).
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Mentors.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MentorListResponse" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/mentors/{id}/availability:
+    get:
+      tags: [mentoring]
+      operationId: getMentorAvailability
+      summary: Free slots for a mentor in a window.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Free slots.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AvailabilityResponse" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/availability:
+    put:
+      tags: [mentoring]
+      operationId: putMyAvailability
+      summary: Replace the caller's availability rules and time off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PutAvailabilityRequest" }
+      responses:
+        "204":
+          description: Updated.
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings:
+    post:
+      tags: [mentoring]
+      operationId: createBooking
+      summary: Create a booking.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateBookingRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/bookings:
+    get:
+      tags: [mentoring]
+      operationId: listMyBookings
+      summary: List the caller's bookings.
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema: { type: string }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Bookings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookingListResponse" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}:
+    get:
+      tags: [mentoring]
+      operationId: getBooking
+      summary: Get a booking.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Booking.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/brief:
+    get:
+      tags: [mentoring]
+      operationId: getBookingBrief
+      summary: Get the pre-session brief for a booking.
+      description: Mentor only. The brief is built on confirmation and stored on the booking.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Brief.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookingBrief" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/cancel:
+    post:
+      tags: [mentoring]
+      operationId: cancelBooking
+      summary: Cancel a booking.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Cancelled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/complete:
+    post:
+      tags: [mentoring]
+      operationId: completeBooking
+      summary: Mark a booking completed.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Completed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/no-show:
+    post:
+      tags: [mentoring]
+      operationId: noShowBooking
+      summary: Mark a booking no-show.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: No-show recorded.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/notes:
+    get:
+      tags: [mentoring]
+      operationId: getBookingNotes
+      summary: Get session notes.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Notes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionNotes" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [mentoring]
+      operationId: putBookingNotes
+      summary: Update session notes.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PutNotesRequest" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionNotes" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "412": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/action-items:
+    get:
+      tags: [mentoring]
+      operationId: listActionItems
+      summary: List action items.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Action items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ActionItem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [mentoring]
+      operationId: createActionItem
+      summary: Create an action item.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateActionItemRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionItem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/action-items/{id}:
+    patch:
+      tags: [mentoring]
+      operationId: patchActionItem
+      summary: Update an action item.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatchActionItemRequest" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionItem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/feedback:
+    get:
+      tags: [mentoring]
+      operationId: listBookingFeedback
+      summary: List feedback.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Feedback.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Feedback" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [mentoring]
+      operationId: createBookingFeedback
+      summary: Submit feedback.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateFeedbackRequest" }
+      responses:
+        "201":
+          description: Created.
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/rooms:
+    get:
+      tags: [rooms]
+      operationId: listRooms
+      summary: List open public rooms.
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema: { type: string, enum: [focus, study, mission, mock_interview] }
+        - name: subject
+          in: query
+          required: false
+          schema: { type: string }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Rooms.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomListResponse" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [rooms]
+      operationId: createRoom
+      summary: Create a room.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateRoomRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Room" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/rooms/{id}:
+    get:
+      tags: [rooms]
+      operationId: getRoom
+      summary: Get a room.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Room.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Room" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/rooms/{id}/join:
+    post:
+      tags: [rooms]
+      operationId: joinRoom
+      summary: Join a room with an atomic seat claim.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Joined.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JoinRoomResponse" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/rooms/{id}/messages:
+    get:
+      tags: [rooms]
+      operationId: listRoomMessages
+      summary: Replay room messages after a sequence number.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: afterSeq
+          in: query
+          required: false
+          schema: { type: integer, format: int64, minimum: 0, default: 0 }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Messages ordered by seq.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomMessageListResponse" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/rooms/{id}/leave:
+    post:
+      tags: [rooms]
+      operationId: leaveRoom
+      summary: Leave a room and free the seat.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Left.
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1559,6 +2230,12 @@ components:
         activity: { $ref: "#/components/schemas/ActivitySummary" }
         skills: { $ref: "#/components/schemas/SkillStateList" }
         recommendations: { $ref: "#/components/schemas/AdvisorRecommendationList" }
+        upcomingMentoring:
+          type: array
+          items: { $ref: "#/components/schemas/Booking" }
+        openActionItems:
+          type: array
+          items: { $ref: "#/components/schemas/ActionItem" }
 
     SimulationList:
       type: object
@@ -1755,6 +2432,7 @@ components:
         sizeBytes: { type: integer, format: int64 }
         state: { type: string }
         scanState: { type: string }
+        thumbnailKey: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
 
     SubmissionArtifact:
@@ -2506,5 +3184,457 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Rubric" }
         nextCursor: { type: [string, "null"] }
+
+    Evidence:
+      type: object
+      required: [id, skillId, kind, level, occurredAt]
+      properties:
+        id: { type: string, format: uuid }
+        skillId: { type: string, format: uuid }
+        kind: { type: string, enum: [mission, mentor_review, company_review, simulation] }
+        level: { type: integer, minimum: 1, maximum: 4 }
+        occurredAt: { type: string, format: date-time }
+        reviewerName: { type: string, nullable: true }
+        submissionId: { type: string, format: uuid, nullable: true }
+        supersedesId: { type: string, format: uuid, nullable: true }
+        visibility: { type: string, enum: [public, private] }
+    EvidenceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Evidence" }
+    ProfileSettings:
+      type: object
+      required: [visibility]
+      properties:
+        visibility: { type: string, enum: [private, link, public] }
+        hiddenSkillIds:
+          type: array
+          items: { type: string, format: uuid }
+    ProfileVisibilityUpdate:
+      type: object
+      properties:
+        visibility: { type: string, enum: [private, link, public] }
+        hiddenSkillIds:
+          type: array
+          items: { type: string, format: uuid }
+    PublicSkill:
+      type: object
+      required: [id, confidence, processVerified, evidenceCount]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        confidence: { type: string, enum: [none, low, medium, high] }
+        processVerified: { type: boolean }
+        evidenceCount: { type: integer, minimum: 0 }
+        lastEvidenceAt: { type: string, format: date-time, nullable: true }
+    ProofProfile:
+      type: object
+      required: [handle, name, skills]
+      properties:
+        handle: { type: string }
+        name: { type: string }
+        headline: { type: string, nullable: true }
+        skills:
+          type: array
+          items: { $ref: "#/components/schemas/PublicSkill" }
+    ReviewerSettingsInput:
+      type: object
+      required: [weeklyCap, skillIds]
+      properties:
+        weeklyCap: { type: integer, minimum: 0, maximum: 50 }
+        skillIds:
+          type: array
+          items: { type: string, format: uuid }
+    ReviewerSettings:
+      type: object
+      required: [weeklyCap, skillIds]
+      properties:
+        weeklyCap: { type: integer, minimum: 0, maximum: 50 }
+        skillIds:
+          type: array
+          items: { type: string, format: uuid }
+    AvailabilityRule:
+      type: object
+      required: [weekday, startTime, endTime, tz, slotMinutes, active]
+      properties:
+        id: { type: string, format: uuid }
+        weekday: { type: integer, minimum: 0, maximum: 6 }
+        startTime: { type: string }
+        endTime: { type: string }
+        tz: { type: string }
+        slotMinutes: { type: integer, minimum: 15, maximum: 120 }
+        active: { type: boolean }
+    TimeOff:
+      type: object
+      required: [start, end]
+      properties:
+        id: { type: string, format: uuid }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+    Slot:
+      type: object
+      required: [start, end]
+      properties:
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+    AvailabilityResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Slot" }
+    PutAvailabilityRequest:
+      type: object
+      required: [rules, timeOff]
+      properties:
+        rules:
+          type: array
+          items: { $ref: "#/components/schemas/AvailabilityRule" }
+        timeOff:
+          type: array
+          items: { $ref: "#/components/schemas/TimeOff" }
+    Booking:
+      type: object
+      required: [id, mentorId, studentId, start, end, kind, state, version, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        mentorId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        kind: { type: string }
+        state: { type: string, enum: [held, confirmed, completed, cancelled, no_show, expired] }
+        cancelledBy: { type: string, format: uuid, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        cancelledLate: { type: boolean }
+        meetingUrl: { type: string, nullable: true }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    CreateBookingRequest:
+      type: object
+      required: [mentorId, start, minutes]
+      properties:
+        mentorId: { type: string, format: uuid }
+        start: { type: string, format: date-time }
+        minutes: { type: integer, enum: [30, 45, 60] }
+        kind: { type: string }
+        topic: { type: string }
+        intake:
+          type: object
+          additionalProperties: true
+          description: Free-form answers from the student, for example a goal.
+    BriefProgressItem:
+      type: object
+      required: [roadmapId, topicId, status, updatedAt]
+      properties:
+        roadmapId: { type: string, format: uuid }
+        roadmapTitle: { type: string }
+        topicId: { type: string, format: uuid }
+        status: { type: string, enum: [not_started, in_progress, done] }
+        updatedAt: { type: string, format: date-time }
+    BriefTopicNote:
+      type: object
+      required: [roadmapId, topicId, note, updatedAt]
+      properties:
+        roadmapId: { type: string, format: uuid }
+        roadmapTitle: { type: string }
+        topicId: { type: string, format: uuid }
+        note: { type: string }
+        updatedAt: { type: string, format: date-time }
+    BriefGap:
+      type: object
+      required: [roleId, items]
+      properties:
+        roleId: { type: string, format: uuid }
+        roleTitle: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/GapItem" }
+    BriefLastSession:
+      type: object
+      required: [bookingId, summary, endedAt]
+      properties:
+        bookingId: { type: string, format: uuid }
+        summary: { type: string }
+        endedAt: { type: string, format: date-time }
+    BriefSimulation:
+      type: object
+      required: [simulationId, score, completedAt]
+      properties:
+        simulationId: { type: string, format: uuid }
+        score: { type: integer }
+        completedAt: { type: string, format: date-time }
+    BookingBrief:
+      type: object
+      required: [bookingId, generatedAt]
+      properties:
+        bookingId: { type: string, format: uuid }
+        goal: { type: string }
+        intake:
+          type: object
+          additionalProperties: true
+        roadmapProgress:
+          type: array
+          items: { $ref: "#/components/schemas/BriefProgressItem" }
+        topicNotes:
+          type: array
+          items: { $ref: "#/components/schemas/BriefTopicNote" }
+        openActionItems:
+          type: array
+          items: { $ref: "#/components/schemas/ActionItem" }
+        latestGap:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/BriefGap" }]
+        lastSession:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/BriefLastSession" }]
+        recentSimulation:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/BriefSimulation" }]
+        generatedAt: { type: string, format: date-time }
+    BookingListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Booking" }
+        nextCursor: { type: string, nullable: true }
+    MentorCard:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        headline: { type: string, nullable: true }
+        topics:
+          type: array
+          items: { type: string }
+    MentorListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MentorCard" }
+        nextCursor: { type: string, nullable: true }
+    SessionNotes:
+      type: object
+      required: [bookingId, version, updatedAt]
+      properties:
+        bookingId: { type: string, format: uuid }
+        mentorSummary: { type: string, nullable: true }
+        studentNotes: { type: string, nullable: true }
+        version: { type: integer }
+        updatedAt: { type: string, format: date-time }
+    PutNotesRequest:
+      type: object
+      properties:
+        mentorSummary: { type: string, nullable: true }
+        studentNotes: { type: string, nullable: true }
+    ActionItem:
+      type: object
+      required: [id, bookingId, title, state, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        bookingId: { type: string, format: uuid }
+        title: { type: string }
+        dueAt: { type: string, format: date-time, nullable: true }
+        state: { type: string, enum: [open, done, dropped] }
+        createdAt: { type: string, format: date-time }
+    CreateActionItemRequest:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string }
+        dueAt: { type: string, format: date-time }
+    PatchActionItemRequest:
+      type: object
+      properties:
+        state: { type: string, enum: [open, done, dropped] }
+    Feedback:
+      type: object
+      required: [bookingId, authorId, rating, createdAt]
+      properties:
+        bookingId: { type: string, format: uuid }
+        authorId: { type: string, format: uuid }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        wouldRebook: { type: boolean, nullable: true }
+        comment: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    CreateFeedbackRequest:
+      type: object
+      required: [rating]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        wouldRebook: { type: boolean }
+        comment: { type: string }
+    RoomSubject:
+      type: object
+      properties:
+        courseId: { type: string, format: uuid }
+        topicId: { type: string, format: uuid }
+        missionId: { type: string, format: uuid }
+        label: { type: string }
+    Room:
+      type: object
+      required: [id, ownerId, kind, title, visibility, capacity, memberCount, status, version, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        ownerId: { type: string, format: uuid }
+        kind: { type: string, enum: [focus, study, mission, mock_interview] }
+        title: { type: string }
+        subject:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/RoomSubject" }]
+        visibility: { type: string, enum: [public, invite] }
+        inviteCode: { type: string, nullable: true }
+        capacity: { type: integer, minimum: 2, maximum: 50 }
+        memberCount: { type: integer }
+        status: { type: string, enum: [open, closed] }
+        schedule:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    CreateRoomRequest:
+      type: object
+      required: [kind, title, capacity]
+      properties:
+        kind: { type: string, enum: [focus, study, mission, mock_interview] }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        capacity: { type: integer, minimum: 2, maximum: 50 }
+        visibility: { type: string, enum: [public, invite] }
+        subject: { $ref: "#/components/schemas/RoomSubject" }
+    RoomListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Room" }
+        nextCursor: { type: string, nullable: true }
+    JoinRoomResponse:
+      type: object
+      required: [wsTicket, lastSeq]
+      properties:
+        wsTicket: { type: string }
+        expiresAt: { type: string, format: date-time }
+        lastSeq: { type: integer, format: int64 }
+    RoomMessage:
+      type: object
+      required: [id, roomId, seq, authorId, kind, body, clientId, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        roomId: { type: string, format: uuid }
+        seq: { type: integer, format: int64 }
+        authorId: { type: string, format: uuid }
+        kind: { type: string, enum: [chat, goal, checkin, system], x-enum-varnames: [RoomMessageChat, RoomMessageGoal, RoomMessageCheckin, RoomMessageSystem] }
+        body: { type: string }
+        clientId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+    RoomMessageListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/RoomMessage" }
+    ReviewScore:
+      type: object
+      required: [criterionKey, score]
+      properties:
+        criterionKey: { type: string }
+        score: { type: integer, minimum: 0, maximum: 3 }
+    ReviewInput:
+      type: object
+      required: [rubricId, scores, verdict]
+      properties:
+        rubricId: { type: string, format: uuid }
+        scores:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/ReviewScore" }
+        verdict: { type: string, enum: [verified, needs_revision] }
+        feedback: { type: string, maxLength: 4000 }
+    ReviewResult:
+      type: object
+      required: [id, submissionState, evidenceCreated]
+      properties:
+        id: { type: string, format: uuid }
+        submissionState: { type: string, enum: [submitted, in_review, verified, needs_revision] }
+        evidenceCreated: { type: integer, minimum: 0 }
+    ReviewerQueueItem:
+      type: object
+      required: [id, submissionId, missionId, missionTitle, state, reviewerKind,
+        assignedAt, dueAt, submissionState, attempt, difficulty]
+      properties:
+        id: { type: string, format: uuid }
+        submissionId: { type: string, format: uuid }
+        missionId: { type: string, format: uuid }
+        missionTitle: { type: string }
+        state: { type: string, enum: [assigned, completed, expired, declined] }
+        reviewerKind: { type: string, enum: [mentor, peer, company] }
+        assignedAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        submissionState: { type: string, enum: [draft, submitted, in_review, verified, needs_revision] }
+        attempt: { type: integer, minimum: 1 }
+        difficulty: { type: integer, minimum: 1, maximum: 3 }
+    ReviewerQueuePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ReviewerQueueItem" }
+        nextCursor: { type: [string, "null"] }
+    ReviewSnapshot:
+      type: object
+      required: [submissionId, missionId, state, attempt, artifacts]
+      properties:
+        submissionId: { type: string, format: uuid }
+        missionId: { type: string, format: uuid }
+        teamId: { type: [string, "null"], format: uuid }
+        submittedBy: { type: string, format: uuid }
+        state: { type: string }
+        summary: { type: [string, "null"] }
+        repoUrl: { type: [string, "null"] }
+        commitSha: { type: [string, "null"] }
+        snapshotKey: { type: [string, "null"] }
+        snapshotUrl: { type: [string, "null"] }
+        snapshotUrlExpiresAt: { type: [string, "null"], format: date-time }
+        attempt: { type: integer, minimum: 1 }
+        submittedAt: { type: [string, "null"], format: date-time }
+        artifacts:
+          type: array
+          items: { $ref: "#/components/schemas/SubmissionArtifact" }
+    ReviewerAssignmentDetail:
+      type: object
+      required: [id, submissionId, missionId, missionTitle, state, reviewerKind,
+        assignedAt, dueAt, submissionState, attempt, difficulty, snapshot,
+        processLog, rubric]
+      properties:
+        id: { type: string, format: uuid }
+        submissionId: { type: string, format: uuid }
+        missionId: { type: string, format: uuid }
+        missionTitle: { type: string }
+        state: { type: string, enum: [assigned, completed, expired, declined] }
+        reviewerKind: { type: string, enum: [mentor, peer, company] }
+        assignedAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        submissionState: { type: string, enum: [draft, submitted, in_review, verified, needs_revision] }
+        attempt: { type: integer, minimum: 1 }
+        difficulty: { type: integer, minimum: 1, maximum: 3 }
+        snapshot: { $ref: "#/components/schemas/ReviewSnapshot" }
+        processLog:
+          type: array
+          items: { $ref: "#/components/schemas/ProcessLogEntry" }
+        rubric: { $ref: "#/components/schemas/Rubric" }
 security:
   - bearerAuth: []

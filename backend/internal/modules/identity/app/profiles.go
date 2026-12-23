@@ -97,6 +97,47 @@ func (s *Service) PutStudentProfile(ctx context.Context, cmd PutStudentProfileCo
 	return out, nil
 }
 
+// PublicUser is the minimal identity data a public proof profile needs.
+type PublicUser struct {
+	UserID      uuid.UUID
+	Handle      string
+	DisplayName string
+	Headline    string
+}
+
+// PublicUserByHandle resolves a handle to its owner. Used by the evidence
+// module for the public proof profile; a missing or invalid handle is a 404.
+func (s *Service) PublicUserByHandle(ctx context.Context, raw string) (PublicUser, error) {
+	h, err := domain.ParseHandle(raw)
+	if err != nil {
+		return PublicUser{}, Translate(err)
+	}
+	var out PublicUser
+	err = s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		u, err := s.users.GetByHandle(ctx, tx, h)
+		if err != nil {
+			return err
+		}
+		out.UserID = u.ID
+		if u.Handle != nil {
+			out.Handle = u.Handle.String()
+		} else {
+			out.Handle = string(h)
+		}
+		out.DisplayName = u.DisplayName
+		// A headline is optional: a mentor profile carries one, a student
+		// profile does not. Missing is not an error.
+		if mp, err := s.profiles.GetMentor(ctx, tx, u.ID); err == nil {
+			out.Headline = mp.Headline
+		}
+		return nil
+	})
+	if err != nil {
+		return PublicUser{}, Translate(err)
+	}
+	return out, nil
+}
+
 // MentorProfileView is GET /v1/me/mentor-profile.
 type MentorProfileView struct {
 	Profile domain.MentorProfile

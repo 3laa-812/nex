@@ -167,6 +167,23 @@ func (s *Service) JobRole(ctx context.Context, id uuid.UUID) (domain.JobRole, er
 	return out, nil
 }
 
+// Skill returns one skill by id.
+func (s *Service) Skill(ctx context.Context, id uuid.UUID) (domain.Skill, error) {
+	var out domain.Skill
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		sk, err := s.skills.Get(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		out = sk
+		return nil
+	})
+	if err != nil {
+		return domain.Skill{}, err
+	}
+	return out, nil
+}
+
 // Roadmaps returns one page of published roadmap summaries.
 func (s *Service) Roadmaps(ctx context.Context, q PageQuery) (Page[domain.PublishedSummary], error) {
 	prefix := fmt.Sprintf("roadmaps:%d", s.summariesEpoch.Load())

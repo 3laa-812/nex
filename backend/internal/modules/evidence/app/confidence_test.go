@@ -62,6 +62,18 @@ func (f *fakeConfidence) ListStudentSkills(context.Context, db.Tx, uuid.UUID) ([
 	return f.skills, nil
 }
 
+func (f *fakeConfidence) ListEvidenceByStudent(context.Context, db.Tx, uuid.UUID) ([]domain.Item, error) {
+	return f.items, nil
+}
+
+func (f *fakeConfidence) GetProfileSettings(context.Context, db.Tx, uuid.UUID) (domain.ProfileSettings, error) {
+	return domain.ProfileSettings{Visibility: domain.VisibilityPrivate, HiddenSkillIDs: []uuid.UUID{}}, nil
+}
+
+func (f *fakeConfidence) UpsertProfileSettings(_ context.Context, _ db.Tx, s domain.ProfileSettings) (domain.ProfileSettings, error) {
+	return s, nil
+}
+
 func confidenceService(conf *fakeConfidence, ev *fakeEvents) *Service {
 	return NewService(Options{
 		Tx:         fakeTx{},

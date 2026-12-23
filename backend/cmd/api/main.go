@@ -20,6 +20,11 @@ import (
 	cataloghttp "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/http"
 	catalogpg "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/postgres"
 	catalogapp "github.com/3laa-812/nex/backend/internal/modules/catalog/app"
+	catalogdomain "github.com/3laa-812/nex/backend/internal/modules/catalog/domain"
+	evidencehttp "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/http"
+	evidencepg "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/postgres"
+	evidenceapp "github.com/3laa-812/nex/backend/internal/modules/evidence/app"
+	evidencedomain "github.com/3laa-812/nex/backend/internal/modules/evidence/domain"
 	identityhttp "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/http"
 	identitypg "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/postgres"
 	identityprovider "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/provider"
@@ -29,13 +34,24 @@ import (
 	learningpg "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/postgres"
 	learningapp "github.com/3laa-812/nex/backend/internal/modules/learning/app"
 	learningdomain "github.com/3laa-812/nex/backend/internal/modules/learning/domain"
+	mentoringhttp "github.com/3laa-812/nex/backend/internal/modules/mentoring/adapters/http"
+	mentoringpg "github.com/3laa-812/nex/backend/internal/modules/mentoring/adapters/postgres"
+	mentoringapp "github.com/3laa-812/nex/backend/internal/modules/mentoring/app"
+	mentoringdomain "github.com/3laa-812/nex/backend/internal/modules/mentoring/domain"
 	missionhttp "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/http"
 	missionpg "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/postgres"
 	missionapp "github.com/3laa-812/nex/backend/internal/modules/mission/app"
 	missiondomain "github.com/3laa-812/nex/backend/internal/modules/mission/domain"
+	roomshttp "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/http"
+	roomspg "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/postgres"
+	roomsapp "github.com/3laa-812/nex/backend/internal/modules/rooms/app"
 	simhttp "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/http"
 	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
 	simapp "github.com/3laa-812/nex/backend/internal/modules/sim/app"
+	verifyhttp "github.com/3laa-812/nex/backend/internal/modules/verify/adapters/http"
+	verifypg "github.com/3laa-812/nex/backend/internal/modules/verify/adapters/postgres"
+	verifyapp "github.com/3laa-812/nex/backend/internal/modules/verify/app"
+	verifydomain "github.com/3laa-812/nex/backend/internal/modules/verify/domain"
 	"github.com/3laa-812/nex/backend/internal/platform/api"
 	apigen "github.com/3laa-812/nex/backend/internal/platform/api/gen"
 	"github.com/3laa-812/nex/backend/internal/platform/apperr"
@@ -180,11 +196,12 @@ func run() error {
 
 	learningStore := learningpg.New()
 	learningSvc := learningapp.New(learningapp.Deps{
-		Tx:       txRunner,
-		Store:    learningStore.Progress,
-		Clock:    clock.System{},
-		Roadmaps: learningRoadmapReader{svc: catalogSvc},
-		Roles:    learningRoleReader{svc: catalogSvc},
+		Tx:         txRunner,
+		Store:      learningStore.Progress,
+		Clock:      clock.System{},
+		Roadmaps:   learningRoadmapReader{svc: catalogSvc},
+		Roles:      learningRoleReader{svc: catalogSvc},
+		RoleLister: learningRoleLister{svc: catalogSvc},
 	})
 	learningHandler := learninghttp.New(log, learningSvc)
 
@@ -208,7 +225,51 @@ func run() error {
 	})
 	missionHandler := missionhttp.New(log, missionSvc)
 
+	mentoringStore := mentoringpg.NewStore(pool)
+	mentoringMentors := mentoringMentorDirectory{svc: idSvc}
+	mentoringMeetings := mentoringMeetingProvider{}
+	mentoringDiscovery := mentoringDiscoveryProvider{}
+	mentoringTx := db.NewRunner(pool)
+	mentoringSvc := mentoringapp.NewService(mentoringStore, mentoringMentors, mentoringMeetings, mentoringDiscovery, mentoringTx)
+	mentoringSvc.SetBriefSources(mentoringapp.BriefSources{
+		Learning: mentoringLearningBrief{svc: learningSvc},
+		Sim:      mentoringSimBrief{svc: simSvc},
+		Catalog:  mentoringCatalogBrief{svc: catalogSvc},
+	})
+	mentoringHandler := mentoringhttp.New(log, mentoringSvc)
+	learningSvc.SetMentoring(learningMentoringAdapter{svc: mentoringSvc})
+
+	roomsStore := roomspg.NewStore(pool)
+	var roomsTickets roomsapp.TicketIssuer
+	if ticketIssuer != nil {
+		roomsTickets = roomTicketIssuer{issuer: ticketIssuer}
+	}
+	roomsSvc := roomsapp.NewService(roomsapp.Deps{Tx: txRunner, Repo: roomsStore, Tickets: roomsTickets})
+	roomsHandler := roomshttp.New(log, roomsSvc)
+
+	// Verify: reviewer settings, capacity and assignment. The mission adapter
+	// below reads the review-facing submission facts through the mission app
+	// API, never its schema.
+	verifyStore := verifypg.NewStore(pool)
+	// Evidence: append-only ledger, confidence projection and the public proof
+	// profile. The identity and catalog adapters below resolve handles and
+	// skill names without the evidence module querying their schemas.
+	evidenceStore := evidencepg.NewStore(pool)
+	evidenceSvc := evidenceapp.NewService(evidenceapp.Options{
+		Tx:         txRunner,
+		Repo:       evidenceStore,
+		Peers:      evidenceStore,
+		Confidence: evidenceStore,
+		Identity:   evidenceIdentityReader{svc: idSvc},
+		Skills:     evidenceSkillReader{svc: catalogSvc},
+		Events:     evidencepg.NewEventAppender(),
+		Clock:      clock.System{},
+		IDs:        ids.V7{},
+	})
+	evidenceHandler := evidencehttp.New(log, evidenceSvc)
+
 	var mediaHandler *mediaplatform.Handler
+	var snapshotLinks verifyapp.SnapshotLinker
 	if cfg.S3Endpoint != "" {
 		mediaStore, err := mediaplatform.NewStore(mediaplatform.StoreConfig{
 			Endpoint:   cfg.S3Endpoint,
@@ -221,6 +282,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
+		snapshotLinks = verifySnapshotLinker{store: mediaStore}
 		mediaJobs, err := jobs.NewClient(pool, events.NewRegistry(), txRunner, log, jobs.Config{
 			Queues: map[string]int{jobs.QueueBulk: 1},
 		})
@@ -233,6 +295,21 @@ func run() error {
 		log.Warn("media: NEX_S3_ENDPOINT is empty, upload routes are disabled")
 	}
 
+	verifySvc := verifyapp.New(verifyapp.Deps{
+		Tx:            txRunner,
+		Store:         verifyStore,
+		Events:        verifypg.NewEventAppender(),
+		Mission:       verifyMissionDirectory{svc: missionSvc},
+		ReviewMission: verifyMissionDirectory{svc: missionSvc},
+		Rubrics:       verifyRubricReader{svc: catalogSvc},
+		Evidence:      verifyEvidenceRecorder{svc: evidenceSvc},
+		Peers:         verifyPeerDirectory{svc: evidenceSvc},
+		Snapshots:     snapshotLinks,
+		Clock:         clock.System{},
+		IDs:           ids.V7{},
+	})
+	verifyHandler := verifyhttp.New(log, verifySvc)
+
 	ready := &httpx.Readiness{}
 	deps := map[string]httpx.Pinger{"postgres": pool}
 	if redisClient != nil {
@@ -243,12 +320,12 @@ func run() error {
 	idemStore := idempotency.NewStore(pool, 0)
 	return procrun.Notify(log, ready, cfg.ShutdownTimeout, func(ctx context.Context) error {
 		_ = flagManager.Start(ctx)
-		srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler, catalogHandler, learningHandler, simHandler, missionHandler, mediaHandler, idemStore))
+		srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler, catalogHandler, learningHandler, simHandler, missionHandler, evidenceHandler, verifyHandler, mentoringHandler, roomsHandler, mediaHandler, idemStore))
 		return httpx.Serve(ctx, log, srv, ready, cfg.ShutdownTimeout)
 	})
 }
 
-func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler, catalogHandler *cataloghttp.Handler, learningHandler *learninghttp.Handler, simHandler *simhttp.Handler, missionHandler *missionhttp.Handler, mediaHandler *mediaplatform.Handler, idem *idempotency.Store) http.Handler {
+func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler, catalogHandler *cataloghttp.Handler, learningHandler *learninghttp.Handler, simHandler *simhttp.Handler, missionHandler *missionhttp.Handler, evidenceHandler *evidencehttp.Handler, verifyHandler *verifyhttp.Handler, mentoringHandler *mentoringhttp.Handler, roomsHandler *roomshttp.Handler, mediaHandler *mediaplatform.Handler, idem *idempotency.Store) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(httpx.Recoverer(log))
@@ -270,6 +347,7 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 	// CMS adds a role gate, and its two create routes add idempotent replay.
 	authMW := auth.Middleware(verifier)
 	adminMW := auth.RequireRoles("admin")
+	reviewerMW := auth.RequireRoles("reviewer")
 	var idemMW func(http.Handler) http.Handler
 	if idem != nil {
 		idemMW = idempotency.Middleware(idem, log)
@@ -281,6 +359,16 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 				return
 			}
 			authMW(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if isReviewerOnly(r) {
+					reviewerMW(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						if idemMW != nil && isIdempotentWrite(r) {
+							idemMW(next).ServeHTTP(w, r)
+							return
+						}
+						next.ServeHTTP(w, r)
+					})).ServeHTTP(w, r)
+					return
+				}
 				if !strings.HasPrefix(r.URL.Path, "/v1/admin/") {
 					if idemMW != nil && isIdempotentWrite(r) {
 						idemMW(next).ServeHTTP(w, r)
@@ -308,6 +396,10 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 	srv.SetLearning(learningHandler)
 	srv.SetSim(simHandler)
 	srv.SetMission(missionHandler)
+	srv.SetEvidence(evidenceHandler)
+	srv.SetVerify(verifyHandler)
+	srv.SetMentoring(mentoringHandler)
+	srv.SetRooms(roomsHandler)
 	if mediaHandler != nil {
 		srv.SetUploads(mediaHandler)
 	}
@@ -317,6 +409,28 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 		httpx.WriteProblem(w, req, httpx.ProblemNotFound)
 	})
 	return r
+}
+
+// isReviewerOnly reports the routes that require the reviewer role.
+func isReviewerOnly(r *http.Request) bool {
+	if r.Method == http.MethodPut && r.URL.Path == "/v1/me/reviewer-settings" {
+		return true
+	}
+	if r.Method == http.MethodPost && isSubmissionReviewPath(r.URL.Path) {
+		return true
+	}
+	if r.Method == http.MethodGet && r.URL.Path == "/v1/reviewer/queue" {
+		return true
+	}
+	return r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/reviewer/assignments/")
+}
+
+func isSubmissionReviewPath(path string) bool {
+	if !strings.HasPrefix(path, "/v1/submissions/") || !strings.HasSuffix(path, "/reviews") {
+		return false
+	}
+	middle := strings.TrimSuffix(strings.TrimPrefix(path, "/v1/submissions/"), "/reviews")
+	return middle != "" && !strings.Contains(middle, "/")
 }
 
 // isIdempotentWrite reports the mission, submission and upload writes that
@@ -329,6 +443,12 @@ func isIdempotentWrite(r *http.Request) bool {
 		return true
 	}
 	if r.URL.Path == "/v1/submissions" {
+		return true
+	}
+	if r.URL.Path == "/v1/bookings" {
+		return true
+	}
+	if isSubmissionReviewPath(r.URL.Path) {
 		return true
 	}
 	if strings.HasSuffix(r.URL.Path, "/process-log") {
@@ -373,6 +493,214 @@ func (m submissionMedia) Link(ctx context.Context, tx db.Tx, submissionID, owner
 	return total, nil
 }
 
+// verifyMissionDirectory adapts the mission service to verify's directory
+// port. All calls share the caller's transaction where the consumer or sweep
+// passes one.
+type verifyMissionDirectory struct{ svc *missionapp.Service }
+
+func (d verifyMissionDirectory) TeamMembers(ctx context.Context, tx db.Tx, teamID uuid.UUID) ([]uuid.UUID, error) {
+	return d.svc.TeamMemberIDs(ctx, tx, teamID)
+}
+
+func (d verifyMissionDirectory) PreviousSubmissionIDs(ctx context.Context, tx db.Tx, missionID, studentID, excludeID uuid.UUID) ([]uuid.UUID, error) {
+	return d.svc.PreviousSubmissionIDs(ctx, tx, missionID, studentID, excludeID)
+}
+
+func (d verifyMissionDirectory) AwaitingReview(ctx context.Context, tx db.Tx, limit int) ([]verifyapp.SubmissionInfo, error) {
+	items, err := d.svc.AwaitingReview(ctx, tx, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]verifyapp.SubmissionInfo, 0, len(items))
+	for _, it := range items {
+		out = append(out, toVerifySubmissionInfo(it))
+	}
+	return out, nil
+}
+
+func (d verifyMissionDirectory) MarkInReview(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error) {
+	return d.svc.MarkInReview(ctx, tx, id)
+}
+
+func (d verifyMissionDirectory) ResetToSubmitted(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error) {
+	return d.svc.ResetToSubmitted(ctx, tx, id)
+}
+
+func (d verifyMissionDirectory) ReviewContext(ctx context.Context, tx db.Tx, submissionID uuid.UUID) (verifydomain.ReviewContext, error) {
+	rc, err := d.svc.ReviewContext(ctx, tx, submissionID)
+	if err != nil {
+		if errors.Is(err, missiondomain.ErrSubmissionNotFound) {
+			return verifydomain.ReviewContext{}, verifydomain.ErrSubmissionNotFound
+		}
+		return verifydomain.ReviewContext{}, err
+	}
+	return verifydomain.ReviewContext{
+		SubmissionID: rc.SubmissionID,
+		MissionID:    rc.MissionID,
+		MissionTitle: rc.MissionTitle,
+		StudentID:    rc.StudentID,
+		TeamID:       rc.TeamID,
+		Attempt:      rc.Attempt,
+		State:        string(rc.State),
+		Summary:      rc.Summary,
+		RepoURL:      rc.RepoURL,
+		CommitSHA:    rc.CommitSHA,
+		SnapshotKey:  rc.SnapshotKey,
+		SubmittedAt:  rc.SubmittedAt,
+		RubricID:     rc.RubricID,
+		Difficulty:   rc.Difficulty,
+		SkillIDs:     rc.SkillIDs,
+		Contributors: rc.Contributors,
+	}, nil
+}
+
+func (d verifyMissionDirectory) ReviewArtifacts(ctx context.Context, tx db.Tx, submissionID uuid.UUID) ([]verifydomain.Artifact, error) {
+	items, err := d.svc.ReviewArtifacts(ctx, tx, submissionID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]verifydomain.Artifact, 0, len(items))
+	for _, it := range items {
+		out = append(out, verifydomain.Artifact{MediaID: it.MediaID, DeliverableKey: it.DeliverableKey})
+	}
+	return out, nil
+}
+
+func (d verifyMissionDirectory) ReviewProcessLog(ctx context.Context, tx db.Tx, submissionID uuid.UUID, limit int) ([]verifydomain.ProcessLogEntry, error) {
+	items, err := d.svc.ReviewProcessLog(ctx, tx, submissionID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]verifydomain.ProcessLogEntry, 0, len(items))
+	for _, it := range items {
+		out = append(out, verifydomain.ProcessLogEntry{
+			ID:           it.ID,
+			SubmissionID: it.SubmissionID,
+			AuthorID:     it.AuthorID,
+			ClientID:     it.ClientID,
+			Kind:         string(it.Kind),
+			Text:         it.Body.Text,
+			CreatedAt:    it.CreatedAt,
+		})
+	}
+	return out, nil
+}
+
+func (d verifyMissionDirectory) MarkReviewed(ctx context.Context, tx db.Tx, submissionID uuid.UUID, state string) (bool, error) {
+	return d.svc.MarkReviewed(ctx, tx, submissionID, state)
+}
+
+// verifySnapshotLinker signs temporary GET URLs for stored snapshots.
+type verifySnapshotLinker struct{ store *mediaplatform.Store }
+
+func (l verifySnapshotLinker) SnapshotURL(_ context.Context, key string) (string, time.Time, error) {
+	p, err := l.store.PresignGet(key, 0)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return p.URL, p.ExpiresAt, nil
+}
+
+// verifyRubricReader adapts the catalog rubric read to verify's port.
+type verifyRubricReader struct{ svc *catalogapp.Service }
+
+func (r verifyRubricReader) GetRubric(ctx context.Context, id uuid.UUID) (verifydomain.Rubric, error) {
+	rubric, err := r.svc.GetRubric(ctx, id)
+	if err != nil {
+		if errors.Is(err, catalogdomain.ErrRubricNotFound) {
+			return verifydomain.Rubric{}, verifydomain.ErrRubricNotFound
+		}
+		return verifydomain.Rubric{}, err
+	}
+	criteria := make([]verifydomain.RubricCriterion, 0, len(rubric.Criteria))
+	for _, c := range rubric.Criteria {
+		levels := make([]verifydomain.RubricLevel, 0, len(c.Levels))
+		for _, l := range c.Levels {
+			levels = append(levels, verifydomain.RubricLevel{
+				Score:       l.Score,
+				Description: map[string]string{"ar": l.Description.AR, "en": l.Description.EN},
+			})
+		}
+		criteria = append(criteria, verifydomain.RubricCriterion{
+			Key:     c.Key,
+			Label:   map[string]string{"ar": c.Label.AR, "en": c.Label.EN},
+			SkillID: c.SkillID,
+			Weight:  c.Weight,
+			Levels:  levels,
+		})
+	}
+	return verifydomain.Rubric{
+		ID:       rubric.ID,
+		Slug:     rubric.Slug,
+		Version:  rubric.Version,
+		Title:    map[string]string{"ar": rubric.Title.AR, "en": rubric.Title.EN},
+		Status:   string(rubric.Status),
+		Criteria: criteria,
+	}, nil
+}
+
+// verifyPeerDirectory adapts verify's peer eligibility port to the evidence
+// ledger read.
+type verifyPeerDirectory struct{ svc *evidenceapp.Service }
+
+func (r verifyPeerDirectory) EligiblePeers(ctx context.Context, tx db.Tx, skillIDs []uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return r.svc.EligiblePeers(ctx, tx, skillIDs, limit)
+}
+
+// verifyEvidenceRecorder adapts verify's evidence port to evidence.Record.
+type verifyEvidenceRecorder struct{ svc *evidenceapp.Service }
+
+func (r verifyEvidenceRecorder) Record(ctx context.Context, tx db.Tx, in verifyapp.EvidenceInput) (uuid.UUID, error) {
+	item, err := r.svc.Record(ctx, tx, evidencedomain.RecordInput{
+		StudentID:    in.StudentID,
+		SkillID:      in.SkillID,
+		Kind:         evidencedomain.Kind(in.Kind),
+		ReviewID:     in.ReviewID,
+		SubmissionID: in.SubmissionID,
+		ReviewerID:   in.ReviewerID,
+		Level:        evidencedomain.Level(in.Level), // #nosec G115 -- verify validates and caps 1..4
+		OccurredAt:   in.OccurredAt,
+		Content:      in.Content,
+	}, nil)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return item.ID, nil
+}
+
+func toVerifySubmissionInfo(info missiondomain.SubmissionInfo) verifyapp.SubmissionInfo {
+	return verifyapp.SubmissionInfo{
+		ID:        info.ID,
+		MissionID: info.MissionID,
+		StudentID: info.StudentID,
+		TeamID:    info.TeamID,
+		Attempt:   info.Attempt,
+		SkillIDs:  info.SkillIDs,
+	}
+}
+
+// evidenceIdentityReader adapts the identity service to the evidence port.
+type evidenceIdentityReader struct{ svc *identityapp.Service }
+
+func (r evidenceIdentityReader) PublicUserByHandle(ctx context.Context, handle string) (identityapp.PublicUser, error) {
+	return r.svc.PublicUserByHandle(ctx, handle)
+}
+
+// evidenceSkillReader adapts the catalog service to the evidence port.
+type evidenceSkillReader struct{ svc *catalogapp.Service }
+
+func (r evidenceSkillReader) Skill(ctx context.Context, id uuid.UUID) (evidenceapp.SkillInfo, error) {
+	sk, err := r.svc.Skill(ctx, id)
+	if err != nil {
+		return evidenceapp.SkillInfo{}, err
+	}
+	name := sk.Name.AR
+	if name == "" {
+		name = sk.Name.EN
+	}
+	return evidenceapp.SkillInfo{ID: sk.ID, Name: name}, nil
+}
+
 // reviewerDirectory adapts the identity module's mentor profile read to the
 // catalog ReviewerDirectory port. A roadmap reviewer must be a mentor with an
 // approved (published) profile.
@@ -391,6 +719,157 @@ func (d reviewerDirectory) HasPublishedMentorProfile(ctx context.Context, userID
 	return view.Profile.Status == identitydomain.MentorApproved, nil
 }
 
+// mentoringMentorDirectory adapts identity to the mentoring MentorDirectory port.
+type mentoringMentorDirectory struct{ svc *identityapp.Service }
+
+func (d mentoringMentorDirectory) MentorProfile(ctx context.Context, userID uuid.UUID) (string, int, error) {
+	view, err := d.svc.GetMentorProfile(ctx, userID)
+	if err != nil {
+		return "", 0, err
+	}
+	return string(view.Profile.Status), view.Profile.MaxSessionsPerWeek, nil
+}
+
+// mentoringMeetingProvider is the local fake meeting link provider.
+type mentoringMeetingProvider struct{}
+
+func (mentoringMeetingProvider) CreateMeeting(_ context.Context, bookingID uuid.UUID) (string, error) {
+	return "https://meet.example.com/" + bookingID.String(), nil
+}
+
+// mentoringDiscoveryProvider is the search stub.
+type mentoringDiscoveryProvider struct{}
+
+func (mentoringDiscoveryProvider) Search(_ context.Context, _ string, _ int) ([]mentoringdomain.MentorCard, error) {
+	return []mentoringdomain.MentorCard{}, nil
+}
+
+// mentoringLearningBrief adapts learning progress and the latest gap report
+// to mentoring's brief port.
+type mentoringLearningBrief struct{ svc *learningapp.Service }
+
+func (a mentoringLearningBrief) Progress(ctx context.Context, userID uuid.UUID) ([]mentoringdomain.BriefProgressItem, []mentoringdomain.BriefTopicNote, error) {
+	rows, err := a.svc.ListProgress(ctx, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	progress := make([]mentoringdomain.BriefProgressItem, 0, len(rows))
+	notes := make([]mentoringdomain.BriefTopicNote, 0, len(rows))
+	for _, r := range rows {
+		if r.Status == learningdomain.TopicInProgress || r.Status == learningdomain.TopicDone {
+			progress = append(progress, mentoringdomain.BriefProgressItem{
+				RoadmapID: r.RoadmapID,
+				TopicID:   r.TopicID,
+				Status:    string(r.Status),
+				UpdatedAt: r.UpdatedAt,
+			})
+		}
+		if strings.TrimSpace(r.Note) != "" {
+			notes = append(notes, mentoringdomain.BriefTopicNote{
+				RoadmapID: r.RoadmapID,
+				TopicID:   r.TopicID,
+				Note:      r.Note,
+				UpdatedAt: r.UpdatedAt,
+			})
+		}
+	}
+	return progress, notes, nil
+}
+
+func (a mentoringLearningBrief) LatestGap(ctx context.Context, userID uuid.UUID) (*mentoringdomain.BriefGap, error) {
+	report, err := a.svc.LatestGapReport(ctx, userID)
+	if err != nil || report == nil {
+		return nil, err
+	}
+	out := &mentoringdomain.BriefGap{RoleID: report.RoleID, Items: make([]mentoringdomain.BriefGapItem, 0, len(report.Items))}
+	for _, it := range report.Items {
+		out.Items = append(out.Items, mentoringdomain.BriefGapItem{
+			SkillID:       it.SkillID,
+			RequiredLevel: it.RequiredLevel,
+			CurrentLevel:  it.CurrentLevel,
+			Gap:           it.Gap,
+		})
+	}
+	return out, nil
+}
+
+// mentoringSimBrief adapts the newest completed simulation run to the brief.
+type mentoringSimBrief struct{ svc *simapp.Service }
+
+func (a mentoringSimBrief) RecentSimulation(ctx context.Context, userID uuid.UUID) (*mentoringdomain.BriefSimulation, error) {
+	run, err := a.svc.RecentCompletedRun(ctx, userID)
+	if err != nil || run == nil || run.CompletedAt == nil {
+		return nil, err
+	}
+	return &mentoringdomain.BriefSimulation{
+		SimulationID: run.SimulationID,
+		Score:        run.Score,
+		CompletedAt:  run.CompletedAt.UTC(),
+	}, nil
+}
+
+// mentoringCatalogBrief resolves roadmap and role titles for the brief.
+type mentoringCatalogBrief struct{ svc *catalogapp.Service }
+
+func (a mentoringCatalogBrief) RoadmapTitle(ctx context.Context, roadmapID uuid.UUID) (string, error) {
+	rm, err := a.svc.Roadmap(ctx, roadmapID)
+	if err != nil {
+		return "", err
+	}
+	return rm.Title.Fallback(catalogdomain.LocaleAR), nil
+}
+
+func (a mentoringCatalogBrief) RoleTitle(ctx context.Context, roleID uuid.UUID) (string, error) {
+	role, err := a.svc.JobRole(ctx, roleID)
+	if err != nil {
+		return "", err
+	}
+	return role.Name.Fallback(catalogdomain.LocaleAR), nil
+}
+
+// learningMentoringAdapter adapts mentoring to the learning MentoringPort.
+type learningMentoringAdapter struct{ svc *mentoringapp.Service }
+
+func (a learningMentoringAdapter) UpcomingBookings(ctx context.Context, userID uuid.UUID, limit int) ([]learningdomain.MentoringSession, error) {
+	bs, err := a.svc.UpcomingBookings(ctx, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]learningdomain.MentoringSession, 0, len(bs))
+	for _, b := range bs {
+		out = append(out, learningdomain.MentoringSession{
+			ID:         b.ID,
+			MentorID:   b.MentorID,
+			StudentID:  b.StudentID,
+			Start:      b.Start,
+			End:        b.End,
+			Kind:       b.Kind,
+			State:      string(b.State),
+			MeetingURL: b.MeetingURL,
+		})
+	}
+	return out, nil
+}
+
+func (a learningMentoringAdapter) OpenActionItems(ctx context.Context, userID uuid.UUID, limit int) ([]learningdomain.MentoringActionItem, error) {
+	ais, err := a.svc.OpenActionItems(ctx, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]learningdomain.MentoringActionItem, 0, len(ais))
+	for _, a := range ais {
+		out = append(out, learningdomain.MentoringActionItem{
+			ID:        a.ID,
+			BookingID: a.BookingID,
+			Title:     a.Title,
+			State:     string(a.State),
+			DueAt:     a.DueAt,
+			CreatedAt: a.CreatedAt,
+		})
+	}
+	return out, nil
+}
+
 // redisPinger adapts the Redis client to httpx.Pinger for /readyz.
 type redisPinger struct{ client *redis.Client }
 
@@ -401,6 +880,18 @@ type flagResolver struct{ manager *flags.Manager }
 
 func (f flagResolver) Resolve(ctx context.Context, userID uuid.UUID, roles []string, locale string) map[string]bool {
 	return f.manager.Resolve(ctx, flags.Subject{UserID: userID.String(), Roles: roles, Locale: locale})
+}
+
+// roomTicketIssuer adapts the platform wsticket issuer to the rooms port.
+type roomTicketIssuer struct{ issuer *wsticket.Issuer }
+
+func (t roomTicketIssuer) IssueRoomTicket(ctx context.Context, userID, roomID uuid.UUID) (string, time.Time, error) {
+	room := roomID
+	ticket, err := t.issuer.Issue(ctx, wsticket.Claim{UserID: userID, RoomID: &room})
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return ticket.Value, ticket.ExpiresAt, nil
 }
 
 // ticketAdapter adapts the platform wsticket issuer to the identity port.
@@ -521,6 +1012,10 @@ func isPublicPath(p string) bool {
 	if rest, ok := strings.CutPrefix(p, "/v1/roadmaps/"); ok && rest != "" && !strings.Contains(rest, "/") {
 		return true
 	}
+	// Public proof profiles are public.
+	if rest, ok := strings.CutPrefix(p, "/v1/profiles/"); ok && rest != "" && !strings.Contains(rest, "/") {
+		return true
+	}
 	return false
 }
 
@@ -559,6 +1054,33 @@ func (r learningRoleReader) RequiredSkills(ctx context.Context, roleID uuid.UUID
 		out = append(out, learningdomain.RoleSkillRequirement{SkillID: rs.SkillID, RequiredLevel: rs.RequiredLevel})
 	}
 	return out, nil
+}
+
+// learningRoleLister lists every role for the learning.gap consumer.
+type learningRoleLister struct {
+	svc *catalogapp.Service
+}
+
+func (l learningRoleLister) AllRequirements(ctx context.Context) ([]learningdomain.RoleRequirements, error) {
+	var out []learningdomain.RoleRequirements
+	cursor := ""
+	for {
+		page, err := l.svc.JobRoles(ctx, catalogapp.PageQuery{Cursor: cursor, Limit: 100})
+		if err != nil {
+			return nil, err
+		}
+		for _, role := range page.Items {
+			reqs := make([]learningdomain.RoleSkillRequirement, 0, len(role.Skills))
+			for _, rs := range role.Skills {
+				reqs = append(reqs, learningdomain.RoleSkillRequirement{SkillID: rs.SkillID, RequiredLevel: rs.RequiredLevel})
+			}
+			out = append(out, learningdomain.RoleRequirements{RoleID: role.ID, Skills: reqs})
+		}
+		if page.NextCursor == nil {
+			return out, nil
+		}
+		cursor = *page.NextCursor
+	}
 }
 
 // simSkillReader adapts learning skill state to sim's port.

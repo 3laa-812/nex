@@ -10,19 +10,31 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
 	catalogjobs "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/jobs"
 	catalogpg "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/postgres"
+	catalogapp "github.com/3laa-812/nex/backend/internal/modules/catalog/app"
 	evidencejobs "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/jobs"
 	evidencepg "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/postgres"
 	evidenceapp "github.com/3laa-812/nex/backend/internal/modules/evidence/app"
+	learningjobs "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/jobs"
+	learningpg "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/postgres"
+	learningapp "github.com/3laa-812/nex/backend/internal/modules/learning/app"
+	learningdomain "github.com/3laa-812/nex/backend/internal/modules/learning/domain"
+	mentoringjobs "github.com/3laa-812/nex/backend/internal/modules/mentoring/adapters/jobs"
+	mentoringpg "github.com/3laa-812/nex/backend/internal/modules/mentoring/adapters/postgres"
 	missionjobs "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/jobs"
 	missionpg "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/postgres"
 	"github.com/3laa-812/nex/backend/internal/modules/mission/adapters/repofetch"
 	missionapp "github.com/3laa-812/nex/backend/internal/modules/mission/app"
+	missiondomain "github.com/3laa-812/nex/backend/internal/modules/mission/domain"
 	simjobs "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/jobs"
 	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
+	verifyjobs "github.com/3laa-812/nex/backend/internal/modules/verify/adapters/jobs"
+	verifypg "github.com/3laa-812/nex/backend/internal/modules/verify/adapters/postgres"
+	verifyapp "github.com/3laa-812/nex/backend/internal/modules/verify/app"
 	"github.com/3laa-812/nex/backend/internal/platform/clock"
 	"github.com/3laa-812/nex/backend/internal/platform/config"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
@@ -109,10 +121,47 @@ func run() error {
 	evidenceSvc := evidenceapp.NewService(evidenceapp.Options{
 		Tx:         runner,
 		Repo:       evidenceStore,
+		Peers:      evidenceStore,
 		Confidence: evidenceStore,
 		Clock:      clock.System{},
 		IDs:        ids.V7{},
 	})
+
+	// The learning consumers turn confidence updates into local skill state
+	// and rebuild gap report projections from the catalog role requirements.
+	catalogSvc := catalogapp.New(catalogapp.Deps{
+		Tx:       runner,
+		Tracks:   catalogStore.Tracks,
+		Skills:   catalogStore.Skills,
+		Roles:    catalogStore.Roles,
+		Roadmaps: catalogStore.Roadmaps,
+	})
+	learningStore := learningpg.New()
+	learningSvc := learningapp.New(learningapp.Deps{
+		Tx:         runner,
+		Store:      learningStore.Progress,
+		Clock:      clock.System{},
+		Roadmaps:   workerRoadmapReader{svc: catalogSvc},
+		Roles:      workerRoleReader{svc: catalogSvc},
+		RoleLister: workerRoleLister{svc: catalogSvc},
+	})
+
+	// The verify consumer assigns a reviewer to every new submission; the
+	// mission directory port reads submission facts through the mission app.
+	missionSvc := missionapp.NewService(missionStore, missionapp.Options{Submissions: missionStore})
+	verifyStore := verifypg.NewStore(pool)
+	verifySvc := verifyapp.New(verifyapp.Deps{
+		Tx:      runner,
+		Store:   verifyStore,
+		Events:  verifypg.NewEventAppender(),
+		Mission: workerVerifyMissionDirectory{svc: missionSvc},
+		Peers:   workerVerifyPeerDirectory{svc: evidenceSvc},
+		Clock:   clock.System{},
+		IDs:     ids.V7{},
+	})
+
+	mentoringStore := mentoringpg.NewStore(pool)
+	mentoringJobs := workerMentoringJobs{store: mentoringStore}
 
 	register := func(w *river.Workers) {
 		river.AddWorker(w, catalogjobs.NewReviewExpiry(runner, catalogStore.Roadmaps, log.With("job", catalogjobs.ReviewExpiryKind)))
@@ -120,6 +169,10 @@ func run() error {
 		river.AddWorker(w, simjobs.NewAbandonStale(simStore, 24*time.Hour, log.With("job", simjobs.AbandonStaleKind)))
 		river.AddWorker(w, evidencejobs.NewConfidenceRebuildWorker(evidenceSvc))
 		river.AddWorker(w, evidencejobs.NewConfidenceDecayWorker(evidenceStore, evidenceSvc.RecomputeConfidence, runner, log.With("job", evidencejobs.ConfidenceDecayKind)))
+		river.AddWorker(w, verifyjobs.NewSweepWorker(verifySvc, log.With("job", verifyjobs.SweepKind)))
+		river.AddWorker(w, verifyjobs.NewCapacityRolloverWorker(verifySvc, log.With("job", verifyjobs.CapacityRolloverKind)))
+		river.AddWorker(w, mentoringjobs.NewFlipExpiredHoldsWorker(mentoringJobs, log.With("job", mentoringjobs.FlipExpiredHoldsKind)))
+		river.AddWorker(w, mentoringjobs.NewSweepNoShowWorker(mentoringJobs, 15*time.Minute, log.With("job", mentoringjobs.SweepNoShowKind)))
 		if store != nil {
 			// The repository snapshot lands in the same bucket as the uploads.
 			snapshots := missionapp.NewService(missionStore, missionapp.Options{
@@ -142,6 +195,7 @@ func run() error {
 			} else {
 				plog.Warn("media: NEX_CLAMAV_ADDR is empty, upload scans are skipped")
 			}
+			proc.WithImageProcessor(media.NewImageProcessor(repo, store))
 			river.AddWorker(w, proc)
 			river.AddWorker(w, media.NewSweeper(repo, store, plog))
 		}
@@ -171,6 +225,14 @@ func run() error {
 	// function of the ledger, so no job is enqueued.
 	if err := evidencejobs.Subscribe(registry, evidenceSvc); err != nil {
 		return fmt.Errorf("worker: evidence confidence consumer: %w", err)
+	}
+
+	if err := learningjobs.Subscribe(registry, learningSvc); err != nil {
+		return fmt.Errorf("worker: learning consumers: %w", err)
+	}
+
+	if err := verifyjobs.Subscribe(registry, verifySvc); err != nil {
+		return fmt.Errorf("worker: verify assignment consumer: %w", err)
 	}
 
 	if err := jobs.AddPeriodic(client, periodicJobs(store != nil)); err != nil {
@@ -237,6 +299,25 @@ func periodicJobs(withMedia bool) []*river.PeriodicJob {
 		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
 			return evidencejobs.ConfidenceDecayArgs{}, bulk()
 		}, &river.PeriodicJobOpts{ID: evidencejobs.ConfidenceDecayKind}),
+		// verify.assign.sweep retries unassigned submissions and expires
+		// overdue assignments every 5 minutes.
+		river.NewPeriodicJob(river.PeriodicInterval(5*time.Minute), func() (river.JobArgs, *river.InsertOpts) {
+			return verifyjobs.SweepArgs{}, &river.InsertOpts{Queue: jobs.QueueDefault}
+		}, &river.PeriodicJobOpts{ID: verifyjobs.SweepKind, RunOnStart: true}),
+		// verify.capacity.rollover creates the weekly capacity rows. River's
+		// simple schedule has no wall-clock time, so it runs weekly from the
+		// leader's start (and on start to fill the current week).
+		river.NewPeriodicJob(river.PeriodicInterval(7*24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return verifyjobs.CapacityRolloverArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: verifyjobs.CapacityRolloverKind, RunOnStart: true}),
+		// mentoring.holds.expiry flips expired held bookings.
+		river.NewPeriodicJob(river.PeriodicInterval(5*time.Minute), func() (river.JobArgs, *river.InsertOpts) {
+			return mentoringjobs.FlipExpiredHoldsArgs{}, &river.InsertOpts{Queue: jobs.QueueDefault}
+		}, &river.PeriodicJobOpts{ID: mentoringjobs.FlipExpiredHoldsKind, RunOnStart: true}),
+		// mentoring.noshow.sweep marks no-shows past the grace window.
+		river.NewPeriodicJob(river.PeriodicInterval(5*time.Minute), func() (river.JobArgs, *river.InsertOpts) {
+			return mentoringjobs.SweepNoShowArgs{}, &river.InsertOpts{Queue: jobs.QueueDefault}
+		}, &river.PeriodicJobOpts{ID: mentoringjobs.SweepNoShowKind, RunOnStart: true}),
 	}
 	if withMedia {
 		out = append(out, river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) {
@@ -244,4 +325,125 @@ func periodicJobs(withMedia bool) []*river.PeriodicJob {
 		}, &river.PeriodicJobOpts{ID: media.SweepJobKind}))
 	}
 	return out
+}
+
+// workerMentoringJobs runs the scheduled mentoring jobs straight from the
+// store; the worker needs no meeting, discovery or mentor-directory ports.
+type workerMentoringJobs struct{ store *mentoringpg.Store }
+
+func (j workerMentoringJobs) FlipExpiredHolds(ctx context.Context) error {
+	return j.store.FlipExpiredHolds(ctx, nil)
+}
+
+func (j workerMentoringJobs) SweepNoShow(ctx context.Context, cutoff time.Time) error {
+	return j.store.SweepNoShow(ctx, cutoff)
+}
+
+// workerVerifyPeerDirectory adapts verify's peer eligibility port to the
+// evidence ledger read.
+type workerVerifyPeerDirectory struct{ svc *evidenceapp.Service }
+
+func (r workerVerifyPeerDirectory) EligiblePeers(ctx context.Context, tx db.Tx, skillIDs []uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return r.svc.EligiblePeers(ctx, tx, skillIDs, limit)
+}
+
+// workerVerifyMissionDirectory adapts the mission service to verify's
+// directory port for the assignment consumer and sweep.
+type workerVerifyMissionDirectory struct{ svc *missionapp.Service }
+
+func (d workerVerifyMissionDirectory) TeamMembers(ctx context.Context, tx db.Tx, teamID uuid.UUID) ([]uuid.UUID, error) {
+	return d.svc.TeamMemberIDs(ctx, tx, teamID)
+}
+
+func (d workerVerifyMissionDirectory) PreviousSubmissionIDs(ctx context.Context, tx db.Tx, missionID, studentID, excludeID uuid.UUID) ([]uuid.UUID, error) {
+	return d.svc.PreviousSubmissionIDs(ctx, tx, missionID, studentID, excludeID)
+}
+
+func (d workerVerifyMissionDirectory) AwaitingReview(ctx context.Context, tx db.Tx, limit int) ([]verifyapp.SubmissionInfo, error) {
+	items, err := d.svc.AwaitingReview(ctx, tx, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]verifyapp.SubmissionInfo, 0, len(items))
+	for _, it := range items {
+		out = append(out, toVerifyInfo(it))
+	}
+	return out, nil
+}
+
+func (d workerVerifyMissionDirectory) MarkInReview(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error) {
+	return d.svc.MarkInReview(ctx, tx, id)
+}
+
+func (d workerVerifyMissionDirectory) ResetToSubmitted(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error) {
+	return d.svc.ResetToSubmitted(ctx, tx, id)
+}
+
+func toVerifyInfo(info missiondomain.SubmissionInfo) verifyapp.SubmissionInfo {
+	return verifyapp.SubmissionInfo{
+		ID:        info.ID,
+		MissionID: info.MissionID,
+		StudentID: info.StudentID,
+		TeamID:    info.TeamID,
+		Attempt:   info.Attempt,
+		SkillIDs:  info.SkillIDs,
+	}
+}
+
+// workerRoadmapReader adapts catalog published snapshots to learning's port.
+type workerRoadmapReader struct{ svc *catalogapp.Service }
+
+func (r workerRoadmapReader) TopicSkillIDs(ctx context.Context, roadmapID, topicID uuid.UUID) ([]uuid.UUID, error) {
+	snap, err := r.svc.Roadmap(ctx, roadmapID)
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range snap.Stages {
+		for _, t := range st.Topics {
+			if t.ID == topicID {
+				return t.SkillIDs, nil
+			}
+		}
+	}
+	return nil, nil
+}
+
+// workerRoleReader reads one role's required skills for gap reports.
+type workerRoleReader struct{ svc *catalogapp.Service }
+
+func (r workerRoleReader) RequiredSkills(ctx context.Context, roleID uuid.UUID) ([]learningdomain.RoleSkillRequirement, error) {
+	role, err := r.svc.JobRole(ctx, roleID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]learningdomain.RoleSkillRequirement, 0, len(role.Skills))
+	for _, rs := range role.Skills {
+		out = append(out, learningdomain.RoleSkillRequirement{SkillID: rs.SkillID, RequiredLevel: rs.RequiredLevel})
+	}
+	return out, nil
+}
+
+// workerRoleLister lists every role for the learning.gap consumer.
+type workerRoleLister struct{ svc *catalogapp.Service }
+
+func (l workerRoleLister) AllRequirements(ctx context.Context) ([]learningdomain.RoleRequirements, error) {
+	var out []learningdomain.RoleRequirements
+	cursor := ""
+	for {
+		page, err := l.svc.JobRoles(ctx, catalogapp.PageQuery{Cursor: cursor, Limit: 100})
+		if err != nil {
+			return nil, err
+		}
+		for _, role := range page.Items {
+			reqs := make([]learningdomain.RoleSkillRequirement, 0, len(role.Skills))
+			for _, rs := range role.Skills {
+				reqs = append(reqs, learningdomain.RoleSkillRequirement{SkillID: rs.SkillID, RequiredLevel: rs.RequiredLevel})
+			}
+			out = append(out, learningdomain.RoleRequirements{RoleID: role.ID, Skills: reqs})
+		}
+		if page.NextCursor == nil {
+			return out, nil
+		}
+		cursor = *page.NextCursor
+	}
 }

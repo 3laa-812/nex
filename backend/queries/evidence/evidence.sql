@@ -58,6 +58,37 @@ SELECT student_id, skill_id, level, confidence, reasons, computed_at
 FROM evidence.skill_confidence
 WHERE student_id = sqlc.arg('student_id');
 
+-- name: GetProfileSettings :one
+-- One student's visibility preference. Missing means private.
+SELECT student_id, visibility, hidden_skill_ids, updated_at
+FROM evidence.profile_settings
+WHERE student_id = sqlc.arg('student_id');
+
+-- name: UpsertProfileSettings :one
+-- Replaces the visibility preference and the hidden skill list.
+INSERT INTO evidence.profile_settings (student_id, visibility, hidden_skill_ids)
+VALUES (
+  sqlc.arg('student_id'), sqlc.arg('visibility'), sqlc.arg('hidden_skill_ids')
+)
+ON CONFLICT (student_id) DO UPDATE SET
+  visibility       = EXCLUDED.visibility,
+  hidden_skill_ids = EXCLUDED.hidden_skill_ids
+RETURNING student_id, visibility, hidden_skill_ids, updated_at;
+
+-- name: ListEligiblePeers :many
+-- Students with a verified evidence item at level 2 or more in any mission
+-- skill (any skill when the mission declares none), newest evidence first.
+SELECT student_id
+FROM evidence.evidence_items
+WHERE level >= 2
+  AND (
+    cardinality(sqlc.arg('skill_ids')::uuid[]) = 0
+    OR skill_id = ANY(sqlc.arg('skill_ids')::uuid[])
+  )
+GROUP BY student_id
+ORDER BY MAX(occurred_at) DESC, student_id
+LIMIT sqlc.arg('page_limit');
+
 -- name: ListStudentsWithEvidence :many
 -- Keyset over (student_id) of the distinct students holding evidence, for
 -- the nightly decay job and the admin rebuild. Passing a nil uuid for

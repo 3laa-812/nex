@@ -19,6 +19,12 @@ type Repository interface {
 	InsertItem(ctx context.Context, tx db.Tx, item domain.Item) (domain.Item, error)
 }
 
+// PeerReader answers peer-review eligibility questions from the evidence
+// ledger. The postgres adapter implements it.
+type PeerReader interface {
+	EligiblePeers(ctx context.Context, tx db.Tx, skillIDs []uuid.UUID, limit int) ([]uuid.UUID, error)
+}
+
 // EventAppender appends a domain event inside the caller's transaction.
 type EventAppender interface {
 	Append(ctx context.Context, tx db.Tx, e Event) error
@@ -51,7 +57,10 @@ type IDGenerator interface {
 type Options struct {
 	Tx         db.TxRunner
 	Repo       Repository
+	Peers      PeerReader
 	Confidence ConfidenceRepository
+	Identity   IdentityReader
+	Skills     SkillReader
 	Events     EventAppender
 	Clock      Clock
 	IDs        IDGenerator
@@ -79,6 +88,19 @@ func (s *Service) newID() uuid.UUID {
 		return s.opts.IDs.New()
 	}
 	return uuid.New()
+}
+
+// EligiblePeers returns users with a verified evidence item at level 2 or
+// more in any of the given skills (any skill when none are given). It is the
+// verify module's peer-review eligibility port.
+func (s *Service) EligiblePeers(ctx context.Context, tx db.Tx, skillIDs []uuid.UUID, limit int) ([]uuid.UUID, error) {
+	if s.opts.Peers == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "internal_error", "evidence peers are not configured", nil)
+	}
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	return s.opts.Peers.EligiblePeers(ctx, tx, skillIDs, limit)
 }
 
 // Translate maps domain errors to transport errors.

@@ -38,16 +38,17 @@ const (
 
 // Object is one row of platform.media_objects.
 type Object struct {
-	ID          uuid.UUID
-	OwnerID     uuid.UUID
-	Kind        Kind
-	ObjectKey   string
-	ContentType string
-	SizeBytes   int64
-	State       State
-	ScanState   ScanState
-	CreatedAt   time.Time
-	AvailableAt *time.Time
+	ID           uuid.UUID
+	OwnerID      uuid.UUID
+	Kind         Kind
+	ObjectKey    string
+	ContentType  string
+	SizeBytes    int64
+	State        State
+	ScanState    ScanState
+	ThumbnailKey *string
+	CreatedAt    time.Time
+	AvailableAt  *time.Time
 }
 
 // CreateInput is a new upload the API registered before presigning it.
@@ -194,6 +195,30 @@ func (r *Repository) MarkAvailable(ctx context.Context, id uuid.UUID, scan ScanS
 	return n > 0, nil
 }
 
+// UpdateSizeBytes corrects the stored size after the processing job re-encodes
+// an object (metadata strip). It is safe to call on any state.
+func (r *Repository) UpdateSizeBytes(ctx context.Context, id uuid.UUID, size int64) error {
+	if err := platformdb.New(r.pool).UpdateMediaSizeBytes(ctx, platformdb.UpdateMediaSizeBytesParams{
+		ID:        id,
+		SizeBytes: size,
+	}); err != nil {
+		return fmt.Errorf("media: update size %s: %w", id, err)
+	}
+	return nil
+}
+
+// SetThumbnail records the key of the thumbnail written next to the original
+// object. It is safe to call on any state.
+func (r *Repository) SetThumbnail(ctx context.Context, id uuid.UUID, key string) error {
+	if err := platformdb.New(r.pool).SetMediaThumbnail(ctx, platformdb.SetMediaThumbnailParams{
+		ID:           id,
+		ThumbnailKey: &key,
+	}); err != nil {
+		return fmt.Errorf("media: set thumbnail %s: %w", id, err)
+	}
+	return nil
+}
+
 // MarkRejected rejects a pending row and reports whether it changed.
 func (r *Repository) MarkRejected(ctx context.Context, id uuid.UUID, scan ScanState) (bool, error) {
 	n, err := platformdb.New(r.pool).MarkMediaRejected(ctx, platformdb.MarkMediaRejectedParams{ID: id, ScanState: string(scan)})
@@ -235,15 +260,16 @@ func (r *Repository) ListPendingBefore(ctx context.Context, before time.Time, li
 
 func fromRow(row platformdb.PlatformMediaObject) Object {
 	o := Object{
-		ID:          row.ID,
-		OwnerID:     row.OwnerID,
-		Kind:        Kind(row.Kind),
-		ObjectKey:   row.ObjectKey,
-		ContentType: row.ContentType,
-		SizeBytes:   row.SizeBytes,
-		State:       State(row.State),
-		ScanState:   ScanState(row.ScanState),
-		CreatedAt:   row.CreatedAt.UTC(),
+		ID:           row.ID,
+		OwnerID:      row.OwnerID,
+		Kind:         Kind(row.Kind),
+		ObjectKey:    row.ObjectKey,
+		ContentType:  row.ContentType,
+		SizeBytes:    row.SizeBytes,
+		State:        State(row.State),
+		ScanState:    ScanState(row.ScanState),
+		ThumbnailKey: row.ThumbnailKey,
+		CreatedAt:    row.CreatedAt.UTC(),
 	}
 	if row.AvailableAt.Valid {
 		t := row.AvailableAt.Time.UTC()

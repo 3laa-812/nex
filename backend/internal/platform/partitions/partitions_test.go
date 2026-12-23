@@ -39,3 +39,31 @@ func TestParsePartition(t *testing.T) {
 		require.False(t, ok, name)
 	}
 }
+
+func TestWeekBounds(t *testing.T) {
+	// Sunday 2026-12-27 belongs to the week starting Monday 2026-12-21.
+	w := WeekOf(time.Date(2026, 12, 27, 23, 0, 0, 0, time.UTC))
+	require.Equal(t, time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC), w.Start)
+	require.Equal(t, time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC), w.End())
+	require.Equal(t, "messages_2026_12_21", w.PartitionName("messages"))
+	require.Equal(t, "messages_2026_12_28", w.Add(1).PartitionName("messages"))
+	require.True(t, RoomsMessage.Weekly)
+}
+
+func TestParseWeekPartition(t *testing.T) {
+	w, ok := parseWeekPartition("messages", "messages_2027_01_04")
+	require.True(t, ok)
+	require.Equal(t, time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC), w.Start)
+
+	for _, name := range []string{
+		"messages_default",
+		"messages_2027_01",
+		"messages_2027_01_05", // Tuesday, not a week start
+		"messages_2027_02_30",
+		"messages_2027_13_06",
+		"outbox_2027_01_04",
+	} {
+		_, ok := parseWeekPartition("messages", name)
+		require.False(t, ok, name)
+	}
+}

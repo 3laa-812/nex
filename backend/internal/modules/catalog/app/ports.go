@@ -21,6 +21,7 @@ type TracksReader interface {
 // SkillsReader reads skills, keyset paginated by slug.
 type SkillsReader interface {
 	List(ctx context.Context, tx db.Tx, trackID *uuid.UUID, afterSlug *string, limit int32) ([]domain.Skill, error)
+	Get(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Skill, error)
 }
 
 // RolesReader reads job roles with their role skills.

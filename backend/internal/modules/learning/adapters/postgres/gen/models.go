@@ -5,6 +5,7 @@
 package learningdb
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,12 +17,20 @@ type LearningActivityDay struct {
 	Count  int32     `json:"count"`
 }
 
+type LearningGapReport struct {
+	StudentID  uuid.UUID       `json:"student_id"`
+	RoleID     uuid.UUID       `json:"role_id"`
+	Items      json.RawMessage `json:"items"`
+	ComputedAt time.Time       `json:"computed_at"`
+}
+
 type LearningSkillState struct {
 	UserID     uuid.UUID `json:"user_id"`
 	SkillID    uuid.UUID `json:"skill_id"`
 	Level      int16     `json:"level"`
 	Confidence float64   `json:"confidence"`
 	UpdatedAt  time.Time `json:"updated_at"`
+	Source     string    `json:"source"`
 }
 
 type LearningTopicProgress struct {

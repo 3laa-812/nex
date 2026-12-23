@@ -32,6 +32,12 @@ type ConfidenceRepository interface {
 	// ListStudentSkills returns the distinct skills one student has evidence
 	// for.
 	ListStudentSkills(ctx context.Context, tx db.Tx, studentID uuid.UUID) ([]uuid.UUID, error)
+	// ListEvidenceByStudent returns all of one student's evidence rows.
+	ListEvidenceByStudent(ctx context.Context, tx db.Tx, studentID uuid.UUID) ([]domain.Item, error)
+	// GetProfileSettings returns the student's visibility preference.
+	GetProfileSettings(ctx context.Context, tx db.Tx, studentID uuid.UUID) (domain.ProfileSettings, error)
+	// UpsertProfileSettings writes the visibility preference.
+	UpsertProfileSettings(ctx context.Context, tx db.Tx, settings domain.ProfileSettings) (domain.ProfileSettings, error)
 }
 
 // RecomputeConfidence is the evidence.confidence consumer's effect (06 §5):
