@@ -1,7 +1,18 @@
 {
-  "app": { "name": "NEX", "tagline": "Your next step" },
-  "nav": { "home": "NEX home", "skip": "Skip to content" },
-  "theme": { "label": "Theme", "auto": "Auto", "light": "Light", "dark": "Dark" },
+  "app": {
+    "name": "NEX",
+    "tagline": "Your next step"
+  },
+  "nav": {
+    "home": "NEX home",
+    "skip": "Skip to content"
+  },
+  "theme": {
+    "label": "Theme",
+    "auto": "Auto",
+    "light": "Light",
+    "dark": "Dark"
+  },
   "home": {
     "title": "Turn your potential into proof",
     "lead": "Take real missions, get verified by mentors and companies, and build evidence employers trust.",
@@ -9,7 +20,31 @@
     "explore": "Explore roadmaps",
     "note": "that's the proof!"
   },
-  "auth": { "signIn": "Sign in" },
+  "auth": {
+    "signIn": "Sign in",
+    "lead": "Sign in with your Google account. No password to remember, no extra steps.",
+    "continueWithGoogle": "Continue with Google",
+    "working": "Setting up your account…",
+    "retry": "Try again",
+    "unconfiguredTitle": "Sign-in is not configured yet",
+    "unconfiguredBody": "A Google client ID has to be added to the frontend settings before sign-in can work.",
+    "signOut": "Sign out",
+    "navLabel": "Navigation",
+    "navHome": "Home",
+    "navMentor": "Mentor",
+    "navAdmin": "Admin",
+    "navReviewer": "Review queue",
+    "errors": {
+      "invalid_request": "That request was incomplete. Try again.",
+      "provider_rejected": "Google did not confirm your identity. Try again.",
+      "account_suspended": "This account is suspended. Contact support.",
+      "rate_limited": "Too many attempts in a short time. Wait a moment and try again.",
+      "unavailable": "The service is not available at the moment. Try again shortly.",
+      "not_signed_in": "There is no open session. Please sign in.",
+      "origin_mismatch": "That request came from an untrusted origin. Reload the page and try again.",
+      "network": "No connection. Check your network and try again."
+    }
+  },
   "status": {
     "open": "Open",
     "in_progress": "In progress",
@@ -39,5 +74,10 @@
     "email": "Email",
     "emailError": "Enter an email like name@example.com",
     "bidi": "Mixed text"
+  },
+  "forbidden": {
+    "title": "You do not have access to this page",
+    "body": "The account you are signed in with does not have permission for this page.",
+    "backHome": "Back to home"
   }
 }
