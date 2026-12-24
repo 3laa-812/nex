@@ -491,3 +491,18 @@ func TestAdminForbiddenForNonAdmin(t *testing.T) {
 	resp, _ = doJSON(t, ts.Client(), "GET", ts.URL+"/v1/admin/reports", nil, userToken, nil)
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 }
+
+func TestAdminAuthzUnauthenticatedAndNonAdmin(t *testing.T) {
+	ts, _, _, _ := newAdminTestServer(t)
+	// Unauthenticated requests to admin routes must be rejected with 401.
+	resp, _ := doJSON(t, ts.Client(), "GET", ts.URL+"/v1/admin/flags", nil, "", nil)
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	resp, _ = doJSON(t, ts.Client(), "GET", ts.URL+"/v1/admin/reports", nil, "", nil)
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	// Authenticated non-admins must be rejected with 403.
+	userToken := signIn(t, ts, "user@example.com", "User")
+	resp, _ = doJSON(t, ts.Client(), "GET", ts.URL+"/v1/admin/flags", nil, userToken, nil)
+	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	resp, _ = doJSON(t, ts.Client(), "GET", ts.URL+"/v1/admin/reports", nil, userToken, nil)
+	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+}

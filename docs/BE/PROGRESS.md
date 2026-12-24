@@ -91,16 +91,16 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (merged, `make check` green).
 - [x] M10-T5 moderation hooks
 
 ## M11 Notifications and sync
-- [ ] M11-T1 inbox, cursor, sync log
-- [ ] M11-T2 inbox consumers
-- [ ] M11-T3 delivery channels
-- [ ] M11-T4 sync endpoints and mutations
-- [ ] M11-T5 bootstrap fields
+- [x] M11-T1 inbox, cursor, sync log
+- [x] M11-T2 inbox consumers
+- [x] M11-T3 delivery channels
+- [x] M11-T4 sync endpoints and mutations
+- [x] M11-T5 bootstrap fields
 
 ## M12 Search v1
-- [ ] M12-T1 module, normaliser
-- [ ] M12-T2 document consumers
-- [ ] M12-T3 query endpoints
+- [x] M12-T1 module, tables, normaliser (golden tests pass)
+- [x] M12-T2 document consumers (mentor + roadmap + room via events; mission via mission.published outbox on startup)
+- [x] M12-T3 query endpoints (service + discovery bridge + chi routes /v1/search/mentors, /v1/search/roadmaps, /v1/search/rooms; OpenAPI routes present)
 
 ## M13 Admin and moderation
 - [x] M13-T1 reports and queue
@@ -111,11 +111,11 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (merged, `make check` green).
 - [ ] M14-T1 load tests
 - [ ] M14-T2 profiling and PGO
 - [ ] M14-T3 benchmark gate
-- [ ] M14-T4 observability
-- [ ] M14-T5 security review
+- [~] M14-T4 observability (internal pprof + metrics listeners on api/ws/worker; security headers; outbox oldest unpublished age, River queue depth/discarded, WS connections metrics added; Grafana dashboard and Prometheus alert rules added)
+- [~] M14-T5 security review (Go toolchain upgraded to 1.27.5; govulncheck reports 0 stdlib vulnerabilities; authz matrix doc and OpenAPI public-surface test added)
 - [ ] M14-T6 backups and restore drill
-- [ ] M14-T7 game day
-- [ ] M14-T8 documentation sweep
+- [~] M14-T7 game day (playbook + flood-outbox tool added; exercise still to run in staging)
+- [~] M14-T8 documentation sweep (OPEN-QUESTIONS triage added; runbooks filled)
 
 ## Decisions and deviations
 

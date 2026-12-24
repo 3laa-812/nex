@@ -23,23 +23,31 @@ type Options struct {
 	Tickets        Tickets
 	Bus            Bus
 	Presence       PresenceStore
+	Online         OnlineTracker
 	Clock          func() time.Time
 	OriginPatterns []string
 	// InsecureSkipVerify disables Origin checks. Tests use it; production sets
 	// OriginPatterns from the CORS allow list.
 	InsecureSkipVerify bool
+	// OnConnect is called when a WebSocket connection is established.
+	OnConnect func()
+	// OnDisconnect is called when a WebSocket connection closes.
+	OnDisconnect func()
 }
 
 // Gateway serves WebSocket connections and routes room events.
 type Gateway struct {
-	log        *slog.Logger
-	rooms      Rooms
-	tickets    Tickets
-	bus        Bus
-	presence   PresenceStore
-	now        func() time.Time
-	origin     []string
-	skipOrigin bool
+	log          *slog.Logger
+	rooms        Rooms
+	tickets      Tickets
+	bus          Bus
+	presence     PresenceStore
+	online       OnlineTracker
+	now          func() time.Time
+	origin       []string
+	skipOrigin   bool
+	onConnect    func()
+	onDisconnect func()
 
 	mu      sync.Mutex
 	hubs    map[string]*hub
@@ -59,21 +67,24 @@ type Gateway struct {
 // NewGateway creates a Gateway.
 func NewGateway(opts Options) *Gateway {
 	g := &Gateway{
-		log:        opts.Log,
-		rooms:      opts.Rooms,
-		tickets:    opts.Tickets,
-		bus:        opts.Bus,
-		presence:   opts.Presence,
-		now:        opts.Clock,
-		origin:     opts.OriginPatterns,
-		skipOrigin: opts.InsecureSkipVerify,
-		hubs:       map[string]*hub{},
-		refs:       map[string]int{},
-		unsubs:     map[string]func(){},
-		cancels:    map[string]context.CancelFunc{},
-		byUser:     map[uuid.UUID]map[*client]struct{}{},
-		pending:    map[uuid.UUID]int{},
-		clients:    map[*client]struct{}{},
+		log:          opts.Log,
+		rooms:        opts.Rooms,
+		tickets:      opts.Tickets,
+		bus:          opts.Bus,
+		presence:     opts.Presence,
+		online:       opts.Online,
+		now:          opts.Clock,
+		origin:       opts.OriginPatterns,
+		skipOrigin:   opts.InsecureSkipVerify,
+		onConnect:    opts.OnConnect,
+		onDisconnect: opts.OnDisconnect,
+		hubs:         map[string]*hub{},
+		refs:         map[string]int{},
+		unsubs:       map[string]func(){},
+		cancels:      map[string]context.CancelFunc{},
+		byUser:       map[uuid.UUID]map[*client]struct{}{},
+		pending:      map[uuid.UUID]int{},
+		clients:      map[*client]struct{}{},
 	}
 	if g.log == nil {
 		g.log = slog.New(slog.DiscardHandler)
@@ -147,6 +158,13 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		channels: map[string]struct{}{},
 	}
 	g.addClient(c)
+	if g.online != nil {
+		octx, ocancel := context.WithTimeout(ctx, 2*time.Second)
+		if err := g.online.Connect(octx, c.userID); err != nil {
+			g.log.WarnContext(octx, "ws online connect failed", "err", err)
+		}
+		ocancel()
+	}
 
 	writerDone := make(chan struct{})
 	go func() {
@@ -167,6 +185,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
 	for _, ch := range c.channelList() {
 		g.unsubscribe(cleanupCtx, c, ch)
+	}
+	if g.online != nil {
+		if err := g.online.Disconnect(cleanupCtx, c.userID); err != nil {
+			g.log.WarnContext(cleanupCtx, "ws online disconnect failed", "err", err)
+		}
 	}
 	g.removeClient(c)
 	g.log.InfoContext(cleanupCtx, "ws connection closed", "user_id", c.userID.String())
@@ -214,7 +237,12 @@ func (g *Gateway) unpend(userID uuid.UUID) {
 
 func (g *Gateway) addClient(c *client) {
 	g.connsMu.Lock()
-	defer g.connsMu.Unlock()
+	// Guard against a duplicate add so the connect callback (and the metric
+	// it drives) fires at most once per client.
+	if _, ok := g.clients[c]; ok {
+		g.connsMu.Unlock()
+		return
+	}
 	if g.pending[c.userID] <= 1 {
 		delete(g.pending, c.userID)
 	} else {
@@ -225,17 +253,30 @@ func (g *Gateway) addClient(c *client) {
 	}
 	g.byUser[c.userID][c] = struct{}{}
 	g.clients[c] = struct{}{}
+	g.connsMu.Unlock()
+	if g.onConnect != nil {
+		g.onConnect()
+	}
 }
 
 func (g *Gateway) removeClient(c *client) {
 	g.connsMu.Lock()
-	defer g.connsMu.Unlock()
+	// Guard against a duplicate remove so the disconnect callback (and the
+	// metric it drives) fires at most once per client.
+	if _, ok := g.clients[c]; !ok {
+		g.connsMu.Unlock()
+		return
+	}
 	delete(g.clients, c)
 	if set := g.byUser[c.userID]; set != nil {
 		delete(set, c)
 		if len(set) == 0 {
 			delete(g.byUser, c.userID)
 		}
+	}
+	g.connsMu.Unlock()
+	if g.onDisconnect != nil {
+		g.onDisconnect()
 	}
 }
 
@@ -390,6 +431,11 @@ func (g *Gateway) leaveHub(c *client, ch string) {
 func (g *Gateway) heartbeat(parent context.Context, c *client) {
 	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
 	defer cancel()
+	if g.online != nil {
+		if err := g.online.Touch(ctx, c.userID); err != nil {
+			g.log.DebugContext(ctx, "ws online touch failed", "err", err)
+		}
+	}
 	for _, ch := range c.channelList() {
 		if roomID, ok := parseRoomChannel(ch); ok {
 			if err := g.presence.Heartbeat(ctx, roomID, c.userID); err != nil {

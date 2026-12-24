@@ -78,6 +78,7 @@ type Service struct {
 	audit     Auditor
 	flags     Flags
 	wsTickets WSTicketIssuer
+	notify    NotifyReader
 	clock     Clock
 	ids       IDGenerator
 	cfg       Config
@@ -100,10 +101,12 @@ type Deps struct {
 	Flags    Flags
 	// WSTickets is optional: without it POST /v1/ws/ticket answers 503.
 	WSTickets WSTicketIssuer
-	Clock     Clock
-	IDs       IDGenerator
-	Config    Config
-	Log       *slog.Logger
+	// Notify is optional: without it bootstrap reports zero unread/cursor.
+	Notify NotifyReader
+	Clock  Clock
+	IDs    IDGenerator
+	Config Config
+	Log    *slog.Logger
 }
 
 // New validates the dependencies and returns the service. A missing required
@@ -155,12 +158,16 @@ func New(d Deps) (*Service, error) {
 		audit:     d.Audit,
 		flags:     d.Flags,
 		wsTickets: d.WSTickets,
+		notify:    d.Notify,
 		clock:     d.Clock,
 		ids:       d.IDs,
 		cfg:       d.Config,
 		log:       d.Log,
 	}, nil
 }
+
+// SetNotify wires the notify reader after construction to avoid a cycle.
+func (s *Service) SetNotify(n NotifyReader) { s.notify = n }
 
 // noopAuditor is used until the audit log table lands (M1-T7).
 type noopAuditor struct{}

@@ -34,6 +34,21 @@ func Recoverer(log *slog.Logger) func(http.Handler) http.Handler {
 	}
 }
 
+// SecurityHeaders sets a small set of defensive response headers on every
+// response. It is safe to apply globally, including to health and metrics.
+func SecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		w.Header().Set("X-XSS-Protection", "0")
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		next.ServeHTTP(w, r)
+	})
+}
+
 // SkipPaths applies mw to every path except the listed ones. Health checks and
 // metrics must not consume rate-limit budget, and must keep answering while a
 // limit is exhausted.

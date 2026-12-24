@@ -49,3 +49,12 @@ transaction. The design asks for the key and the effect to commit together.
 **Impact:** a crash in the small window between the two can replay one create.
 **Mitigation now:** create routes also carry a natural unique constraint.
 **Revisit:** when the first money-critical or booking route lands (M9).
+
+## Triage (M14-T8)
+
+- Q1 (optimistic-lock code): keep `version_conflict`; update the `If-Match` description in `api/openapi.yaml` when the first `If-Match` route lands.
+- Q2 (expired sync cursor): keep `sync_expired`; confirm with frontend before M11 ships.
+- Q3 (WebSocket ticket): resolved; no change.
+- Q4 (outbox partition interval): resolved; no change.
+- Q5 (idempotency transaction): keep mitigation (natural unique constraints); revisit on money-critical routes.
+- Security: upgrade Go toolchain to 1.27.5+ to clear stdlib advisories (GO-2026-7037 and others) before release.

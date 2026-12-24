@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/http/pprof"
 	"os"
 	"strings"
 	"time"
@@ -47,10 +48,16 @@ import (
 	missionpg "github.com/3laa-812/nex/backend/internal/modules/mission/adapters/postgres"
 	missionapp "github.com/3laa-812/nex/backend/internal/modules/mission/app"
 	missiondomain "github.com/3laa-812/nex/backend/internal/modules/mission/domain"
+	notifyhttp "github.com/3laa-812/nex/backend/internal/modules/notify/adapters/http"
+	notifypg "github.com/3laa-812/nex/backend/internal/modules/notify/adapters/postgres"
+	notifyapp "github.com/3laa-812/nex/backend/internal/modules/notify/app"
 	roomshttp "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/http"
 	roomspg "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/postgres"
 	roomsrealtime "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/realtime"
 	roomsapp "github.com/3laa-812/nex/backend/internal/modules/rooms/app"
+	searchhttp "github.com/3laa-812/nex/backend/internal/modules/search/adapters/http"
+	searchpg "github.com/3laa-812/nex/backend/internal/modules/search/adapters/postgres"
+	searchapp "github.com/3laa-812/nex/backend/internal/modules/search/app"
 	simhttp "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/http"
 	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
 	simapp "github.com/3laa-812/nex/backend/internal/modules/sim/app"
@@ -116,6 +123,7 @@ func run() error {
 	}
 	defer pool.Close()
 	tel.RegisterPool(pool)
+	tel.RegisterOutbox(pool)
 
 	privKey, pubKeys, err := authKeys(cfg, log)
 	if err != nil {
@@ -243,7 +251,10 @@ func run() error {
 	mentoringStore := mentoringpg.NewStore(pool)
 	mentoringMentors := mentoringMentorDirectory{svc: idSvc}
 	mentoringMeetings := mentoringMeetingProvider{}
-	mentoringDiscovery := mentoringDiscoveryProvider{}
+	searchStore := searchpg.New(pool)
+	searchSvc := searchapp.New(searchStore)
+	searchHandler := searchhttp.New(log.With("module", "search"), searchSvc)
+	mentoringDiscovery := searchMentoringDiscovery{svc: searchSvc}
 	mentoringTx := db.NewRunner(pool)
 	mentoringSvc := mentoringapp.NewService(mentoringStore, mentoringMentors, mentoringMeetings, mentoringDiscovery, mentoringTx)
 	mentoringSvc.SetBriefSources(mentoringapp.BriefSources{
@@ -284,6 +295,23 @@ func run() error {
 		IDs:         ids.V7{},
 	})
 	adminHandler := adminhttp.New(log, adminSvc)
+
+	// Notify: inbox, sync feed, offline mutations, preferences and devices.
+	notifyStore := notifypg.New(pool)
+	notifySvc := notifyapp.New(notifyapp.Deps{
+		Tx:        txRunner,
+		Store:     notifyStore,
+		Learning:  notifyLearningAdapter{svc: learningSvc},
+		Mission:   notifyMissionAdapter{svc: missionSvc},
+		Sim:       notifySimAdapter{svc: simSvc},
+		Directory: notifyDirectoryAdapter{dir: idDirectory},
+		Clock:     clock.System{}.Now,
+		IDs:       ids.V7{}.New,
+		Config:    notifyapp.Config{AppURL: cfg.AppURL},
+		Log:       log.With("module", "notify"),
+	})
+	notifyHandler := notifyhttp.New(log.With("module", "notify"), notifySvc)
+	idSvc.SetNotify(notifyReader{svc: notifySvc})
 
 	// Verify: reviewer settings, capacity and assignment. The mission adapter
 	// below reads the review-facing submission facts through the mission app
@@ -356,17 +384,33 @@ func run() error {
 	// Retried admin creates replay their first response instead of creating a
 	// second draft.
 	idemStore := idempotency.NewStore(pool, 0)
-	return procrun.Notify(log, ready, cfg.ShutdownTimeout, func(ctx context.Context) error {
-		_ = flagManager.Start(ctx)
-		srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler, catalogHandler, learningHandler, simHandler, missionHandler, evidenceHandler, verifyHandler, mentoringHandler, roomsHandler, mediaHandler, idemStore, flagManager, adminHandler))
-		return httpx.Serve(ctx, log, srv, ready, cfg.ShutdownTimeout)
-	})
+	services := []procrun.Service{
+		func(ctx context.Context) error {
+			_ = flagManager.Start(ctx)
+			srv := httpx.NewServer(cfg.HTTPAddr, router(cfg, log, tel, ready, deps, jwks, limiter, verifier, idHandler, catalogHandler, learningHandler, simHandler, missionHandler, evidenceHandler, verifyHandler, mentoringHandler, roomsHandler, mediaHandler, idemStore, flagManager, adminHandler, notifyHandler, searchHandler))
+			return httpx.Serve(ctx, log, srv, ready, cfg.ShutdownTimeout)
+		},
+		func(ctx context.Context) error {
+			// Internal-only listener: Prometheus metrics and pprof. Never exposed
+			// publicly (docs/BE/09-security-ops-ci.md §5, §6).
+			r := chi.NewRouter()
+			r.Handle("/metrics", tel.Handler())
+			r.HandleFunc("/debug/pprof/", pprof.Index)
+			r.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+			r.HandleFunc("/debug/pprof/profile", pprof.Profile)
+			r.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+			r.HandleFunc("/debug/pprof/trace", pprof.Trace)
+			return httpx.Serve(ctx, log, httpx.NewServer(cfg.OpsAddr, r), ready, cfg.ShutdownTimeout)
+		},
+	}
+	return procrun.Notify(log, ready, cfg.ShutdownTimeout, services...)
 }
 
-func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler, catalogHandler *cataloghttp.Handler, learningHandler *learninghttp.Handler, simHandler *simhttp.Handler, missionHandler *missionhttp.Handler, evidenceHandler *evidencehttp.Handler, verifyHandler *verifyhttp.Handler, mentoringHandler *mentoringhttp.Handler, roomsHandler *roomshttp.Handler, mediaHandler *mediaplatform.Handler, idem *idempotency.Store, flagManager *flags.Manager, adminHandler *adminhttp.Handler) http.Handler {
+func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *httpx.Readiness, deps map[string]httpx.Pinger, jwks *apigen.Jwks, limiter ratelimit.Limiter, verifier auth.TokenVerifier, idHandler *identityhttp.Handler, catalogHandler *cataloghttp.Handler, learningHandler *learninghttp.Handler, simHandler *simhttp.Handler, missionHandler *missionhttp.Handler, evidenceHandler *evidencehttp.Handler, verifyHandler *verifyhttp.Handler, mentoringHandler *mentoringhttp.Handler, roomsHandler *roomshttp.Handler, mediaHandler *mediaplatform.Handler, idem *idempotency.Store, flagManager *flags.Manager, adminHandler *adminhttp.Handler, notifyHandler *notifyhttp.Handler, searchHandler *searchhttp.Handler) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(httpx.Recoverer(log))
+	r.Use(httpx.SecurityHeaders)
 	r.Use(tel.Middleware)
 	r.Use(httpx.AccessLog(log))
 	r.Use(httpx.CORS(cfg.CORSAllowedOrigins))
@@ -455,6 +499,8 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 	srv.SetMentoring(mentoringHandler)
 	srv.SetRooms(roomsHandler)
 	srv.SetAdmin(adminHandler)
+	srv.SetNotify(notifyHandler)
+	srv.SetSearch(searchHandler)
 	if mediaHandler != nil {
 		srv.SetUploads(mediaHandler)
 	}
@@ -530,6 +576,60 @@ func isAdminCreate(r *http.Request) bool {
 	default:
 		return false
 	}
+}
+
+// notifyReader adapts the notify service to identity's bootstrap port.
+type notifyReader struct{ svc *notifyapp.Service }
+
+func (r notifyReader) UnreadCount(ctx context.Context, userID uuid.UUID) (int, error) {
+	return r.svc.UnreadCount(ctx, userID)
+}
+
+func (r notifyReader) SyncCursor(ctx context.Context, userID uuid.UUID) (int64, error) {
+	return r.svc.SyncCursor(ctx, userID)
+}
+
+// notifyDirectoryAdapter resolves email and timezone through identity's port.
+type notifyDirectoryAdapter struct{ dir *identityapp.DirectoryService }
+
+func (a notifyDirectoryAdapter) Email(ctx context.Context, userID uuid.UUID) (string, error) {
+	u, err := a.dir.Get(ctx, userID)
+	return u.Email, err
+}
+
+func (a notifyDirectoryAdapter) Timezone(ctx context.Context, userID uuid.UUID) (string, error) {
+	u, err := a.dir.Get(ctx, userID)
+	return u.Timezone, err
+}
+
+// notifyLearningAdapter bridges offline learning mutations to the learning app.
+type notifyLearningAdapter struct{ svc *learningapp.Service }
+
+func (a notifyLearningAdapter) ApplyTopicStatus(ctx context.Context, userID, roadmapID, topicID uuid.UUID, status string, baseVersion int) error {
+	return a.svc.ApplyTopicStatus(ctx, userID, roadmapID, topicID, status, baseVersion)
+}
+
+func (a notifyLearningAdapter) AppendTopicNote(ctx context.Context, userID, _, topicID, clientID uuid.UUID, body string) error {
+	_, err := a.svc.AppendTopicNote(ctx, userID, topicID, clientID, body)
+	return err
+}
+
+// notifyMissionAdapter bridges offline process-log mutations to the mission app.
+type notifyMissionAdapter struct{ svc *missionapp.Service }
+
+func (a notifyMissionAdapter) AppendProcessLog(ctx context.Context, userID, submissionID, clientID uuid.UUID, kind, body string) error {
+	_, err := a.svc.AppendProcessLog(ctx, submissionID, userID, missiondomain.ProcessLogInput{
+		ClientID: clientID, Kind: missiondomain.ProcessLogKind(kind), Text: body,
+	})
+	return err
+}
+
+// notifySimAdapter bridges offline simulation step mutations to the sim app.
+type notifySimAdapter struct{ svc *simapp.Service }
+
+func (a notifySimAdapter) SubmitSimulationStep(ctx context.Context, userID, runID uuid.UUID, stepKey, optionID string) error {
+	_, err := a.svc.SubmitStep(ctx, userID, runID, stepKey, optionID)
+	return err
 }
 
 // submissionMedia adapts the platform media repository to the mission
@@ -849,11 +949,24 @@ func (mentoringMeetingProvider) CreateMeeting(_ context.Context, bookingID uuid.
 	return "https://meet.example.com/" + bookingID.String(), nil
 }
 
-// mentoringDiscoveryProvider is the search stub.
-type mentoringDiscoveryProvider struct{}
+// searchMentoringDiscovery bridges the search module to mentoring discovery.
+type searchMentoringDiscovery struct{ svc *searchapp.Service }
 
-func (mentoringDiscoveryProvider) Search(_ context.Context, _ string, _ int) ([]mentoringdomain.MentorCard, error) {
-	return []mentoringdomain.MentorCard{}, nil
+func (a searchMentoringDiscovery) Search(ctx context.Context, query string, limit int) ([]mentoringdomain.MentorCard, error) {
+	docs, err := a.svc.SearchMentors(ctx, query, nil, "", "approved", limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]mentoringdomain.MentorCard, 0, len(docs))
+	for _, d := range docs {
+		card := mentoringdomain.MentorCard{ID: d.MentorID, Name: d.NameNorm, Topics: append([]string(nil), d.TopicsNorm)}
+		if d.HeadlineNorm != "" {
+			h := d.HeadlineNorm
+			card.Headline = &h
+		}
+		out = append(out, card)
+	}
+	return out, nil
 }
 
 // mentoringLearningBrief adapts learning progress and the latest gap report
@@ -1173,6 +1286,8 @@ func isPublicPath(p string) bool {
 	case "/v1/auth/exchange", "/v1/auth/refresh":
 		return true
 	case "/v1/tracks", "/v1/skills", "/v1/job-roles", "/v1/roadmaps":
+		return true
+	case "/v1/search/mentors", "/v1/search/roadmaps", "/v1/search/rooms":
 		return true
 	}
 	// A single published roadmap is public too.

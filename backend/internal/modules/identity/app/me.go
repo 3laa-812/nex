@@ -24,12 +24,18 @@ type Me struct {
 	HandleChangeableAt *time.Time
 }
 
+// NotifyReader is the notify module port for the bootstrap summary.
+type NotifyReader interface {
+	UnreadCount(ctx context.Context, userID uuid.UUID) (int, error)
+	SyncCursor(ctx context.Context, userID uuid.UUID) (int64, error)
+}
+
 // Bootstrap is GET /v1/me/bootstrap: everything the app shell needs in one call.
 type Bootstrap struct {
 	Me Me
-	// UnreadCount is a placeholder until the notify module lands (M11).
+	// UnreadCount is the caller's unread inbox count.
 	UnreadCount int
-	// SyncCursor is a placeholder until the sync feed lands (M11).
+	// SyncCursor is the latest per-user sync sequence.
 	SyncCursor int64
 	// OnboardingDone reports whether the student profile is complete enough to
 	// show the dashboard instead of the onboarding flow.
@@ -90,6 +96,18 @@ func (s *Service) Bootstrap(ctx context.Context, userID uuid.UUID) (Bootstrap, e
 	})
 	if err != nil {
 		return Bootstrap{}, Translate(err)
+	}
+	if s.notify != nil {
+		unread, err := s.notify.UnreadCount(ctx, userID)
+		if err != nil {
+			return Bootstrap{}, Translate(err)
+		}
+		cursor, err := s.notify.SyncCursor(ctx, userID)
+		if err != nil {
+			return Bootstrap{}, Translate(err)
+		}
+		out.UnreadCount = unread
+		out.SyncCursor = cursor
 	}
 	return out, nil
 }

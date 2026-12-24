@@ -52,6 +52,8 @@ func statusOf(e *apperr.Error) int {
 		return http.StatusConflict
 	case apperr.KindPreconditionFailed:
 		return http.StatusPreconditionFailed
+	case apperr.KindGone:
+		return http.StatusGone
 	case apperr.KindRateLimited:
 		return http.StatusTooManyRequests
 	case apperr.KindUnavailable:

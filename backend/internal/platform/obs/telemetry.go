@@ -23,12 +23,13 @@ import (
 // Telemetry is the process-wide tracer and Prometheus registry.
 // Metrics that have no source yet (outbox, River, WebSocket) are added with those features.
 type Telemetry struct {
-	reg        *prometheus.Registry
-	provider   *sdktrace.TracerProvider
-	tracer     trace.Tracer
-	requests   *prometheus.CounterVec
-	duration   *prometheus.HistogramVec
-	dbDuration *prometheus.HistogramVec
+	reg           *prometheus.Registry
+	provider      *sdktrace.TracerProvider
+	tracer        trace.Tracer
+	requests      *prometheus.CounterVec
+	duration      *prometheus.HistogramVec
+	dbDuration    *prometheus.HistogramVec
+	wsConnections prometheus.Gauge
 }
 
 // New builds a tracer provider and a Prometheus registry for service.
@@ -51,7 +52,11 @@ func New(service string) (*Telemetry, error) {
 		Help:    "Database query latency.",
 		Buckets: prometheus.DefBuckets,
 	}, []string{"status"})
-	reg.MustRegister(requests, duration, dbDuration)
+	wsConnections := prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "ws_connections",
+		Help: "Active WebSocket connections.",
+	})
+	reg.MustRegister(requests, duration, dbDuration, wsConnections)
 
 	provider := sdktrace.NewTracerProvider(
 		sdktrace.WithSampler(sdktrace.AlwaysSample()),
@@ -61,12 +66,13 @@ func New(service string) (*Telemetry, error) {
 	otel.SetTextMapPropagator(propagation.TraceContext{})
 
 	return &Telemetry{
-		reg:        reg,
-		provider:   provider,
-		tracer:     provider.Tracer(service),
-		requests:   requests,
-		duration:   duration,
-		dbDuration: dbDuration,
+		reg:           reg,
+		provider:      provider,
+		tracer:        provider.Tracer(service),
+		requests:      requests,
+		duration:      duration,
+		dbDuration:    dbDuration,
+		wsConnections: wsConnections,
 	}, nil
 }
 
@@ -156,3 +162,84 @@ type discardExporter struct{}
 
 func (discardExporter) ExportSpans(context.Context, []sdktrace.ReadOnlySpan) error { return nil }
 func (discardExporter) Shutdown(context.Context) error                             { return nil }
+
+// WSConnected increments the active WebSocket connection gauge.
+func (t *Telemetry) WSConnected() {
+	if t != nil && t.wsConnections != nil {
+		t.wsConnections.Inc()
+	}
+}
+
+// WSDisconnected decrements the active WebSocket connection gauge.
+func (t *Telemetry) WSDisconnected() {
+	if t != nil && t.wsConnections != nil {
+		t.wsConnections.Dec()
+	}
+}
+
+// RegisterOutbox exports the age of the oldest unpublished outbox event.
+func (t *Telemetry) RegisterOutbox(pool *pgxpool.Pool) {
+	if t == nil || pool == nil {
+		return
+	}
+	t.reg.MustRegister(outboxCollector{pool: pool})
+}
+
+// RegisterRiver exports River queue depth and discarded-job counts.
+func (t *Telemetry) RegisterRiver(pool *pgxpool.Pool) {
+	if t == nil || pool == nil {
+		return
+	}
+	t.reg.MustRegister(riverCollector{pool: pool})
+}
+
+var (
+	outboxAgeDesc       = prometheus.NewDesc("outbox_oldest_unpublished_seconds", "Age in seconds of the oldest unpublished outbox event.", nil, nil)
+	riverQueueDepthDesc = prometheus.NewDesc("river_queue_depth", "Number of River jobs by queue and state.", []string{"queue", "state"}, nil)
+	riverDiscardedDesc  = prometheus.NewDesc("river_job_discarded_total", "Number of discarded River jobs.", nil, nil)
+)
+
+type outboxCollector struct{ pool *pgxpool.Pool }
+
+func (c outboxCollector) Describe(ch chan<- *prometheus.Desc) {
+	ch <- outboxAgeDesc
+}
+
+func (c outboxCollector) Collect(ch chan<- prometheus.Metric) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var age float64
+	err := c.pool.QueryRow(ctx, `SELECT COALESCE(EXTRACT(EPOCH FROM (now() - min(created_at))), 0) FROM platform.outbox WHERE published_at IS NULL`).Scan(&age)
+	if err != nil {
+		age = 0
+	}
+	ch <- prometheus.MustNewConstMetric(outboxAgeDesc, prometheus.GaugeValue, age)
+}
+
+type riverCollector struct{ pool *pgxpool.Pool }
+
+func (c riverCollector) Describe(ch chan<- *prometheus.Desc) {
+	ch <- riverQueueDepthDesc
+	ch <- riverDiscardedDesc
+}
+
+func (c riverCollector) Collect(ch chan<- prometheus.Metric) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	rows, err := c.pool.Query(ctx, `SELECT queue, state, count(*) FROM river_job GROUP BY queue, state`)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var queue, state string
+		var n int64
+		if err := rows.Scan(&queue, &state, &n); err != nil {
+			continue
+		}
+		ch <- prometheus.MustNewConstMetric(riverQueueDepthDesc, prometheus.GaugeValue, float64(n), queue, state)
+	}
+	var discarded int64
+	_ = c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE state = 'discarded'`).Scan(&discarded)
+	ch <- prometheus.MustNewConstMetric(riverDiscardedDesc, prometheus.GaugeValue, float64(discarded))
+}

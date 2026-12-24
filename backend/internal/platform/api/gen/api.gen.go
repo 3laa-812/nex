@@ -222,6 +222,21 @@ func (e CreateRoomRequestVisibility) Valid() bool {
 	}
 }
 
+// Defines values for DevicePlatform.
+const (
+	WebPush DevicePlatform = "web_push"
+)
+
+// Valid indicates whether the value is a known member of the DevicePlatform enum.
+func (e DevicePlatform) Valid() bool {
+	switch e {
+	case WebPush:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EvidenceKind.
 const (
 	EvidenceKindCompanyReview EvidenceKind = "company_review"
@@ -480,6 +495,27 @@ func (e MissionSummaryKind) Valid() bool {
 	case MissionSummaryKindIndividual:
 		return true
 	case MissionSummaryKindTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationPreferenceChannel.
+const (
+	NotificationPreferenceChannelEmail NotificationPreferenceChannel = "email"
+	NotificationPreferenceChannelInapp NotificationPreferenceChannel = "inapp"
+	NotificationPreferenceChannelPush  NotificationPreferenceChannel = "push"
+)
+
+// Valid indicates whether the value is a known member of the NotificationPreferenceChannel enum.
+func (e NotificationPreferenceChannel) Valid() bool {
+	switch e {
+	case NotificationPreferenceChannelEmail:
+		return true
+	case NotificationPreferenceChannelInapp:
+		return true
+	case NotificationPreferenceChannelPush:
 		return true
 	default:
 		return false
@@ -1110,6 +1146,45 @@ func (e StudentRoadmapDetailStatus) Valid() bool {
 	}
 }
 
+// Defines values for SyncChangeOp.
+const (
+	Delete SyncChangeOp = "delete"
+	Upsert SyncChangeOp = "upsert"
+)
+
+// Valid indicates whether the value is a known member of the SyncChangeOp enum.
+func (e SyncChangeOp) Valid() bool {
+	switch e {
+	case Delete:
+		return true
+	case Upsert:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncMutationResultStatus.
+const (
+	Applied   SyncMutationResultStatus = "applied"
+	Duplicate SyncMutationResultStatus = "duplicate"
+	Failed    SyncMutationResultStatus = "failed"
+)
+
+// Valid indicates whether the value is a known member of the SyncMutationResultStatus enum.
+func (e SyncMutationResultStatus) Valid() bool {
+	switch e {
+	case Applied:
+		return true
+	case Duplicate:
+		return true
+	case Failed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TopicProgressStatus.
 const (
 	TopicProgressStatusDoing TopicProgressStatus = "doing"
@@ -1214,19 +1289,19 @@ func (e UploadPresignRequestKind) Valid() bool {
 
 // Defines values for VerificationLevel.
 const (
-	Email        VerificationLevel = "email"
-	Professional VerificationLevel = "professional"
-	University   VerificationLevel = "university"
+	VerificationLevelEmail        VerificationLevel = "email"
+	VerificationLevelProfessional VerificationLevel = "professional"
+	VerificationLevelUniversity   VerificationLevel = "university"
 )
 
 // Valid indicates whether the value is a known member of the VerificationLevel enum.
 func (e VerificationLevel) Valid() bool {
 	switch e {
-	case Email:
+	case VerificationLevelEmail:
 		return true
-	case Professional:
+	case VerificationLevelProfessional:
 		return true
-	case University:
+	case VerificationLevelUniversity:
 		return true
 	default:
 		return false
@@ -1618,6 +1693,18 @@ type Dashboard struct {
 	UpcomingMentoring *[]Booking                `json:"upcomingMentoring,omitempty"`
 }
 
+// Device defines model for Device.
+type Device struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	Endpoint  string             `json:"endpoint"`
+	Id        openapi_types.UUID `json:"id"`
+	LastSeen  time.Time          `json:"lastSeen"`
+	Platform  DevicePlatform     `json:"platform"`
+}
+
+// DevicePlatform defines model for DevicePlatform.
+type DevicePlatform string
+
 // Evidence defines model for Evidence.
 type Evidence struct {
 	Id           openapi_types.UUID  `json:"id"`
@@ -1968,6 +2055,40 @@ type MissionSummary struct {
 
 // MissionSummaryKind defines model for MissionSummary.Kind.
 type MissionSummaryKind string
+
+// Notification defines model for Notification.
+type Notification struct {
+	CreatedAt time.Time                    `json:"createdAt"`
+	Id        openapi_types.UUID           `json:"id"`
+	Payload   map[string]any               `json:"payload"`
+	Read      bool                         `json:"read"`
+	ReadAt    nullable.Nullable[time.Time] `json:"readAt,omitempty"`
+	Seq       int64                        `json:"seq"`
+	Type      string                       `json:"type"`
+}
+
+// NotificationPage defines model for NotificationPage.
+type NotificationPage struct {
+	Items      []Notification            `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor,omitempty"`
+}
+
+// NotificationPreference defines model for NotificationPreference.
+type NotificationPreference struct {
+	Channel    NotificationPreferenceChannel `json:"channel"`
+	Enabled    bool                          `json:"enabled"`
+	QuietEnd   *string                       `json:"quietEnd,omitempty"`
+	QuietStart *string                       `json:"quietStart,omitempty"`
+	Type       string                        `json:"type"`
+}
+
+// NotificationPreferenceChannel defines model for NotificationPreferenceChannel.
+type NotificationPreferenceChannel string
+
+// NotificationPreferences defines model for NotificationPreferences.
+type NotificationPreferences struct {
+	Items []NotificationPreference `json:"items"`
+}
 
 // PatchActionItemRequest defines model for PatchActionItemRequest.
 type PatchActionItemRequest struct {
@@ -2820,6 +2941,58 @@ type SubmitStepRequest struct {
 	StepKey string `json:"stepKey"`
 }
 
+// SyncChange defines model for SyncChange.
+type SyncChange struct {
+	ChangedAt time.Time          `json:"changedAt"`
+	Entity    string             `json:"entity"`
+	Id        openapi_types.UUID `json:"id"`
+	Op        SyncChangeOp       `json:"op"`
+	Seq       int64              `json:"seq"`
+	Version   int                `json:"version"`
+}
+
+// SyncChangeOp defines model for SyncChangeOp.
+type SyncChangeOp string
+
+// SyncMutation defines model for SyncMutation.
+type SyncMutation struct {
+	BaseVersion  *int                `json:"baseVersion,omitempty"`
+	Body         *string             `json:"body,omitempty"`
+	EntryKind    *string             `json:"entryKind,omitempty"`
+	Kind         string              `json:"kind"`
+	MutationId   openapi_types.UUID  `json:"mutationId"`
+	Note         *string             `json:"note,omitempty"`
+	OptionId     *string             `json:"optionId,omitempty"`
+	RoadmapId    *openapi_types.UUID `json:"roadmapId,omitempty"`
+	RunId        *openapi_types.UUID `json:"runId,omitempty"`
+	Status       *string             `json:"status,omitempty"`
+	StepKey      *string             `json:"stepKey,omitempty"`
+	SubmissionId *openapi_types.UUID `json:"submissionId,omitempty"`
+	TopicId      *openapi_types.UUID `json:"topicId,omitempty"`
+}
+
+// SyncMutationResult defines model for SyncMutationResult.
+type SyncMutationResult struct {
+	Error      *string                  `json:"error,omitempty"`
+	MutationId openapi_types.UUID       `json:"mutationId"`
+	Status     SyncMutationResultStatus `json:"status"`
+}
+
+// SyncMutationResultStatus defines model for SyncMutationResultStatus.
+type SyncMutationResultStatus string
+
+// SyncMutationsResult defines model for SyncMutationsResult.
+type SyncMutationsResult struct {
+	Results []SyncMutationResult `json:"results"`
+}
+
+// SyncResponse defines model for SyncResponse.
+type SyncResponse struct {
+	Changes []SyncChange `json:"changes"`
+	Cursor  int64        `json:"cursor"`
+	HasMore bool         `json:"hasMore"`
+}
+
 // Team defines model for Team.
 type Team struct {
 	CreatedAt   time.Time          `json:"createdAt"`
@@ -3085,6 +3258,14 @@ type ListMyBookingsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// RegisterDeviceJSONBody defines body for RegisterDevice for application/json ContentType.
+type RegisterDeviceJSONBody struct {
+	Auth     string `json:"auth"`
+	Endpoint string `json:"endpoint"`
+	P256dh   string `json:"p256dh"`
+	Platform string `json:"platform"`
+}
+
 // GetGapReportParams defines parameters for GetGapReport.
 type GetGapReportParams struct {
 	Role openapi_types.UUID `form:"role" json:"role"`
@@ -3094,6 +3275,11 @@ type GetGapReportParams struct {
 type PutMentorProfileParams struct {
 	// IfMatch ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict.
 	IfMatch IfMatch `json:"If-Match"`
+}
+
+// PutNotificationPreferencesJSONBody defines body for PutNotificationPreferences for application/json ContentType.
+type PutNotificationPreferencesJSONBody struct {
+	Items []NotificationPreference `json:"items"`
 }
 
 // UpdateMyTopicProgressParams defines parameters for UpdateMyTopicProgress.
@@ -3146,6 +3332,17 @@ type EnrollMissionParams struct {
 type CreateTeamParams struct {
 	// IdempotencyKey Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h.
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ListNotificationsParams defines parameters for ListNotifications.
+type ListNotificationsParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// MarkNotificationsReadJSONBody defines body for MarkNotificationsRead for application/json ContentType.
+type MarkNotificationsReadJSONBody struct {
+	UpToSeq int64 `json:"upToSeq"`
 }
 
 // ListReviewerQueueParams defines parameters for ListReviewerQueue.
@@ -3201,6 +3398,30 @@ type ListRoomMessagesParams struct {
 	Limit    *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// SearchMentorsParams defines parameters for SearchMentors.
+type SearchMentorsParams struct {
+	Q       *string             `form:"q,omitempty" json:"q,omitempty"`
+	TrackId *openapi_types.UUID `form:"trackId,omitempty" json:"trackId,omitempty"`
+	Kind    *string             `form:"kind,omitempty" json:"kind,omitempty"`
+	Status  *string             `form:"status,omitempty" json:"status,omitempty"`
+	Limit   *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// SearchRoadmapsParams defines parameters for SearchRoadmaps.
+type SearchRoadmapsParams struct {
+	Q       *string             `form:"q,omitempty" json:"q,omitempty"`
+	TrackId *openapi_types.UUID `form:"trackId,omitempty" json:"trackId,omitempty"`
+	Status  *string             `form:"status,omitempty" json:"status,omitempty"`
+	Limit   *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// SearchRoomsParams defines parameters for SearchRooms.
+type SearchRoomsParams struct {
+	Q      *string `form:"q,omitempty" json:"q,omitempty"`
+	Status *string `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListSkillsParams defines parameters for ListSkills.
 type ListSkillsParams struct {
 	TrackId *openapi_types.UUID `form:"trackId,omitempty" json:"trackId,omitempty"`
@@ -3233,6 +3454,17 @@ type AppendProcessLogParams struct {
 type SubmitReviewParams struct {
 	// IdempotencyKey Client-generated UUID. Same key + different body -> 422 idempotency_key_reuse. In progress -> 409 + Retry-After. Kept 48h.
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// GetSyncParams defines parameters for GetSync.
+type GetSyncParams struct {
+	Since *int64 `form:"since,omitempty" json:"since,omitempty"`
+	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ApplySyncMutationsJSONBody defines body for ApplySyncMutations for application/json ContentType.
+type ApplySyncMutationsJSONBody struct {
+	Mutations []SyncMutation `json:"mutations"`
 }
 
 // JoinTeamParams defines parameters for JoinTeam.
@@ -3307,8 +3539,14 @@ type UpdateMeJSONRequestBody = UpdateMeRequest
 // PutMyAvailabilityJSONRequestBody defines body for PutMyAvailability for application/json ContentType.
 type PutMyAvailabilityJSONRequestBody = PutAvailabilityRequest
 
+// RegisterDeviceJSONRequestBody defines body for RegisterDevice for application/json ContentType.
+type RegisterDeviceJSONRequestBody RegisterDeviceJSONBody
+
 // PutMentorProfileJSONRequestBody defines body for PutMentorProfile for application/json ContentType.
 type PutMentorProfileJSONRequestBody = MentorProfileInput
+
+// PutNotificationPreferencesJSONRequestBody defines body for PutNotificationPreferences for application/json ContentType.
+type PutNotificationPreferencesJSONRequestBody PutNotificationPreferencesJSONBody
 
 // UpdateProfileVisibilityJSONRequestBody defines body for UpdateProfileVisibility for application/json ContentType.
 type UpdateProfileVisibilityJSONRequestBody = ProfileVisibilityUpdate
@@ -3333,6 +3571,9 @@ type SubmitMentorApplicationJSONRequestBody = MentorApplicationInput
 
 // CreateTeamJSONRequestBody defines body for CreateTeam for application/json ContentType.
 type CreateTeamJSONRequestBody = CreateTeamRequest
+
+// MarkNotificationsReadJSONRequestBody defines body for MarkNotificationsRead for application/json ContentType.
+type MarkNotificationsReadJSONRequestBody MarkNotificationsReadJSONBody
 
 // CreateReportJSONRequestBody defines body for CreateReport for application/json ContentType.
 type CreateReportJSONRequestBody = CreateReportRequest
@@ -3378,6 +3619,9 @@ type AppendProcessLogJSONRequestBody = ProcessLogRequest
 
 // SubmitReviewJSONRequestBody defines body for SubmitReview for application/json ContentType.
 type SubmitReviewJSONRequestBody = ReviewInput
+
+// ApplySyncMutationsJSONRequestBody defines body for ApplySyncMutations for application/json ContentType.
+type ApplySyncMutationsJSONRequestBody ApplySyncMutationsJSONBody
 
 // PresignUploadJSONRequestBody defines body for PresignUpload for application/json ContentType.
 type PresignUploadJSONRequestBody = UploadPresignRequest
@@ -3525,6 +3769,12 @@ type ServerInterface interface {
 	// GetDashboard Composed learning dashboard for the caller.
 	// (GET /v1/me/dashboard)
 	GetDashboard(w http.ResponseWriter, r *http.Request)
+	// RegisterDevice Register device.
+	// (POST /v1/me/devices)
+	RegisterDevice(w http.ResponseWriter, r *http.Request)
+	// DeleteDevice Delete device.
+	// (DELETE /v1/me/devices/{id})
+	DeleteDevice(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetMyEvidence The caller's evidence rows, newest first.
 	// (GET /v1/me/evidence)
 	GetMyEvidence(w http.ResponseWriter, r *http.Request)
@@ -3540,6 +3790,9 @@ type ServerInterface interface {
 	// PutMentorProfile Replace the caller's mentor profile.
 	// (PUT /v1/me/mentor-profile)
 	PutMentorProfile(w http.ResponseWriter, r *http.Request, params PutMentorProfileParams)
+	// PutNotificationPreferences Put notification preferences.
+	// (PUT /v1/me/notification-preferences)
+	PutNotificationPreferences(w http.ResponseWriter, r *http.Request)
 	// UpdateProfileVisibility Update the caller's proof-profile visibility.
 	// (PATCH /v1/me/profile-visibility)
 	UpdateProfileVisibility(w http.ResponseWriter, r *http.Request)
@@ -3594,6 +3847,12 @@ type ServerInterface interface {
 	// CreateTeam Create a team for a mission and enroll the caller.
 	// (POST /v1/missions/{id}/teams)
 	CreateTeam(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params CreateTeamParams)
+	// ListNotifications List notifications.
+	// (GET /v1/notifications)
+	ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams)
+	// MarkNotificationsRead Mark notifications read.
+	// (POST /v1/notifications/read)
+	MarkNotificationsRead(w http.ResponseWriter, r *http.Request)
 	// Ping Contract probe.
 	// (GET /v1/ping)
 	Ping(w http.ResponseWriter, r *http.Request)
@@ -3666,6 +3925,15 @@ type ServerInterface interface {
 	// ScheduleRoomSession Schedule a session in a room.
 	// (POST /v1/rooms/{id}/sessions)
 	ScheduleRoomSession(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SearchMentors Search mentors.
+	// (GET /v1/search/mentors)
+	SearchMentors(w http.ResponseWriter, r *http.Request, params SearchMentorsParams)
+	// SearchRoadmaps Search roadmaps.
+	// (GET /v1/search/roadmaps)
+	SearchRoadmaps(w http.ResponseWriter, r *http.Request, params SearchRoadmapsParams)
+	// SearchRooms Search rooms.
+	// (GET /v1/search/rooms)
+	SearchRooms(w http.ResponseWriter, r *http.Request, params SearchRoomsParams)
 	// CreateSimulationRun Start a simulation run.
 	// (POST /v1/simulation-runs)
 	CreateSimulationRun(w http.ResponseWriter, r *http.Request)
@@ -3708,6 +3976,12 @@ type ServerInterface interface {
 	// SubmitReview Submit a rubric review for a submission.
 	// (POST /v1/submissions/{id}/reviews)
 	SubmitReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params SubmitReviewParams)
+	// GetSync Sync changes.
+	// (GET /v1/sync)
+	GetSync(w http.ResponseWriter, r *http.Request, params GetSyncParams)
+	// ApplySyncMutations Apply sync mutations.
+	// (POST /v1/sync/mutations)
+	ApplySyncMutations(w http.ResponseWriter, r *http.Request)
 	// JoinTeam Claim a seat in a team.
 	// (POST /v1/teams/{id}/join)
 	JoinTeam(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params JoinTeamParams)
@@ -4011,6 +4285,18 @@ func (_ Unimplemented) GetDashboard(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RegisterDevice Register device.
+// (POST /v1/me/devices)
+func (_ Unimplemented) RegisterDevice(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteDevice Delete device.
+// (DELETE /v1/me/devices/{id})
+func (_ Unimplemented) DeleteDevice(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetMyEvidence The caller's evidence rows, newest first.
 // (GET /v1/me/evidence)
 func (_ Unimplemented) GetMyEvidence(w http.ResponseWriter, r *http.Request) {
@@ -4038,6 +4324,12 @@ func (_ Unimplemented) GetMentorProfile(w http.ResponseWriter, r *http.Request) 
 // PutMentorProfile Replace the caller's mentor profile.
 // (PUT /v1/me/mentor-profile)
 func (_ Unimplemented) PutMentorProfile(w http.ResponseWriter, r *http.Request, params PutMentorProfileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutNotificationPreferences Put notification preferences.
+// (PUT /v1/me/notification-preferences)
+func (_ Unimplemented) PutNotificationPreferences(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4146,6 +4438,18 @@ func (_ Unimplemented) EnrollMission(w http.ResponseWriter, r *http.Request, id 
 // CreateTeam Create a team for a mission and enroll the caller.
 // (POST /v1/missions/{id}/teams)
 func (_ Unimplemented) CreateTeam(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params CreateTeamParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListNotifications List notifications.
+// (GET /v1/notifications)
+func (_ Unimplemented) ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MarkNotificationsRead Mark notifications read.
+// (POST /v1/notifications/read)
+func (_ Unimplemented) MarkNotificationsRead(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4293,6 +4597,24 @@ func (_ Unimplemented) ScheduleRoomSession(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// SearchMentors Search mentors.
+// (GET /v1/search/mentors)
+func (_ Unimplemented) SearchMentors(w http.ResponseWriter, r *http.Request, params SearchMentorsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchRoadmaps Search roadmaps.
+// (GET /v1/search/roadmaps)
+func (_ Unimplemented) SearchRoadmaps(w http.ResponseWriter, r *http.Request, params SearchRoadmapsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchRooms Search rooms.
+// (GET /v1/search/rooms)
+func (_ Unimplemented) SearchRooms(w http.ResponseWriter, r *http.Request, params SearchRoomsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CreateSimulationRun Start a simulation run.
 // (POST /v1/simulation-runs)
 func (_ Unimplemented) CreateSimulationRun(w http.ResponseWriter, r *http.Request) {
@@ -4374,6 +4696,18 @@ func (_ Unimplemented) ResubmitSubmission(w http.ResponseWriter, r *http.Request
 // SubmitReview Submit a rubric review for a submission.
 // (POST /v1/submissions/{id}/reviews)
 func (_ Unimplemented) SubmitReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params SubmitReviewParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSync Sync changes.
+// (GET /v1/sync)
+func (_ Unimplemented) GetSync(w http.ResponseWriter, r *http.Request, params GetSyncParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplySyncMutations Apply sync mutations.
+// (POST /v1/sync/mutations)
+func (_ Unimplemented) ApplySyncMutations(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5823,6 +6157,46 @@ func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// RegisterDevice operation middleware
+func (siw *ServerInterfaceWrapper) RegisterDevice(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterDevice(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDevice operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDevice(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyEvidence operation middleware
 func (siw *ServerInterfaceWrapper) GetMyEvidence(w http.ResponseWriter, r *http.Request) {
 
@@ -5934,6 +6308,20 @@ func (siw *ServerInterfaceWrapper) PutMentorProfile(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutMentorProfile(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutNotificationPreferences operation middleware
+func (siw *ServerInterfaceWrapper) PutNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutNotificationPreferences(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6544,6 +6932,66 @@ func (siw *ServerInterfaceWrapper) CreateTeam(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateTeam(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotifications operation middleware
+func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNotificationsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotifications(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkNotificationsRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkNotificationsRead(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkNotificationsRead(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7353,6 +7801,222 @@ func (siw *ServerInterfaceWrapper) ScheduleRoomSession(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// SearchMentors operation middleware
+func (siw *ServerInterfaceWrapper) SearchMentors(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchMentorsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "trackId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "trackId", r.URL.Query(), &params.TrackId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "trackId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "trackId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchMentors(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchRoadmaps operation middleware
+func (siw *ServerInterfaceWrapper) SearchRoadmaps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchRoadmapsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "trackId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "trackId", r.URL.Query(), &params.TrackId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "trackId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "trackId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchRoadmaps(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchRooms operation middleware
+func (siw *ServerInterfaceWrapper) SearchRooms(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchRoomsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchRooms(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateSimulationRun operation middleware
 func (siw *ServerInterfaceWrapper) CreateSimulationRun(w http.ResponseWriter, r *http.Request) {
 
@@ -7821,6 +8485,66 @@ func (siw *ServerInterfaceWrapper) SubmitReview(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SubmitReview(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSync operation middleware
+func (siw *ServerInterfaceWrapper) GetSync(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSyncParams
+
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSync(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplySyncMutations operation middleware
+func (siw *ServerInterfaceWrapper) ApplySyncMutations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplySyncMutations(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8321,6 +9045,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/me/career-fit", wrapper.GetCareerFit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/notifications", wrapper.ListNotifications)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/notifications/read", wrapper.MarkNotificationsRead)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/sync", wrapper.GetSync)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/sync/mutations", wrapper.ApplySyncMutations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/me/notification-preferences", wrapper.PutNotificationPreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/me/devices", wrapper.RegisterDevice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/me/devices/{id}", wrapper.DeleteDevice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/search/mentors", wrapper.SearchMentors)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/search/roadmaps", wrapper.SearchRoadmaps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/search/rooms", wrapper.SearchRooms)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/missions", wrapper.ListMissions)
@@ -12409,6 +13163,110 @@ func (response GetDashboarddefaultApplicationProblemPlusJSONResponse) VisitGetDa
 	return err
 }
 
+type RegisterDeviceRequestObject struct {
+	Body *RegisterDeviceJSONRequestBody
+}
+
+type RegisterDeviceResponseObject interface {
+	VisitRegisterDeviceResponse(w http.ResponseWriter) error
+}
+
+type RegisterDevice201JSONResponse Device
+
+func (response RegisterDevice201JSONResponse) VisitRegisterDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterDevice400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterDevice400ApplicationProblemPlusJSONResponse) VisitRegisterDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterDevicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RegisterDevicedefaultApplicationProblemPlusJSONResponse) VisitRegisterDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDeviceRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteDeviceResponseObject interface {
+	VisitDeleteDeviceResponse(w http.ResponseWriter) error
+}
+
+type DeleteDevice204Response struct {
+}
+
+func (response DeleteDevice204Response) VisitDeleteDeviceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDevice400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDevice400ApplicationProblemPlusJSONResponse) VisitDeleteDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDevicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteDevicedefaultApplicationProblemPlusJSONResponse) VisitDeleteDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyEvidenceRequestObject struct {
 }
 
@@ -12801,6 +13659,61 @@ type PutMentorProfiledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response PutMentorProfiledefaultApplicationProblemPlusJSONResponse) VisitPutMentorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutNotificationPreferencesRequestObject struct {
+	Body *PutNotificationPreferencesJSONRequestBody
+}
+
+type PutNotificationPreferencesResponseObject interface {
+	VisitPutNotificationPreferencesResponse(w http.ResponseWriter) error
+}
+
+type PutNotificationPreferences200JSONResponse NotificationPreferences
+
+func (response PutNotificationPreferences200JSONResponse) VisitPutNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutNotificationPreferences400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PutNotificationPreferences400ApplicationProblemPlusJSONResponse) VisitPutNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutNotificationPreferencesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PutNotificationPreferencesdefaultApplicationProblemPlusJSONResponse) VisitPutNotificationPreferencesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -14109,6 +15022,119 @@ type CreateTeamdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateTeamdefaultApplicationProblemPlusJSONResponse) VisitCreateTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationsRequestObject struct {
+	Params ListNotificationsParams
+}
+
+type ListNotificationsResponseObject interface {
+	VisitListNotificationsResponse(w http.ResponseWriter) error
+}
+
+type ListNotifications200JSONResponse NotificationPage
+
+func (response ListNotifications200JSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotifications400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListNotifications400ApplicationProblemPlusJSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListNotificationsdefaultApplicationProblemPlusJSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationsReadRequestObject struct {
+	Body *MarkNotificationsReadJSONRequestBody
+}
+
+type MarkNotificationsReadResponseObject interface {
+	VisitMarkNotificationsReadResponse(w http.ResponseWriter) error
+}
+
+type MarkNotificationsRead200JSONResponse struct {
+	UpToSeq int64 `json:"upToSeq"`
+	Updated int   `json:"updated"`
+}
+
+func (response MarkNotificationsRead200JSONResponse) VisitMarkNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationsRead400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response MarkNotificationsRead400ApplicationProblemPlusJSONResponse) VisitMarkNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationsReaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response MarkNotificationsReaddefaultApplicationProblemPlusJSONResponse) VisitMarkNotificationsReadResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -16149,6 +17175,203 @@ func (response ScheduleRoomSessiondefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type SearchMentorsRequestObject struct {
+	Params SearchMentorsParams
+}
+
+type SearchMentorsResponseObject interface {
+	VisitSearchMentorsResponse(w http.ResponseWriter) error
+}
+
+type SearchMentors200JSONResponse struct {
+	Items []struct {
+		Headline          *string               `json:"headline,omitempty"`
+		Id                openapi_types.UUID    `json:"id"`
+		Kind              *string               `json:"kind,omitempty"`
+		Languages         *[]string             `json:"languages,omitempty"`
+		Level             *string               `json:"level,omitempty"`
+		Name              string                `json:"name"`
+		RatingAvg         *float32              `json:"ratingAvg,omitempty"`
+		RatingCount       *int                  `json:"ratingCount,omitempty"`
+		Status            *string               `json:"status,omitempty"`
+		Topics            *string               `json:"topics,omitempty"`
+		TrackIds          *[]openapi_types.UUID `json:"trackIds,omitempty"`
+		VerificationLevel *string               `json:"verificationLevel,omitempty"`
+	} `json:"items"`
+}
+
+func (response SearchMentors200JSONResponse) VisitSearchMentorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchMentors400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SearchMentors400ApplicationProblemPlusJSONResponse) VisitSearchMentorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchMentorsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SearchMentorsdefaultApplicationProblemPlusJSONResponse) VisitSearchMentorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchRoadmapsRequestObject struct {
+	Params SearchRoadmapsParams
+}
+
+type SearchRoadmapsResponseObject interface {
+	VisitSearchRoadmapsResponse(w http.ResponseWriter) error
+}
+
+type SearchRoadmaps200JSONResponse struct {
+	Items []struct {
+		DocVersion *int                `json:"docVersion,omitempty"`
+		Id         openapi_types.UUID  `json:"id"`
+		Status     *string             `json:"status,omitempty"`
+		Summary    *string             `json:"summary,omitempty"`
+		Title      string              `json:"title"`
+		TrackId    *openapi_types.UUID `json:"trackId,omitempty"`
+	} `json:"items"`
+}
+
+func (response SearchRoadmaps200JSONResponse) VisitSearchRoadmapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchRoadmaps400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SearchRoadmaps400ApplicationProblemPlusJSONResponse) VisitSearchRoadmapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchRoadmapsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SearchRoadmapsdefaultApplicationProblemPlusJSONResponse) VisitSearchRoadmapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchRoomsRequestObject struct {
+	Params SearchRoomsParams
+}
+
+type SearchRoomsResponseObject interface {
+	VisitSearchRoomsResponse(w http.ResponseWriter) error
+}
+
+type SearchRooms200JSONResponse struct {
+	Items []struct {
+		DocVersion *int               `json:"docVersion,omitempty"`
+		Id         openapi_types.UUID `json:"id"`
+		Status     *string            `json:"status,omitempty"`
+		Subject    *string            `json:"subject,omitempty"`
+		Title      string             `json:"title"`
+	} `json:"items"`
+}
+
+func (response SearchRooms200JSONResponse) VisitSearchRoomsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchRooms400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SearchRooms400ApplicationProblemPlusJSONResponse) VisitSearchRoomsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchRoomsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SearchRoomsdefaultApplicationProblemPlusJSONResponse) VisitSearchRoomsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateSimulationRunRequestObject struct {
 	Body *CreateSimulationRunJSONRequestBody
 }
@@ -17320,6 +18543,116 @@ func (response SubmitReviewdefaultApplicationProblemPlusJSONResponse) VisitSubmi
 	return err
 }
 
+type GetSyncRequestObject struct {
+	Params GetSyncParams
+}
+
+type GetSyncResponseObject interface {
+	VisitGetSyncResponse(w http.ResponseWriter) error
+}
+
+type GetSync200JSONResponse SyncResponse
+
+func (response GetSync200JSONResponse) VisitGetSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSync400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetSync400ApplicationProblemPlusJSONResponse) VisitGetSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSyncdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSyncdefaultApplicationProblemPlusJSONResponse) VisitGetSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplySyncMutationsRequestObject struct {
+	Body *ApplySyncMutationsJSONRequestBody
+}
+
+type ApplySyncMutationsResponseObject interface {
+	VisitApplySyncMutationsResponse(w http.ResponseWriter) error
+}
+
+type ApplySyncMutations200JSONResponse SyncMutationsResult
+
+func (response ApplySyncMutations200JSONResponse) VisitApplySyncMutationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplySyncMutations400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ApplySyncMutations400ApplicationProblemPlusJSONResponse) VisitApplySyncMutationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplySyncMutationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApplySyncMutationsdefaultApplicationProblemPlusJSONResponse) VisitApplySyncMutationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type JoinTeamRequestObject struct {
 	Id     openapi_types.UUID `json:"id"`
 	Params JoinTeamParams
@@ -17920,6 +19253,12 @@ type StrictServerInterface interface {
 	// GetDashboard Composed learning dashboard for the caller.
 	// (GET /v1/me/dashboard)
 	GetDashboard(ctx context.Context, request GetDashboardRequestObject) (GetDashboardResponseObject, error)
+	// RegisterDevice Register device.
+	// (POST /v1/me/devices)
+	RegisterDevice(ctx context.Context, request RegisterDeviceRequestObject) (RegisterDeviceResponseObject, error)
+	// DeleteDevice Delete device.
+	// (DELETE /v1/me/devices/{id})
+	DeleteDevice(ctx context.Context, request DeleteDeviceRequestObject) (DeleteDeviceResponseObject, error)
 	// GetMyEvidence The caller's evidence rows, newest first.
 	// (GET /v1/me/evidence)
 	GetMyEvidence(ctx context.Context, request GetMyEvidenceRequestObject) (GetMyEvidenceResponseObject, error)
@@ -17935,6 +19274,9 @@ type StrictServerInterface interface {
 	// PutMentorProfile Replace the caller's mentor profile.
 	// (PUT /v1/me/mentor-profile)
 	PutMentorProfile(ctx context.Context, request PutMentorProfileRequestObject) (PutMentorProfileResponseObject, error)
+	// PutNotificationPreferences Put notification preferences.
+	// (PUT /v1/me/notification-preferences)
+	PutNotificationPreferences(ctx context.Context, request PutNotificationPreferencesRequestObject) (PutNotificationPreferencesResponseObject, error)
 	// UpdateProfileVisibility Update the caller's proof-profile visibility.
 	// (PATCH /v1/me/profile-visibility)
 	UpdateProfileVisibility(ctx context.Context, request UpdateProfileVisibilityRequestObject) (UpdateProfileVisibilityResponseObject, error)
@@ -17989,6 +19331,12 @@ type StrictServerInterface interface {
 	// CreateTeam Create a team for a mission and enroll the caller.
 	// (POST /v1/missions/{id}/teams)
 	CreateTeam(ctx context.Context, request CreateTeamRequestObject) (CreateTeamResponseObject, error)
+	// ListNotifications List notifications.
+	// (GET /v1/notifications)
+	ListNotifications(ctx context.Context, request ListNotificationsRequestObject) (ListNotificationsResponseObject, error)
+	// MarkNotificationsRead Mark notifications read.
+	// (POST /v1/notifications/read)
+	MarkNotificationsRead(ctx context.Context, request MarkNotificationsReadRequestObject) (MarkNotificationsReadResponseObject, error)
 	// Ping Contract probe.
 	// (GET /v1/ping)
 	Ping(ctx context.Context, request PingRequestObject) (PingResponseObject, error)
@@ -18061,6 +19409,15 @@ type StrictServerInterface interface {
 	// ScheduleRoomSession Schedule a session in a room.
 	// (POST /v1/rooms/{id}/sessions)
 	ScheduleRoomSession(ctx context.Context, request ScheduleRoomSessionRequestObject) (ScheduleRoomSessionResponseObject, error)
+	// SearchMentors Search mentors.
+	// (GET /v1/search/mentors)
+	SearchMentors(ctx context.Context, request SearchMentorsRequestObject) (SearchMentorsResponseObject, error)
+	// SearchRoadmaps Search roadmaps.
+	// (GET /v1/search/roadmaps)
+	SearchRoadmaps(ctx context.Context, request SearchRoadmapsRequestObject) (SearchRoadmapsResponseObject, error)
+	// SearchRooms Search rooms.
+	// (GET /v1/search/rooms)
+	SearchRooms(ctx context.Context, request SearchRoomsRequestObject) (SearchRoomsResponseObject, error)
 	// CreateSimulationRun Start a simulation run.
 	// (POST /v1/simulation-runs)
 	CreateSimulationRun(ctx context.Context, request CreateSimulationRunRequestObject) (CreateSimulationRunResponseObject, error)
@@ -18103,6 +19460,12 @@ type StrictServerInterface interface {
 	// SubmitReview Submit a rubric review for a submission.
 	// (POST /v1/submissions/{id}/reviews)
 	SubmitReview(ctx context.Context, request SubmitReviewRequestObject) (SubmitReviewResponseObject, error)
+	// GetSync Sync changes.
+	// (GET /v1/sync)
+	GetSync(ctx context.Context, request GetSyncRequestObject) (GetSyncResponseObject, error)
+	// ApplySyncMutations Apply sync mutations.
+	// (POST /v1/sync/mutations)
+	ApplySyncMutations(ctx context.Context, request ApplySyncMutationsRequestObject) (ApplySyncMutationsResponseObject, error)
 	// JoinTeam Claim a seat in a team.
 	// (POST /v1/teams/{id}/join)
 	JoinTeam(ctx context.Context, request JoinTeamRequestObject) (JoinTeamResponseObject, error)
@@ -19491,6 +20854,63 @@ func (sh *strictHandler) GetDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// RegisterDevice operation middleware
+func (sh *strictHandler) RegisterDevice(w http.ResponseWriter, r *http.Request) {
+	var request RegisterDeviceRequestObject
+
+	var body RegisterDeviceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RegisterDevice(ctx, request.(RegisterDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterDeviceResponseObject); ok {
+		if err := validResponse.VisitRegisterDeviceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDevice operation middleware
+func (sh *strictHandler) DeleteDevice(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteDeviceRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteDevice(ctx, request.(DeleteDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDeviceResponseObject); ok {
+		if err := validResponse.VisitDeleteDeviceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMyEvidence operation middleware
 func (sh *strictHandler) GetMyEvidence(w http.ResponseWriter, r *http.Request) {
 	var request GetMyEvidenceRequestObject
@@ -19615,6 +21035,37 @@ func (sh *strictHandler) PutMentorProfile(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutMentorProfileResponseObject); ok {
 		if err := validResponse.VisitPutMentorProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutNotificationPreferences operation middleware
+func (sh *strictHandler) PutNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	var request PutNotificationPreferencesRequestObject
+
+	var body PutNotificationPreferencesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutNotificationPreferences(ctx, request.(PutNotificationPreferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutNotificationPreferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutNotificationPreferencesResponseObject); ok {
+		if err := validResponse.VisitPutNotificationPreferencesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -20130,6 +21581,63 @@ func (sh *strictHandler) CreateTeam(w http.ResponseWriter, r *http.Request, id o
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateTeamResponseObject); ok {
 		if err := validResponse.VisitCreateTeamResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNotifications operation middleware
+func (sh *strictHandler) ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams) {
+	var request ListNotificationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNotifications(ctx, request.(ListNotificationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotifications")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNotificationsResponseObject); ok {
+		if err := validResponse.VisitListNotificationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarkNotificationsRead operation middleware
+func (sh *strictHandler) MarkNotificationsRead(w http.ResponseWriter, r *http.Request) {
+	var request MarkNotificationsReadRequestObject
+
+	var body MarkNotificationsReadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MarkNotificationsRead(ctx, request.(MarkNotificationsReadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkNotificationsRead")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MarkNotificationsReadResponseObject); ok {
+		if err := validResponse.VisitMarkNotificationsReadResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -20824,6 +22332,84 @@ func (sh *strictHandler) ScheduleRoomSession(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// SearchMentors operation middleware
+func (sh *strictHandler) SearchMentors(w http.ResponseWriter, r *http.Request, params SearchMentorsParams) {
+	var request SearchMentorsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchMentors(ctx, request.(SearchMentorsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchMentors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchMentorsResponseObject); ok {
+		if err := validResponse.VisitSearchMentorsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchRoadmaps operation middleware
+func (sh *strictHandler) SearchRoadmaps(w http.ResponseWriter, r *http.Request, params SearchRoadmapsParams) {
+	var request SearchRoadmapsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchRoadmaps(ctx, request.(SearchRoadmapsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchRoadmaps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchRoadmapsResponseObject); ok {
+		if err := validResponse.VisitSearchRoadmapsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchRooms operation middleware
+func (sh *strictHandler) SearchRooms(w http.ResponseWriter, r *http.Request, params SearchRoomsParams) {
+	var request SearchRoomsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchRooms(ctx, request.(SearchRoomsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchRooms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchRoomsResponseObject); ok {
+		if err := validResponse.VisitSearchRoomsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateSimulationRun operation middleware
 func (sh *strictHandler) CreateSimulationRun(w http.ResponseWriter, r *http.Request) {
 	var request CreateSimulationRunRequestObject
@@ -21222,6 +22808,63 @@ func (sh *strictHandler) SubmitReview(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SubmitReviewResponseObject); ok {
 		if err := validResponse.VisitSubmitReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSync operation middleware
+func (sh *strictHandler) GetSync(w http.ResponseWriter, r *http.Request, params GetSyncParams) {
+	var request GetSyncRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSync(ctx, request.(GetSyncRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSync")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSyncResponseObject); ok {
+		if err := validResponse.VisitGetSyncResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApplySyncMutations operation middleware
+func (sh *strictHandler) ApplySyncMutations(w http.ResponseWriter, r *http.Request) {
+	var request ApplySyncMutationsRequestObject
+
+	var body ApplySyncMutationsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApplySyncMutations(ctx, request.(ApplySyncMutationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApplySyncMutations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApplySyncMutationsResponseObject); ok {
+		if err := validResponse.VisitApplySyncMutationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

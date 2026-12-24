@@ -1,0 +1,35 @@
+groups:
+  - name: nex-m14
+    rules:
+      - alert: OutboxOldestUnpublishedHigh
+        expr: outbox_oldest_unpublished_seconds > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox has unpublished events older than 5 minutes"
+          description: "The relay may be stuck. Check outbox-stuck runbook."
+
+      - alert: RiverQueueDepthHigh
+        expr: sum(river_queue_depth) by (queue) > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "River queue {{ $labels.queue }} depth is high"
+
+      - alert: RiverDiscardedJobsGrowing
+        expr: increase(river_job_discarded_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "River discarded jobs increased in the last 15 minutes"
+
+      - alert: WebSocketConnectionsSpike
+        expr: ws_connections > 10000
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "WebSocket connections above 10000"

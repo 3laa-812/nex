@@ -15,6 +15,24 @@ import (
 	"github.com/3laa-812/nex/backend/internal/platform/httpx"
 )
 
+// Notify is the notify module HTTP adapter.
+type Notify interface {
+	ListNotifications(context.Context, apigen.ListNotificationsRequestObject) (apigen.ListNotificationsResponseObject, error)
+	MarkNotificationsRead(context.Context, apigen.MarkNotificationsReadRequestObject) (apigen.MarkNotificationsReadResponseObject, error)
+	GetSync(context.Context, apigen.GetSyncRequestObject) (apigen.GetSyncResponseObject, error)
+	ApplySyncMutations(context.Context, apigen.ApplySyncMutationsRequestObject) (apigen.ApplySyncMutationsResponseObject, error)
+	PutNotificationPreferences(context.Context, apigen.PutNotificationPreferencesRequestObject) (apigen.PutNotificationPreferencesResponseObject, error)
+	RegisterDevice(context.Context, apigen.RegisterDeviceRequestObject) (apigen.RegisterDeviceResponseObject, error)
+	DeleteDevice(context.Context, apigen.DeleteDeviceRequestObject) (apigen.DeleteDeviceResponseObject, error)
+}
+
+// Search is the search module HTTP adapter.
+type Search interface {
+	SearchMentors(context.Context, apigen.SearchMentorsRequestObject) (apigen.SearchMentorsResponseObject, error)
+	SearchRoadmaps(context.Context, apigen.SearchRoadmapsRequestObject) (apigen.SearchRoadmapsResponseObject, error)
+	SearchRooms(context.Context, apigen.SearchRoomsRequestObject) (apigen.SearchRoomsResponseObject, error)
+}
+
 // Server implements the generated StrictServerInterface for ops routes.
 type Server struct {
 	log      *slog.Logger
@@ -101,6 +119,8 @@ type Server struct {
 	mentoring Mentoring
 	rooms     Rooms
 	admin     Admin
+	notify    Notify
+	search    Search
 }
 
 // Rooms is the rooms module HTTP adapter.
@@ -301,6 +321,92 @@ func (s *Server) SetRooms(v Rooms) { s.rooms = v }
 
 // SetAdmin mounts the admin HTTP adapter.
 func (s *Server) SetAdmin(v Admin) { s.admin = v }
+
+// SetNotify mounts the notify HTTP adapter.
+func (s *Server) SetNotify(v Notify) { s.notify = v }
+
+// ListNotifications delegates to notify handler.
+func (s *Server) ListNotifications(ctx context.Context, r apigen.ListNotificationsRequestObject) (apigen.ListNotificationsResponseObject, error) {
+	if s.notify == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "notify is not mounted", nil)
+	}
+	return s.notify.ListNotifications(ctx, r)
+}
+
+// MarkNotificationsRead delegates to notify handler.
+func (s *Server) MarkNotificationsRead(ctx context.Context, r apigen.MarkNotificationsReadRequestObject) (apigen.MarkNotificationsReadResponseObject, error) {
+	if s.notify == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "notify is not mounted", nil)
+	}
+	return s.notify.MarkNotificationsRead(ctx, r)
+}
+
+// GetSync delegates to notify handler.
+func (s *Server) GetSync(ctx context.Context, r apigen.GetSyncRequestObject) (apigen.GetSyncResponseObject, error) {
+	if s.notify == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "notify is not mounted", nil)
+	}
+	return s.notify.GetSync(ctx, r)
+}
+
+// ApplySyncMutations delegates to notify handler.
+func (s *Server) ApplySyncMutations(ctx context.Context, r apigen.ApplySyncMutationsRequestObject) (apigen.ApplySyncMutationsResponseObject, error) {
+	if s.notify == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "notify is not mounted", nil)
+	}
+	return s.notify.ApplySyncMutations(ctx, r)
+}
+
+// PutNotificationPreferences delegates to notify handler.
+func (s *Server) PutNotificationPreferences(ctx context.Context, r apigen.PutNotificationPreferencesRequestObject) (apigen.PutNotificationPreferencesResponseObject, error) {
+	if s.notify == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "notify is not mounted", nil)
+	}
+	return s.notify.PutNotificationPreferences(ctx, r)
+}
+
+// RegisterDevice delegates to notify handler.
+func (s *Server) RegisterDevice(ctx context.Context, r apigen.RegisterDeviceRequestObject) (apigen.RegisterDeviceResponseObject, error) {
+	if s.notify == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "notify is not mounted", nil)
+	}
+	return s.notify.RegisterDevice(ctx, r)
+}
+
+// DeleteDevice delegates to notify handler.
+func (s *Server) DeleteDevice(ctx context.Context, r apigen.DeleteDeviceRequestObject) (apigen.DeleteDeviceResponseObject, error) {
+	if s.notify == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "notify is not mounted", nil)
+	}
+	return s.notify.DeleteDevice(ctx, r)
+}
+
+// SetSearch mounts the search HTTP adapter.
+func (s *Server) SetSearch(v Search) { s.search = v }
+
+// SearchMentors delegates to the search handler when mounted.
+func (s *Server) SearchMentors(ctx context.Context, r apigen.SearchMentorsRequestObject) (apigen.SearchMentorsResponseObject, error) {
+	if s.search == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "search is not mounted", nil)
+	}
+	return s.search.SearchMentors(ctx, r)
+}
+
+// SearchRoadmaps delegates to the search handler when mounted.
+func (s *Server) SearchRoadmaps(ctx context.Context, r apigen.SearchRoadmapsRequestObject) (apigen.SearchRoadmapsResponseObject, error) {
+	if s.search == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "search is not mounted", nil)
+	}
+	return s.search.SearchRoadmaps(ctx, r)
+}
+
+// SearchRooms delegates to the search handler when mounted.
+func (s *Server) SearchRooms(ctx context.Context, r apigen.SearchRoomsRequestObject) (apigen.SearchRoomsResponseObject, error) {
+	if s.search == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "search is not mounted", nil)
+	}
+	return s.search.SearchRooms(ctx, r)
+}
 
 // ListRooms delegates to the rooms handler when mounted.
 func (s *Server) ListRooms(ctx context.Context, r apigen.ListRoomsRequestObject) (apigen.ListRoomsResponseObject, error) {

@@ -5,9 +5,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/http/pprof"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -18,9 +21,12 @@ import (
 	catalogjobs "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/jobs"
 	catalogpg "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/postgres"
 	catalogapp "github.com/3laa-812/nex/backend/internal/modules/catalog/app"
+	catalogdomain "github.com/3laa-812/nex/backend/internal/modules/catalog/domain"
 	evidencejobs "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/jobs"
 	evidencepg "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/postgres"
 	evidenceapp "github.com/3laa-812/nex/backend/internal/modules/evidence/app"
+	identitypg "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/postgres"
+	identityapp "github.com/3laa-812/nex/backend/internal/modules/identity/app"
 	learningjobs "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/jobs"
 	learningpg "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/postgres"
 	learningapp "github.com/3laa-812/nex/backend/internal/modules/learning/app"
@@ -32,10 +38,18 @@ import (
 	"github.com/3laa-812/nex/backend/internal/modules/mission/adapters/repofetch"
 	missionapp "github.com/3laa-812/nex/backend/internal/modules/mission/app"
 	missiondomain "github.com/3laa-812/nex/backend/internal/modules/mission/domain"
+	notifychannels "github.com/3laa-812/nex/backend/internal/modules/notify/adapters/channels"
+	notifyjobs "github.com/3laa-812/nex/backend/internal/modules/notify/adapters/jobs"
+	notifypg "github.com/3laa-812/nex/backend/internal/modules/notify/adapters/postgres"
+	notifyapp "github.com/3laa-812/nex/backend/internal/modules/notify/app"
 	roomsjobs "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/jobs"
 	roomspg "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/postgres"
 	roomsrealtime "github.com/3laa-812/nex/backend/internal/modules/rooms/adapters/realtime"
 	roomsapp "github.com/3laa-812/nex/backend/internal/modules/rooms/app"
+	searchjobs "github.com/3laa-812/nex/backend/internal/modules/search/adapters/jobs"
+	searchpg "github.com/3laa-812/nex/backend/internal/modules/search/adapters/postgres"
+	searchapp "github.com/3laa-812/nex/backend/internal/modules/search/app"
+	searchdomain "github.com/3laa-812/nex/backend/internal/modules/search/domain"
 	simjobs "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/jobs"
 	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
 	verifyjobs "github.com/3laa-812/nex/backend/internal/modules/verify/adapters/jobs"
@@ -93,6 +107,8 @@ func run() error {
 	}
 	defer pool.Close()
 	tel.RegisterPool(pool)
+	tel.RegisterOutbox(pool)
+	tel.RegisterRiver(pool)
 
 	runner := db.NewRunner(pool)
 	registry := events.NewRegistry()
@@ -171,14 +187,50 @@ func run() error {
 	mentoringJobs := workerMentoringJobs{store: mentoringStore}
 
 	roomsStore := roomspg.NewStore(pool)
-	var roomsRealtime roomsapp.TimerPublisher
-	if rdb := newWorkerRedis(cfg, log); rdb != nil {
+	rdb := newWorkerRedis(cfg, log)
+	if rdb != nil {
 		defer func() { _ = rdb.Close() }()
+	}
+	var roomsRealtime roomsapp.TimerPublisher
+	if rdb != nil {
 		roomsRealtime = roomsrealtime.New(wsgateway.NewRedisBus(rdb))
 	}
 	roomsSvc := roomsapp.NewService(roomsapp.Deps{
 		Tx: runner, Repo: roomsStore, Events: roomspg.NewEventAppender(), Realtime: roomsRealtime,
 	})
+
+	idStore := identitypg.New()
+	searchStore := searchpg.New(pool)
+	searchSvc := searchapp.New(searchStore)
+	searchMentorSrc := workerSearchMentorSource{runner: runner, store: idStore}
+	searchRoadmapSrc := workerSearchRoadmapSource{svc: catalogSvc}
+
+	// Notify: inbox consumer and best-effort delivery channels.
+	notifyStore := notifypg.New(pool)
+	idDirectory := identityapp.NewDirectory(runner, idStore.Users, idStore.Roles, idStore.Profiles)
+	notifySvc := notifyapp.New(notifyapp.Deps{
+		Tx: txRunnerOrDefault(runner), Store: notifyStore,
+		Directory: workerNotifyDirectory{dir: idDirectory},
+		Clock:     clock.System{}.Now, IDs: ids.V7{}.New,
+		Config: notifyapp.Config{AppURL: cfg.AppURL},
+		Log:    log.With("module", "notify"),
+	})
+	// Configure delivery channels once, based on available config.
+	var wsPub notifyapp.NotificationPublisher
+	var sock notifyapp.SocketChecker
+	if rdb != nil {
+		wsPub = notifychannels.NewWSPublisher(wsgateway.NewRedisBus(rdb))
+		sock = notifychannels.NewRedisSocketChecker(rdb)
+	}
+	var push notifyapp.PushSender
+	if cfg.NotifyVAPIDPublicKey != "" && cfg.NotifyVAPIDPrivateKey != "" {
+		push = notifychannels.NewWebPush(cfg.NotifyVAPIDPublicKey, cfg.NotifyVAPIDPrivateKey, cfg.NotifyVAPIDSubject, nil)
+	}
+	var email notifyapp.EmailSender
+	if cfg.NotifySMTPAddr != "" && cfg.NotifySMTPFrom != "" {
+		email = notifychannels.NewSMTP(cfg.NotifySMTPAddr, cfg.NotifySMTPFrom, cfg.NotifySMTPUsername, cfg.NotifySMTPPassword, cfg.AppURL)
+	}
+	notifySvc.SetDeliveryChannels(wsPub, sock, push, email)
 
 	register := func(w *river.Workers) {
 		river.AddWorker(w, catalogjobs.NewReviewExpiry(runner, catalogStore.Roadmaps, log.With("job", catalogjobs.ReviewExpiryKind)))
@@ -194,6 +246,7 @@ func run() error {
 		river.AddWorker(w, roomsjobs.NewAutoEndWorker(roomsSvc, log.With("job", roomsjobs.AutoEndKind)))
 		river.AddWorker(w, roomsjobs.NewRemindersWorker(roomsSvc, log.With("job", roomsjobs.RemindersKind)))
 		river.AddWorker(w, roomsjobs.NewReconcileCountersWorker(roomsSvc, log.With("job", roomsjobs.CounterReconcileKind)))
+		river.AddWorker(w, notifyjobs.NewDeliverWorker(notifySvc, log.With("job", notifyjobs.DeliverKind)))
 		if store != nil {
 			// The repository snapshot lands in the same bucket as the uploads.
 			snapshots := missionapp.NewService(missionStore, missionapp.Options{
@@ -234,6 +287,11 @@ func run() error {
 		return err
 	}
 
+	notifySvc.SetEnqueuer(notifyjobs.NewEnqueuer(client))
+	if err := notifyjobs.Subscribe(registry, notifySvc); err != nil {
+		return fmt.Errorf("worker: notify inbox consumer: %w", err)
+	}
+
 	// The snapshot consumer turns submission.created into a snapshot job. It
 	// needs object storage, so it registers only when the store exists.
 	if store != nil {
@@ -251,6 +309,52 @@ func run() error {
 	if err := learningjobs.Subscribe(registry, learningSvc); err != nil {
 		return fmt.Errorf("worker: learning consumers: %w", err)
 	}
+
+	searchRoomSrc := workerSearchRoomSource{runner: runner, store: roomsStore}
+	searchMissionSrc := workerSearchMissionSource{svc: missionSvc}
+	if err := searchjobs.Subscribe(registry, searchSvc, searchMentorSrc, searchRoadmapSrc, searchRoomSrc, searchMissionSrc); err != nil {
+		return fmt.Errorf("worker: search consumers: %w", err)
+	}
+
+	// Publish mission.published events so search indexes mission docs.
+	go func() {
+		appender := outbox.NewAppender()
+		cursor := ""
+		for {
+			page, err := missionSvc.ListMissions(context.Background(), nil, nil, cursor, 100)
+			if err != nil {
+				log.Warn("worker: mission publish list failed", "err", err)
+				return
+			}
+			err = runner.Run(context.Background(), func(ctx context.Context, tx db.Tx) error {
+				for _, m := range page.Items {
+					data, _ := json.Marshal(map[string]any{"missionId": m.ID})
+					ev := events.Event{
+						ID:          uuid.New(),
+						Type:        "mission.published",
+						Version:     1,
+						OccurredAt:  time.Now().UTC(),
+						Aggregate:   "mission",
+						AggregateID: m.ID,
+						AggVersion:  1,
+						Data:        data,
+					}
+					if err := appender.Append(ctx, tx, ev); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				log.Warn("worker: mission publish failed", "err", err)
+				return
+			}
+			if page.NextCursor == nil {
+				return
+			}
+			cursor = *page.NextCursor
+		}
+	}()
 
 	if err := verifyjobs.Subscribe(registry, verifySvc); err != nil {
 		return fmt.Errorf("worker: verify assignment consumer: %w", err)
@@ -277,6 +381,11 @@ func run() error {
 	r.Get("/healthz", httpx.Healthz)
 	r.Get("/readyz", httpx.Readyz(ready, map[string]httpx.Pinger{"postgres": pool}))
 	r.Handle("/metrics", tel.Handler())
+	r.HandleFunc("/debug/pprof/", pprof.Index)
+	r.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+	r.HandleFunc("/debug/pprof/profile", pprof.Profile)
+	r.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+	r.HandleFunc("/debug/pprof/trace", pprof.Trace)
 	services = append(services, func(ctx context.Context) error {
 		return httpx.Serve(ctx, log, httpx.NewServer(cfg.OpsAddr, r), ready, cfg.ShutdownTimeout)
 	})
@@ -358,6 +467,153 @@ func periodicJobs(withMedia bool) []*river.PeriodicJob {
 		}, &river.PeriodicJobOpts{ID: media.SweepJobKind}))
 	}
 	return out
+}
+
+// txRunnerOrDefault keeps the notify wiring concise: the worker always has a
+// real runner.
+func txRunnerOrDefault(r db.TxRunner) db.TxRunner { return r }
+
+// workerSearchMentorSource resolves mentor document facts from identity.
+type workerSearchMentorSource struct {
+	runner db.TxRunner
+	store  *identitypg.Store
+}
+
+func (s workerSearchMentorSource) MentorDoc(ctx context.Context, mentorID uuid.UUID) (searchdomain.MentorDoc, error) {
+	var doc searchdomain.MentorDoc
+	err := s.runner.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		u, err := s.store.Users.GetByID(ctx, tx, mentorID)
+		if err != nil {
+			return err
+		}
+		p, err := s.store.Profiles.GetMentor(ctx, tx, mentorID)
+		if err != nil {
+			return err
+		}
+		doc.MentorID = mentorID
+		doc.Name = u.DisplayName
+		doc.NameNorm = u.DisplayName
+		doc.HeadlineNorm = p.Headline
+		doc.TopicsNorm = strings.Join(p.Topics, " ")
+		doc.Kind = string(p.Kind)
+		if p.Level != nil {
+			lvl := string(*p.Level)
+			doc.Level = &lvl
+		}
+		doc.TrackIDs = p.TrackIDs
+		doc.Languages = p.Languages
+		doc.VerificationLevel = string(p.VerificationLevel)
+		doc.Status = string(p.Status)
+		doc.DocVersion = p.Version
+		return nil
+	})
+	return doc, err
+}
+
+// workerSearchRoadmapSource resolves roadmap document facts from catalog.
+type workerSearchRoadmapSource struct {
+	svc *catalogapp.Service
+}
+
+func (s workerSearchRoadmapSource) RoadmapDoc(ctx context.Context, roadmapID uuid.UUID, version int) (searchdomain.RoadmapDoc, error) {
+	rm, err := s.svc.Roadmap(ctx, roadmapID)
+	if err != nil {
+		return searchdomain.RoadmapDoc{}, err
+	}
+	title := rm.Title.Fallback(catalogdomain.LocaleAR)
+	summary := rm.Summary.Fallback(catalogdomain.LocaleAR)
+	if title == "" {
+		title = rm.Title.Fallback(catalogdomain.LocaleEN)
+	}
+	if summary == "" {
+		summary = rm.Summary.Fallback(catalogdomain.LocaleEN)
+	}
+	v := rm.Version
+	if version > 0 {
+		v = version
+	}
+	return searchdomain.RoadmapDoc{
+		RoadmapID:   roadmapID,
+		TitleNorm:   title,
+		SummaryNorm: summary,
+		TrackID:     rm.TrackID,
+		Status:      string(catalogdomain.RoadmapPublished),
+		DocVersion:  v,
+	}, nil
+}
+
+// workerSearchRoomSource resolves room document facts from rooms.
+type workerSearchRoomSource struct {
+	runner db.TxRunner
+	store  *roomspg.Store
+}
+
+func (s workerSearchRoomSource) RoomDoc(ctx context.Context, roomID uuid.UUID) (searchdomain.RoomDoc, error) {
+	var doc searchdomain.RoomDoc
+	err := s.runner.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		rm, err := s.store.GetRoom(ctx, tx, roomID)
+		if err != nil {
+			return err
+		}
+		doc.RoomID = roomID
+		doc.TitleNorm = rm.Title
+		doc.SubjectNorm = string(rm.Subject)
+		doc.Status = string(rm.Status)
+		doc.DocVersion = rm.Version
+		if doc.DocVersion == 0 {
+			doc.DocVersion = 1
+		}
+		return nil
+	})
+	return doc, err
+}
+
+// workerSearchMissionSource resolves mission document facts from mission.
+type workerSearchMissionSource struct {
+	svc *missionapp.Service
+}
+
+func (s workerSearchMissionSource) MissionDoc(ctx context.Context, missionID uuid.UUID) (searchdomain.MissionDoc, error) {
+	m, err := s.svc.GetMission(ctx, missionID)
+	if err != nil {
+		return searchdomain.MissionDoc{}, err
+	}
+	title := missionLocalized(m.Title, "ar")
+	brief := missionLocalized(m.Brief, "ar")
+	if title == "" {
+		title = missionLocalized(m.Title, "en")
+	}
+	if brief == "" {
+		brief = missionLocalized(m.Brief, "en")
+	}
+	return searchdomain.MissionDoc{
+		MissionID:  missionID,
+		TitleNorm:  title,
+		BriefNorm:  brief,
+		TrackID:    m.TrackID,
+		Status:     "published",
+		DocVersion: 1,
+	}, nil
+}
+
+func missionLocalized(t missiondomain.LocalizedText, locale string) string {
+	if v, ok := t[locale]; ok {
+		return v
+	}
+	return ""
+}
+
+// workerNotifyDirectory adapts identity's directory to notify's port.
+type workerNotifyDirectory struct{ dir *identityapp.DirectoryService }
+
+func (d workerNotifyDirectory) Email(ctx context.Context, userID uuid.UUID) (string, error) {
+	u, err := d.dir.Get(ctx, userID)
+	return u.Email, err
+}
+
+func (d workerNotifyDirectory) Timezone(ctx context.Context, userID uuid.UUID) (string, error) {
+	u, err := d.dir.Get(ctx, userID)
+	return u.Timezone, err
 }
 
 // workerMentoringJobs runs the scheduled mentoring jobs straight from the

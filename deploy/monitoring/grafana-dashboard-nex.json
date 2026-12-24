@@ -1,0 +1,43 @@
+{
+  "title": "NEX M14 Observability",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Outbox oldest unpublished age (s)",
+      "targets": [
+        { "expr": "outbox_oldest_unpublished_seconds", "legendFormat": "age" }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "River queue depth",
+      "targets": [
+        { "expr": "sum(river_queue_depth) by (queue,state)", "legendFormat": "{{queue}} {{state}}" }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "River discarded jobs",
+      "targets": [
+        { "expr": "river_job_discarded_total", "legendFormat": "discarded" }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "WebSocket connections",
+      "targets": [
+        { "expr": "ws_connections", "legendFormat": "connections" }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 }
+    }
+  ]
+}

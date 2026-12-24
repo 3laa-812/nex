@@ -19,6 +19,8 @@ tags:
   - name: catalog
   - name: learning
   - name: verify
+  - name: search
+  - name: notify
 paths:
   /healthz:
     get:
@@ -1279,6 +1281,336 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CareerFit" }
         "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/notifications:
+    get:
+      tags: [notify]
+      operationId: listNotifications
+      summary: List notifications.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: Notifications.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/notifications/read:
+    post:
+      tags: [notify]
+      operationId: markNotificationsRead
+      summary: Mark notifications read.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [upToSeq]
+              properties:
+                upToSeq: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Updated count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated, upToSeq]
+                properties:
+                  updated: { type: integer }
+                  upToSeq: { type: integer, format: int64 }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/sync:
+    get:
+      tags: [notify]
+      operationId: getSync
+      summary: Sync changes.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: since
+          in: query
+          required: false
+          schema: { type: integer, format: int64 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: Sync response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyncResponse" }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/sync/mutations:
+    post:
+      tags: [notify]
+      operationId: applySyncMutations
+      summary: Apply sync mutations.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mutations]
+              properties:
+                mutations:
+                  type: array
+                  items: { $ref: "#/components/schemas/SyncMutation" }
+      responses:
+        "200":
+          description: Mutations result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyncMutationsResult" }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/notification-preferences:
+    put:
+      tags: [notify]
+      operationId: putNotificationPreferences
+      summary: Put notification preferences.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items: { $ref: "#/components/schemas/NotificationPreference" }
+      responses:
+        "200":
+          description: Preferences.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPreferences" }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/devices:
+    post:
+      tags: [notify]
+      operationId: registerDevice
+      summary: Register device.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, endpoint, p256dh, auth]
+              properties:
+                platform: { type: string }
+                endpoint: { type: string }
+                p256dh: { type: string }
+                auth: { type: string }
+      responses:
+        "201":
+          description: Device.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Device" }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/devices/{id}:
+    delete:
+      tags: [notify]
+      operationId: deleteDevice
+      summary: Delete device.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Deleted.
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/search/mentors:
+    get:
+      tags: [search]
+      operationId: searchMentors
+      security: []
+      summary: Search mentors.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string }
+        - name: trackId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: kind
+          in: query
+          required: false
+          schema: { type: string }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, default: approved }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Matching mentors.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        headline: { type: string, nullable: true }
+                        topics: { type: string }
+                        kind: { type: string }
+                        level: { type: string, nullable: true }
+                        trackIds:
+                          type: array
+                          items: { type: string, format: uuid }
+                        languages:
+                          type: array
+                          items: { type: string }
+                        verificationLevel: { type: string }
+                        ratingAvg: { type: number, nullable: true }
+                        ratingCount: { type: integer }
+                        status: { type: string }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/search/roadmaps:
+    get:
+      tags: [search]
+      operationId: searchRoadmaps
+      security: []
+      summary: Search roadmaps.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string }
+        - name: trackId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, default: published }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Matching roadmaps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title]
+                      properties:
+                        id: { type: string, format: uuid }
+                        title: { type: string }
+                        summary: { type: string }
+                        trackId: { type: string, format: uuid }
+                        status: { type: string }
+                        docVersion: { type: integer }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/search/rooms:
+    get:
+      tags: [search]
+      operationId: searchRooms
+      security: []
+      summary: Search rooms.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Matching rooms.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title]
+                      properties:
+                        id: { type: string, format: uuid }
+                        title: { type: string }
+                        subject: { type: string }
+                        status: { type: string }
+                        docVersion: { type: integer }
+        "400": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
   /v1/missions:
@@ -2639,6 +2971,112 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    Notification:
+      type: object
+      required: [id, seq, type, payload, read, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        seq: { type: integer, format: int64 }
+        type: { type: string }
+        payload: { type: object, additionalProperties: true }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: [string, "null"], format: date-time }
+    NotificationPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Notification" }
+        nextCursor: { type: [string, "null"] }
+    SyncChange:
+      type: object
+      required: [seq, entity, id, op, version, changedAt]
+      properties:
+        seq: { type: integer, format: int64 }
+        entity: { type: string }
+        id: { type: string, format: uuid }
+        op: { $ref: "#/components/schemas/SyncChangeOp" }
+        version: { type: integer }
+        changedAt: { type: string, format: date-time }
+    SyncChangeOp:
+      type: string
+      enum: [upsert, delete]
+    SyncResponse:
+      type: object
+      required: [cursor, hasMore, changes]
+      properties:
+        cursor: { type: integer, format: int64 }
+        hasMore: { type: boolean }
+        changes:
+          type: array
+          items: { $ref: "#/components/schemas/SyncChange" }
+    SyncMutation:
+      type: object
+      required: [mutationId, kind]
+      properties:
+        mutationId: { type: string, format: uuid }
+        kind: { type: string }
+        roadmapId: { type: string, format: uuid }
+        topicId: { type: string, format: uuid }
+        status: { type: string }
+        note: { type: string }
+        body: { type: string }
+        submissionId: { type: string, format: uuid }
+        entryKind: { type: string }
+        runId: { type: string, format: uuid }
+        stepKey: { type: string }
+        optionId: { type: string }
+        baseVersion: { type: integer }
+    SyncMutationResult:
+      type: object
+      required: [mutationId, status]
+      properties:
+        mutationId: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/SyncMutationResultStatus" }
+        error: { type: string }
+    SyncMutationResultStatus:
+      type: string
+      enum: [applied, duplicate, failed]
+    SyncMutationsResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/SyncMutationResult" }
+    NotificationPreference:
+      type: object
+      required: [type, channel, enabled]
+      properties:
+        type: { type: string }
+        channel: { $ref: "#/components/schemas/NotificationPreferenceChannel" }
+        enabled: { type: boolean }
+        quietStart: { type: string }
+        quietEnd: { type: string }
+    NotificationPreferenceChannel:
+      type: string
+      enum: [push, email, inapp]
+    NotificationPreferences:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/NotificationPreference" }
+    Device:
+      type: object
+      required: [id, platform, endpoint, createdAt, lastSeen]
+      properties:
+        id: { type: string, format: uuid }
+        platform: { $ref: "#/components/schemas/DevicePlatform" }
+        endpoint: { type: string }
+        createdAt: { type: string, format: date-time }
+        lastSeen: { type: string, format: date-time }
+    DevicePlatform:
+      type: string
+      enum: [web_push]
     SkillStateList:
       type: object
       required: [items]

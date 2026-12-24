@@ -24,6 +24,8 @@ var Order = []string{
 	"evidence",
 	"mentoring",
 	"rooms",
+	"notify",
+	"search",
 	"admin",
-	// "notify", "payment", "search",
+	// "payment",
 }

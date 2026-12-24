@@ -18,6 +18,7 @@ const (
 	KindRateLimited
 	KindUnavailable
 	KindNotImplemented
+	KindGone
 )
 
 // Error is a safe, classified failure. Message may be shown to clients.

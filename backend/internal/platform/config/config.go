@@ -75,6 +75,17 @@ type Config struct {
 	// ClamAV scans uploads before they become available. With an empty address,
 	// uploads are type-checked but the scan state is skipped.
 	ClamAVAddr string `env:"NEX_CLAMAV_ADDR"`
+
+	// Notifications (M11). Empty VAPID keys disable Web Push; an empty SMTP
+	// address disables email delivery. AppURL is used in email links.
+	AppURL                string `env:"NEX_APP_URL" envDefault:"http://localhost:3000"`
+	NotifyVAPIDPublicKey  string `env:"NEX_VAPID_PUBLIC_KEY"`
+	NotifyVAPIDPrivateKey string `env:"NEX_VAPID_PRIVATE_KEY"`
+	NotifyVAPIDSubject    string `env:"NEX_VAPID_SUBJECT" envDefault:"mailto:admin@nex.local"`
+	NotifySMTPAddr        string `env:"NEX_SMTP_ADDR"`
+	NotifySMTPFrom        string `env:"NEX_SMTP_FROM"`
+	NotifySMTPUsername    string `env:"NEX_SMTP_USERNAME"`
+	NotifySMTPPassword    string `env:"NEX_SMTP_PASSWORD"`
 }
 
 // Load parses the environment and validates the result.

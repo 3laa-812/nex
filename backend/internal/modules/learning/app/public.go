@@ -565,3 +565,47 @@ func (s *Service) GetDashboard(ctx context.Context, userID uuid.UUID) (domain.Da
 	}
 	return dash, nil
 }
+
+// ApplyTopicStatus applies an offline topic status mutation. A matching base
+// version updates normally; when the base version is stale, the most recent
+// change by server receipt time wins (Backend-System-Design §13).
+func (s *Service) ApplyTopicStatus(ctx context.Context, userID, roadmapID, topicID uuid.UUID, status string, baseVersion int) error {
+	st := domain.TopicStatus(status)
+	if !st.Valid() {
+		return apperr.Wrap(apperr.KindValidation, "status_invalid", "unknown status", nil)
+	}
+	if roadmapID == uuid.Nil || topicID == uuid.Nil {
+		return apperr.BadRequest("roadmapId and topicId are required")
+	}
+	return Translate(s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		existing, err := s.store.GetTopicProgress(ctx, tx, userID, roadmapID, topicID)
+		now := s.clock.Now()
+		if err != nil {
+			p := domain.TopicProgress{
+				UserID: userID, RoadmapID: roadmapID, TopicID: topicID,
+				Status: st, Version: 1, UpdatedAt: now,
+			}
+			if _, err := s.store.InsertTopicProgress(ctx, tx, p); err != nil {
+				return err
+			}
+			if st == domain.TopicDone {
+				return s.store.RecordActivity(ctx, tx, userID, s.localDay(ctx, userID, now), 1)
+			}
+			return nil
+		}
+		// Stale base versions still apply: latest server receipt wins.
+		expected := existing.Version
+		if baseVersion > 0 && baseVersion == existing.Version {
+			expected = baseVersion
+		}
+		if _, err := s.store.UpdateTopicProgress(ctx, tx, domain.TopicProgress{
+			UserID: userID, RoadmapID: roadmapID, TopicID: topicID, Status: st, Note: existing.Note,
+		}, expected); err != nil {
+			return err
+		}
+		if st == domain.TopicDone && existing.Status != domain.TopicDone {
+			return s.store.RecordActivity(ctx, tx, userID, s.localDay(ctx, userID, now), 1)
+		}
+		return nil
+	}))
+}

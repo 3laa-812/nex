@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http/pprof"
 	"os"
 	"time"
 
@@ -42,6 +43,12 @@ func run() error {
 	}
 	log := obs.NewLogger(cfg.LogLevel, "ws")
 
+	tel, err := obs.New("ws")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tel.Shutdown(context.Background()) }()
+
 	ctx := context.Background()
 	pool, err := db.Open(ctx, db.Options{
 		URL:              cfg.DatabaseURL,
@@ -49,11 +56,13 @@ func run() error {
 		StatementTimeout: cfg.DBStatementTO,
 		LockTimeout:      cfg.DBLockTO,
 		AppName:          "nex-ws",
+		Tracer:           tel,
 	})
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
+	tel.RegisterPool(pool)
 
 	redisOpts, err := redis.ParseURL(cfg.RedisURL)
 	if err != nil {
@@ -79,12 +88,16 @@ func run() error {
 		Tickets:        issuer,
 		Bus:            wsgateway.NewRedisBus(redisClient),
 		Presence:       wsgateway.NewRedisPresence(redisClient),
+		Online:         wsgateway.NewRedisOnline(redisClient),
 		OriginPatterns: cfg.CORSAllowedOrigins,
+		OnConnect:      tel.WSConnected,
+		OnDisconnect:   tel.WSDisconnected,
 	})
 
 	ready := &httpx.Readiness{}
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, httpx.Recoverer(log))
+	r.Use(middleware.RequestID, httpx.Recoverer(log), httpx.SecurityHeaders)
+	r.Use(tel.Middleware)
 	r.Get("/healthz", httpx.Healthz)
 	r.Get("/readyz", httpx.Readyz(ready, map[string]httpx.Pinger{
 		"postgres": dbPinger{pool: pool},
@@ -93,23 +106,37 @@ func run() error {
 	r.Get("/v1", gateway.ServeHTTP)
 	r.Get("/ws", gateway.ServeHTTP)
 
-	return procrun.Notify(log, ready, cfg.ShutdownTimeout, func(ctx context.Context) error {
-		srv := httpx.NewServer(cfg.WSAddr, r)
-		srv.WriteTimeout = 0 // long-lived connections; per-message deadlines instead
-		errCh := make(chan error, 1)
-		go func() { errCh <- httpx.Serve(ctx, log, srv, ready, cfg.ShutdownTimeout) }()
-		select {
-		case err := <-errCh:
-			return err
-		case <-ctx.Done():
-			// Ask clients to reconnect with a jittered delay, then let the
-			// HTTP shutdown finish once every handler has returned.
-			gateway.Drain()
-			serveErr := <-errCh
-			gateway.Wait()
-			return procrun.IgnoreCancel(serveErr)
-		}
-	})
+	services := []procrun.Service{
+		func(ctx context.Context) error {
+			srv := httpx.NewServer(cfg.WSAddr, r)
+			srv.WriteTimeout = 0 // long-lived connections; per-message deadlines instead
+			errCh := make(chan error, 1)
+			go func() { errCh <- httpx.Serve(ctx, log, srv, ready, cfg.ShutdownTimeout) }()
+			select {
+			case err := <-errCh:
+				return err
+			case <-ctx.Done():
+				// Ask clients to reconnect with a jittered delay, then let the
+				// HTTP shutdown finish once every handler has returned.
+				gateway.Drain()
+				serveErr := <-errCh
+				gateway.Wait()
+				return procrun.IgnoreCancel(serveErr)
+			}
+		},
+		func(ctx context.Context) error {
+			// Internal-only listener: metrics and pprof.
+			ir := chi.NewRouter()
+			ir.Handle("/metrics", tel.Handler())
+			ir.HandleFunc("/debug/pprof/", pprof.Index)
+			ir.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+			ir.HandleFunc("/debug/pprof/profile", pprof.Profile)
+			ir.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+			ir.HandleFunc("/debug/pprof/trace", pprof.Trace)
+			return httpx.Serve(ctx, log, httpx.NewServer(cfg.OpsAddr, ir), ready, cfg.ShutdownTimeout)
+		},
+	}
+	return procrun.Notify(log, ready, cfg.ShutdownTimeout, services...)
 }
 
 // roomPort adapts the rooms app service to the gateway port.
