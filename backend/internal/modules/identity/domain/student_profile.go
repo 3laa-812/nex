@@ -52,10 +52,10 @@ type Link struct {
 // StudentProfile is the onboarding and profile data of a student.
 // Version is the ETag source: a PUT must send the version it read.
 type StudentProfile struct {
-	UserID         uuid.UUID
-	University     *string
-	Faculty        *string
-	StudyYear      *int
+	UserID     uuid.UUID
+	University *string
+	Faculty    *string
+	StudyYear  *int
 	// GraduationYear answers "where are you now?" for a graduate, who has no
 	// study year.
 	GraduationYear *int

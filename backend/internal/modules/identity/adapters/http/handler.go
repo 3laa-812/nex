@@ -838,8 +838,8 @@ func toStudentProfile(v app.StudentProfileView) apigen.StudentProfile {
 		out.GraduationYear = &v
 	}
 	if p.TargetRoleID != nil {
-		v := openapi_types.UUID(*p.TargetRoleID)
-		out.TargetRoleId = &v
+		// openapi_types.UUID is an alias of uuid.UUID, so no conversion is needed.
+		out.TargetRoleId = p.TargetRoleID
 	}
 	if p.Goal != nil {
 		v := apigen.Goal(*p.Goal)
