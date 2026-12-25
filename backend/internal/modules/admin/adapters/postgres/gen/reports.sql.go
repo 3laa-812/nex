@@ -12,6 +12,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countReportsByState = `-- name: CountReportsByState :one
+SELECT count(*)::int
+FROM admin.reports
+WHERE state = $1::text
+`
+
+func (q *Queries) CountReportsByState(ctx context.Context, state string) (int32, error) {
+	row := q.db.QueryRow(ctx, countReportsByState, state)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getReport = `-- name: GetReport :one
 SELECT id, reporter_id, target_type, target_id, reason, details, state, handled_by, created_at, handled_at
 FROM admin.reports

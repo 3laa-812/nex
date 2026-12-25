@@ -61,6 +61,13 @@ func (s *Service) Exchange(ctx context.Context, cmd ExchangeCommand) (Session, e
 	if !identity.Provider.Valid() {
 		return Session{}, Translate(domain.ErrIdentityInvalid)
 	}
+	// An identity may only create or link an account when the provider has
+	// verified its email. Otherwise an attacker could claim another person's
+	// address and take over the account keyed by it.
+	if identity.Email != "" && !identity.EmailVerified {
+		return Session{}, apperr.Wrap(apperr.KindUnauthorized, CodeInvalidProof,
+			"The sign-in proof email is not verified.", nil)
+	}
 
 	now := s.clock.Now()
 	var (

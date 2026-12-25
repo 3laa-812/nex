@@ -7,14 +7,30 @@ package identitydb
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteAccount = `-- name: DeleteAccount :exec
+UPDATE identity.users
+SET status = 'deleted',
+    deleted_at = now(),
+    handle = NULL
+WHERE id = $1
+`
+
+// Deletion removes the public handle and marks the account deleted at once;
+// the row survives the 30-day grace period so the user can cancel.
+func (q *Queries) DeleteAccount(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAccount, id)
+	return err
+}
+
 const getUserByAuthIdentity = `-- name: GetUserByAuthIdentity :one
 SELECT u.id, u.email, u.display_name, u.handle, u.handle_changed_at, u.locale, u.timezone,
-       u.avatar_media_id, u.status, u.created_at, u.updated_at, u.deleted_at
+       u.avatar_media_id, u.status, u.created_at, u.updated_at, u.deleted_at, u.deletion_purged_at
 FROM identity.auth_identities a
 JOIN identity.users u ON u.id = a.user_id
 WHERE a.provider = $1 AND a.subject = $2
@@ -41,13 +57,14 @@ func (q *Queries) GetUserByAuthIdentity(ctx context.Context, arg GetUserByAuthId
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.DeletionPurgedAt,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT id, email, display_name, handle, handle_changed_at, locale, timezone,
-       avatar_media_id, status, created_at, updated_at, deleted_at
+       avatar_media_id, status, created_at, updated_at, deleted_at, deletion_purged_at
 FROM identity.users
 WHERE email = $1
 `
@@ -69,13 +86,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (IdentityUse
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.DeletionPurgedAt,
 	)
 	return i, err
 }
 
 const getUserByHandle = `-- name: GetUserByHandle :one
 SELECT id, email, display_name, handle, handle_changed_at, locale, timezone,
-       avatar_media_id, status, created_at, updated_at, deleted_at
+       avatar_media_id, status, created_at, updated_at, deleted_at, deletion_purged_at
 FROM identity.users
 WHERE handle = $1
 `
@@ -96,13 +114,14 @@ func (q *Queries) GetUserByHandle(ctx context.Context, handle *string) (Identity
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.DeletionPurgedAt,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
 SELECT id, email, display_name, handle, handle_changed_at, locale, timezone,
-       avatar_media_id, status, created_at, updated_at, deleted_at
+       avatar_media_id, status, created_at, updated_at, deleted_at, deletion_purged_at
 FROM identity.users
 WHERE id = $1
 `
@@ -123,6 +142,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (IdentityUser, 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.DeletionPurgedAt,
 	)
 	return i, err
 }
@@ -154,7 +174,7 @@ VALUES (
   $5
 )
 RETURNING id, email, display_name, handle, handle_changed_at, locale, timezone,
-          avatar_media_id, status, created_at, updated_at, deleted_at
+          avatar_media_id, status, created_at, updated_at, deleted_at, deletion_purged_at
 `
 
 type InsertUserParams struct {
@@ -187,8 +207,78 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (Identit
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.DeletionPurgedAt,
 	)
 	return i, err
+}
+
+const listUsersDueForPurge = `-- name: ListUsersDueForPurge :many
+SELECT id FROM identity.users
+WHERE status = 'deleted'
+  AND deletion_purged_at IS NULL
+  AND deleted_at <= $1::timestamptz
+ORDER BY deleted_at
+LIMIT $2
+`
+
+type ListUsersDueForPurgeParams struct {
+	Cutoff time.Time `json:"cutoff"`
+	Lim    int32     `json:"lim"`
+}
+
+func (q *Queries) ListUsersDueForPurge(ctx context.Context, arg ListUsersDueForPurgeParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listUsersDueForPurge, arg.Cutoff, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markUserPurged = `-- name: MarkUserPurged :exec
+UPDATE identity.users
+SET deletion_purged_at = $1::timestamptz
+WHERE id = $2
+`
+
+type MarkUserPurgedParams struct {
+	PurgedAt time.Time `json:"purged_at"`
+	ID       uuid.UUID `json:"id"`
+}
+
+func (q *Queries) MarkUserPurged(ctx context.Context, arg MarkUserPurgedParams) error {
+	_, err := q.db.Exec(ctx, markUserPurged, arg.PurgedAt, arg.ID)
+	return err
+}
+
+const restoreDeletedUser = `-- name: RestoreDeletedUser :execrows
+UPDATE identity.users
+SET status = 'active',
+    deleted_at = NULL
+WHERE id = $1
+  AND status = 'deleted'
+  AND deletion_purged_at IS NULL
+  AND deleted_at > now() - interval '30 days'
+`
+
+// Cancels a deletion inside the grace period and before the purge sweep.
+func (q *Queries) RestoreDeletedUser(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreDeletedUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setUserHandle = `-- name: SetUserHandle :one
@@ -199,7 +289,7 @@ WHERE id = $2
   AND status = 'active'
   AND (handle IS NULL OR handle_changed_at IS NULL OR handle_changed_at <= $3)
 RETURNING id, email, display_name, handle, handle_changed_at, locale, timezone,
-          avatar_media_id, status, created_at, updated_at, deleted_at
+          avatar_media_id, status, created_at, updated_at, deleted_at, deletion_purged_at
 `
 
 type SetUserHandleParams struct {
@@ -226,6 +316,7 @@ func (q *Queries) SetUserHandle(ctx context.Context, arg SetUserHandleParams) (I
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.DeletionPurgedAt,
 	)
 	return i, err
 }
@@ -254,7 +345,7 @@ SET display_name = $1,
     timezone     = $3
 WHERE id = $4 AND status = 'active'
 RETURNING id, email, display_name, handle, handle_changed_at, locale, timezone,
-          avatar_media_id, status, created_at, updated_at, deleted_at
+          avatar_media_id, status, created_at, updated_at, deleted_at, deletion_purged_at
 `
 
 type UpdateUserProfileParams struct {
@@ -287,6 +378,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.DeletionPurgedAt,
 	)
 	return i, err
 }

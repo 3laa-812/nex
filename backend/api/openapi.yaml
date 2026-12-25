@@ -2,6 +2,9 @@ openapi: 3.1.1
 info:
   title: NEX API
   version: 0.1.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
   description: |
     NEX: your next step. Public REST API for the Career Proof Network.
     Contract-first: change this file, regenerate server stubs (oapi-codegen)
@@ -14,18 +17,28 @@ servers:
     description: local
 tags:
   - name: ops
+    description: Health, readiness and operational probes.
   - name: identity
+    description: Authentication, profiles, onboarding and mentor applications.
   - name: admin
+    description: Administration, moderation, flags and audit.
   - name: catalog
+    description: Tracks, skills, job roles, roadmaps and rubrics.
   - name: learning
+    description: Roadmap progress, gaps, streak and dashboard.
   - name: verify
+    description: Reviewer queue, assignments and rubric reviews.
   - name: search
+    description: Discovery search across mentors, roadmaps and rooms.
   - name: notify
+    description: In-app notification inbox and delivery preferences.
 paths:
   /healthz:
     get:
       tags: [ops]
       operationId: healthz
+      summary: Liveness probe.
+      description: Returns 200 while the process is alive.
       security: []
       responses:
         "200":
@@ -37,6 +50,8 @@ paths:
     get:
       tags: [ops]
       operationId: readyz
+      summary: Readiness probe.
+      description: Returns 200 when the process can serve traffic and 503 while draining or when a dependency is down.
       security: []
       responses:
         "200":
@@ -144,6 +159,142 @@ paths:
           description: Revoked, or already gone.
         "401": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/email/register:
+    post:
+      tags: [identity]
+      operationId: registerEmail
+      security: []
+      summary: Register an account with email and password.
+      description: |
+        Creates an unverified account and sends a verification link. An
+        existing unverified account receives a fresh link. A verified email is
+        409 email_taken. Verification tokens are stored hashed, expire after
+        24 hours and are single use.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailRegisterRequest" }
+      responses:
+        "202":
+          description: The verification email was accepted for delivery.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthAccepted" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/email/verify:
+    post:
+      tags: [identity]
+      operationId: verifyEmail
+      security: []
+      summary: Verify an email address and sign in.
+      description: |
+        Consumes a single-use verification token and returns a fresh token
+        pair. An unknown, used or expired token is 400 token_invalid.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailVerifyRequest" }
+      responses:
+        "200":
+          description: A fresh token pair and the signed-in user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/email/login:
+    post:
+      tags: [identity]
+      operationId: loginEmail
+      security: []
+      summary: Sign in with email and password.
+      description: |
+        Verified accounts receive a token pair. An unverified account gets 403
+        email_not_verified. A wrong email or password is 401 invalid_credentials.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailLoginRequest" }
+      responses:
+        "200":
+          description: A fresh token pair and the signed-in user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/email/resend:
+    post:
+      tags: [identity]
+      operationId: resendEmailVerification
+      security: []
+      summary: Resend the verification email.
+      description: |
+        Sends a fresh link when the account exists and is unverified. Always
+        answers 202 so it cannot enumerate accounts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailResendRequest" }
+      responses:
+        "202":
+          description: The request was accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthAccepted" }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/password/forgot:
+    post:
+      tags: [identity]
+      operationId: forgotPassword
+      security: []
+      summary: Request a password reset link.
+      description: |
+        Sends a reset link when the account has a password. Always answers 202
+        so it cannot enumerate accounts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordForgotRequest" }
+      responses:
+        "202":
+          description: The request was accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthAccepted" }
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/password/reset:
+    post:
+      tags: [identity]
+      operationId: resetPassword
+      security: []
+      summary: Set a new password with a reset token.
+      description: |
+        Consumes a single-use reset token, stores the new password and revokes
+        every existing session of the account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordResetRequest" }
+      responses:
+        "204":
+          description: The password was changed.
+        "400": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
 
   /v1/me:
     get:
@@ -200,6 +351,124 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Bootstrap" }
         "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/auth/account/restore:
+    post:
+      tags: [identity]
+      operationId: restoreAccount
+      security: []
+      summary: Cancel a scheduled account deletion.
+      description: |
+        Public, password-confirmed restore for an account deleted inside the
+        30-day grace period. On success the account is active again and the
+        usual token pair is returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailLoginRequest" }
+      responses:
+        "200":
+          description: The restored account session.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/me/deletion:
+    post:
+      tags: [identity]
+      operationId: requestAccountDeletion
+      summary: Request account deletion.
+      description: |
+        The account becomes deleted immediately, its public handle is removed
+        and every session is revoked. The user can cancel inside a 30-day grace
+        period; after that a purge event is emitted for every module.
+      responses:
+        "202":
+          description: The deletion is scheduled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountDeletion" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [identity]
+      operationId: cancelAccountDeletion
+      summary: Cancel a scheduled account deletion.
+      description: Restores the account inside the 30-day grace period.
+      responses:
+        "204":
+          description: The account is active again.
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/me/export:
+    get:
+      tags: [identity]
+      operationId: exportMyData
+      summary: Export the caller's personal data.
+      description: |
+        Returns a JSON document with the identity-owned data: account, roles,
+        student and mentor profiles, and the latest mentor application. The
+        export is generated synchronously and audited.
+      responses:
+        "200":
+          description: The exported personal data.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountExport" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/exports:
+    post:
+      tags: [identity]
+      operationId: requestAccountExport
+      summary: Request an async account export.
+      responses:
+        "202":
+          description: Export queued.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountExportStatus" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/me/exports/{id}:
+    get:
+      tags: [identity]
+      operationId: getAccountExport
+      summary: Get account export status and download link.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Export status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountExportStatus" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/me/exports/{id}/download:
+    get:
+      tags: [identity]
+      operationId: downloadAccountExport
+      summary: Download a ready account export.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The exported personal data.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountExport" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "410": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
   /v1/ws/ticket:
@@ -1468,7 +1737,7 @@ paths:
       tags: [search]
       operationId: searchMentors
       security: []
-      summary: Search mentors.
+      summary: Search approved mentors.
       parameters:
         - name: q
           in: query
@@ -1482,10 +1751,6 @@ paths:
           in: query
           required: false
           schema: { type: string }
-        - name: status
-          in: query
-          required: false
-          schema: { type: string, default: approved }
         - name: limit
           in: query
           required: false
@@ -1507,10 +1772,10 @@ paths:
                       properties:
                         id: { type: string, format: uuid }
                         name: { type: string }
-                        headline: { type: string, nullable: true }
+                        headline: { type: [string, "null"] }
                         topics: { type: string }
                         kind: { type: string }
-                        level: { type: string, nullable: true }
+                        level: { type: [string, "null"] }
                         trackIds:
                           type: array
                           items: { type: string, format: uuid }
@@ -1518,7 +1783,7 @@ paths:
                           type: array
                           items: { type: string }
                         verificationLevel: { type: string }
-                        ratingAvg: { type: number, nullable: true }
+                        ratingAvg: { type: [number, "null"] }
                         ratingCount: { type: integer }
                         status: { type: string }
         "400": { $ref: "#/components/responses/Problem" }
@@ -1768,7 +2033,7 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
-        "429": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         default: { $ref: "#/components/responses/Problem" }
 
   /v1/uploads/{id}/complete:
@@ -2076,7 +2341,7 @@ paths:
     get:
       tags: [mentoring]
       operationId: listMentors
-      summary: Discover mentors (search stub until M12).
+      summary: Discover approved mentors.
       parameters:
         - name: q
           in: query
@@ -2151,6 +2416,8 @@ paths:
       responses:
         "201":
           description: Created.
+          headers:
+            Idempotent-Replayed: { $ref: "#/components/headers/IdempotentReplayed" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Booking" }
@@ -2239,6 +2506,39 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Booking" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/meeting-link:
+    put:
+      tags: [mentoring]
+      operationId: putBookingMeetingLink
+      summary: Replace the booking meeting link.
+      description: |
+        Only the booking's mentor may call this. The link must be a public
+        HTTPS URL, for example a Google Meet link. Private, loopback and
+        reserved hosts are rejected. The student reads the updated link from
+        the booking.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeetingLinkRequest" }
+      responses:
+        "200":
+          description: The booking with the new link.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -2684,6 +2984,25 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /v1/admin/analytics:
+    get:
+      tags: [admin]
+      operationId: getAdminAnalytics
+      summary: Get admin analytics.
+      description: |
+        Admin only. Returns the live operational metrics: active users, pending
+        mentor applications, mission enrollments and completions, submission
+        verification, booking states, review queue and turnaround, room
+        activity, and open moderation reports.
+      responses:
+        "200":
+          description: The analytics snapshot.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminAnalytics" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/admin/reports:
     get:
       tags: [admin]
@@ -2967,6 +3286,13 @@ components:
   responses:
     Problem:
       description: RFC 9457 problem details.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    RateLimited:
+      description: Rate limit exceeded.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
@@ -3495,7 +3821,7 @@ components:
         sizeBytes: { type: integer, format: int64 }
         state: { type: string }
         scanState: { type: string }
-        thumbnailKey: { type: string, nullable: true }
+        thumbnailKey: { type: [string, "null"] }
         createdAt: { type: string, format: date-time }
 
     SubmissionArtifact:
@@ -3597,18 +3923,6 @@ components:
               field: { type: string }
               code: { type: string }
               message: { type: string }
-    PageMeta:
-      type: object
-      properties:
-        nextCursor:
-          type: [string, "null"]
-          description: Null on the last page.
-    Money:
-      type: object
-      required: [amount, currency]
-      properties:
-        amount: { type: integer, format: int64, description: Minor units (piasters for EGP). }
-        currency: { type: string, pattern: "^[A-Z]{3}$", example: EGP }
     Locale:
       type: string
       enum: [ar, en]
@@ -3710,6 +4024,58 @@ components:
         refreshToken:
           type: string
           description: Omit to revoke every session of the caller.
+    EmailRegisterRequest:
+      type: object
+      required: [email, password, displayName]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          description: 8-72 characters.
+        displayName: { type: string, minLength: 1, maxLength: 80 }
+        locale: { $ref: "#/components/schemas/Locale" }
+    EmailVerifyRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 1 }
+    EmailLoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+    EmailResendRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+    PasswordForgotRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+    PasswordResetRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token: { type: string, minLength: 1 }
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+    AuthAccepted:
+      type: object
+      required: [accepted]
+      properties:
+        accepted: { type: boolean }
+        message:
+          type: [string, "null"]
+          description: Optional non-sensitive hint for the client.
     TokenPair:
       type: object
       required: [accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, user]
@@ -3719,6 +4085,48 @@ components:
         refreshToken: { type: string }
         refreshExpiresAt: { type: string, format: date-time }
         user: { $ref: "#/components/schemas/Me" }
+
+    AccountDeletion:
+      type: object
+      required: [status, purgeAfter]
+      properties:
+        status: { type: string, enum: [scheduled, purged] }
+        purgeAfter: { type: string, format: date-time }
+    AccountExport:
+      type: object
+      required: [generatedAt, account, roles, studentProfile, mentorProfile, mentorApplication, categories]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        account: { $ref: "#/components/schemas/Me" }
+        roles:
+          type: array
+          items: { $ref: "#/components/schemas/Role" }
+        studentProfile:
+          oneOf:
+            - { $ref: "#/components/schemas/StudentProfile" }
+            - { type: "null" }
+        mentorProfile:
+          oneOf:
+            - { $ref: "#/components/schemas/MentorProfile" }
+            - { type: "null" }
+        mentorApplication:
+          oneOf:
+            - { $ref: "#/components/schemas/MentorApplication" }
+            - { type: "null" }
+        categories:
+          type: object
+          additionalProperties: true
+
+    AccountExportStatus:
+      type: object
+      required: [id, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, running, ready, failed, expired] }
+        downloadUrl: { type: string }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        error: { type: string }
 
     ProfileLink:
       type: object
@@ -4257,9 +4665,9 @@ components:
         kind: { type: string, enum: [mission, mentor_review, company_review, simulation] }
         level: { type: integer, minimum: 1, maximum: 4 }
         occurredAt: { type: string, format: date-time }
-        reviewerName: { type: string, nullable: true }
-        submissionId: { type: string, format: uuid, nullable: true }
-        supersedesId: { type: string, format: uuid, nullable: true }
+        reviewerName: { type: [string, "null"] }
+        submissionId: { type: [string, "null"], format: uuid }
+        supersedesId: { type: [string, "null"], format: uuid }
         visibility: { type: string, enum: [public, private] }
     EvidenceList:
       type: object
@@ -4292,14 +4700,14 @@ components:
         confidence: { type: string, enum: [none, low, medium, high] }
         processVerified: { type: boolean }
         evidenceCount: { type: integer, minimum: 0 }
-        lastEvidenceAt: { type: string, format: date-time, nullable: true }
+        lastEvidenceAt: { type: [string, "null"], format: date-time }
     ProofProfile:
       type: object
       required: [handle, name, skills]
       properties:
         handle: { type: string }
         name: { type: string }
-        headline: { type: string, nullable: true }
+        headline: { type: [string, "null"] }
         skills:
           type: array
           items: { $ref: "#/components/schemas/PublicSkill" }
@@ -4360,6 +4768,16 @@ components:
         timeOff:
           type: array
           items: { $ref: "#/components/schemas/TimeOff" }
+    MeetingLinkRequest:
+      type: object
+      required: [meetingUrl]
+      properties:
+        meetingUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: Public HTTPS meeting URL.
+
     Booking:
       type: object
       required: [id, mentorId, studentId, start, end, kind, state, version, createdAt]
@@ -4371,10 +4789,10 @@ components:
         end: { type: string, format: date-time }
         kind: { type: string }
         state: { type: string, enum: [held, confirmed, completed, cancelled, no_show, expired] }
-        cancelledBy: { type: string, format: uuid, nullable: true }
-        cancelledAt: { type: string, format: date-time, nullable: true }
+        cancelledBy: { type: [string, "null"], format: uuid }
+        cancelledAt: { type: [string, "null"], format: date-time }
         cancelledLate: { type: boolean }
-        meetingUrl: { type: string, nullable: true }
+        meetingUrl: { type: [string, "null"] }
         version: { type: integer }
         createdAt: { type: string, format: date-time }
     CreateBookingRequest:
@@ -4450,14 +4868,17 @@ components:
           type: array
           items: { $ref: "#/components/schemas/ActionItem" }
         latestGap:
-          nullable: true
-          allOf: [{ $ref: "#/components/schemas/BriefGap" }]
+          oneOf:
+            - { $ref: "#/components/schemas/BriefGap" }
+            - { type: "null" }
         lastSession:
-          nullable: true
-          allOf: [{ $ref: "#/components/schemas/BriefLastSession" }]
+          oneOf:
+            - { $ref: "#/components/schemas/BriefLastSession" }
+            - { type: "null" }
         recentSimulation:
-          nullable: true
-          allOf: [{ $ref: "#/components/schemas/BriefSimulation" }]
+          oneOf:
+            - { $ref: "#/components/schemas/BriefSimulation" }
+            - { type: "null" }
         generatedAt: { type: string, format: date-time }
     BookingListResponse:
       type: object
@@ -4466,14 +4887,14 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/Booking" }
-        nextCursor: { type: string, nullable: true }
+        nextCursor: { type: [string, "null"] }
     MentorCard:
       type: object
       required: [id]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        headline: { type: string, nullable: true }
+        headline: { type: [string, "null"] }
         topics:
           type: array
           items: { type: string }
@@ -4484,21 +4905,21 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/MentorCard" }
-        nextCursor: { type: string, nullable: true }
+        nextCursor: { type: [string, "null"] }
     SessionNotes:
       type: object
       required: [bookingId, version, updatedAt]
       properties:
         bookingId: { type: string, format: uuid }
-        mentorSummary: { type: string, nullable: true }
-        studentNotes: { type: string, nullable: true }
+        mentorSummary: { type: [string, "null"] }
+        studentNotes: { type: [string, "null"] }
         version: { type: integer }
         updatedAt: { type: string, format: date-time }
     PutNotesRequest:
       type: object
       properties:
-        mentorSummary: { type: string, nullable: true }
-        studentNotes: { type: string, nullable: true }
+        mentorSummary: { type: [string, "null"] }
+        studentNotes: { type: [string, "null"] }
     ActionItem:
       type: object
       required: [id, bookingId, title, state, createdAt]
@@ -4506,7 +4927,7 @@ components:
         id: { type: string, format: uuid }
         bookingId: { type: string, format: uuid }
         title: { type: string }
-        dueAt: { type: string, format: date-time, nullable: true }
+        dueAt: { type: [string, "null"], format: date-time }
         state: { type: string, enum: [open, done, dropped] }
         createdAt: { type: string, format: date-time }
     CreateActionItemRequest:
@@ -4526,8 +4947,8 @@ components:
         bookingId: { type: string, format: uuid }
         authorId: { type: string, format: uuid }
         rating: { type: integer, minimum: 1, maximum: 5 }
-        wouldRebook: { type: boolean, nullable: true }
-        comment: { type: string, nullable: true }
+        wouldRebook: { type: [boolean, "null"] }
+        comment: { type: [string, "null"] }
         createdAt: { type: string, format: date-time }
     CreateFeedbackRequest:
       type: object
@@ -4552,10 +4973,11 @@ components:
         kind: { type: string, enum: [focus, study, mission, mock_interview] }
         title: { type: string }
         subject:
-          nullable: true
-          allOf: [{ $ref: "#/components/schemas/RoomSubject" }]
+          oneOf:
+            - { $ref: "#/components/schemas/RoomSubject" }
+            - { type: "null" }
         visibility: { type: string, enum: [public, invite] }
-        inviteCode: { type: string, nullable: true }
+        inviteCode: { type: [string, "null"] }
         capacity: { type: integer, minimum: 2, maximum: 50 }
         memberCount: { type: integer }
         status: { type: string, enum: [open, closed] }
@@ -4582,7 +5004,7 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/Room" }
-        nextCursor: { type: string, nullable: true }
+        nextCursor: { type: [string, "null"] }
     JoinRoomResponse:
       type: object
       required: [wsTicket, lastSeq]
@@ -4644,6 +5066,45 @@ components:
       properties:
         action: { type: string, enum: [review, dismiss, suspend_user, close_room] }
         note: { type: string, maxLength: 2000 }
+    AdminAnalytics:
+      type: object
+      required:
+        - generatedAt
+        - activeStudents
+        - activeMentors
+        - pendingMentorApplications
+        - missionEnrollments
+        - missionCompletions
+        - submissionsTotal
+        - submissionsVerified
+        - bookingsTotal
+        - bookingsCompleted
+        - bookingsCancelled
+        - verificationPending
+        - reviewsCompleted
+        - avgReviewHours
+        - openRooms
+        - messagesLast24h
+        - openReports
+      properties:
+        generatedAt: { type: string, format: date-time }
+        activeStudents: { type: integer, minimum: 0 }
+        activeMentors: { type: integer, minimum: 0 }
+        pendingMentorApplications: { type: integer, minimum: 0 }
+        missionEnrollments: { type: integer, minimum: 0 }
+        missionCompletions: { type: integer, minimum: 0 }
+        submissionsTotal: { type: integer, minimum: 0 }
+        submissionsVerified: { type: integer, minimum: 0 }
+        bookingsTotal: { type: integer, minimum: 0 }
+        bookingsCompleted: { type: integer, minimum: 0 }
+        bookingsCancelled: { type: integer, minimum: 0 }
+        verificationPending: { type: integer, minimum: 0 }
+        reviewsCompleted: { type: integer, minimum: 0 }
+        avgReviewHours: { type: number, minimum: 0 }
+        openRooms: { type: integer, minimum: 0 }
+        messagesLast24h: { type: integer, minimum: 0 }
+        openReports: { type: integer, minimum: 0 }
+
     ReportPage:
       type: object
       required: [items]

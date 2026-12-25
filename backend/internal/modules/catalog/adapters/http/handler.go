@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/oapi-codegen/nullable"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/3laa-812/nex/backend/internal/modules/catalog/app"
@@ -61,12 +60,7 @@ func (h *Handler) ListSkills(ctx context.Context, req apigen.ListSkillsRequestOb
 	for _, skill := range page.Items {
 		items = append(items, toSkill(skill))
 	}
-	body := apigen.SkillPage{Items: items}
-	if page.NextCursor != nil {
-		body.NextCursor = nullable.NewNullableWithValue(*page.NextCursor)
-	} else {
-		body.NextCursor = nullable.NewNullNullable[string]()
-	}
+	body := apigen.SkillPage{Items: items, NextCursor: page.NextCursor}
 	return apigen.ListSkills200JSONResponse{
 		Body:    body,
 		Headers: apigen.ListSkills200ResponseHeaders{CacheControl: header(listCacheControl)},
@@ -83,12 +77,7 @@ func (h *Handler) ListJobRoles(ctx context.Context, req apigen.ListJobRolesReque
 	for _, role := range page.Items {
 		items = append(items, toJobRole(role))
 	}
-	body := apigen.JobRolePage{Items: items}
-	if page.NextCursor != nil {
-		body.NextCursor = nullable.NewNullableWithValue(*page.NextCursor)
-	} else {
-		body.NextCursor = nullable.NewNullNullable[string]()
-	}
+	body := apigen.JobRolePage{Items: items, NextCursor: page.NextCursor}
 	return apigen.ListJobRoles200JSONResponse{
 		Body:    body,
 		Headers: apigen.ListJobRoles200ResponseHeaders{CacheControl: header(listCacheControl)},
@@ -105,12 +94,7 @@ func (h *Handler) ListRoadmaps(ctx context.Context, req apigen.ListRoadmapsReque
 	for _, summary := range page.Items {
 		items = append(items, toRoadmapSummary(summary))
 	}
-	body := apigen.RoadmapSummaryPage{Items: items}
-	if page.NextCursor != nil {
-		body.NextCursor = nullable.NewNullableWithValue(*page.NextCursor)
-	} else {
-		body.NextCursor = nullable.NewNullNullable[string]()
-	}
+	body := apigen.RoadmapSummaryPage{Items: items, NextCursor: page.NextCursor}
 	return apigen.ListRoadmaps200JSONResponse{
 		Body:    body,
 		Headers: apigen.ListRoadmaps200ResponseHeaders{CacheControl: header(listCacheControl)},
@@ -227,7 +211,8 @@ func toRoadmapSummary(s domain.PublishedSummary) apigen.RoadmapSummary {
 		UpdatedAt: s.UpdatedAt,
 	}
 	if s.ReviewExpiresAt != nil {
-		out.ReviewExpiresAt = nullable.NewNullableWithValue(*s.ReviewExpiresAt)
+		t := *s.ReviewExpiresAt
+		out.ReviewExpiresAt = &t
 	}
 	return out
 }
@@ -253,7 +238,8 @@ func toRoadmap(p domain.Published) apigen.Roadmap {
 		PublishedAt: p.PublishedAt,
 	}
 	if p.ReviewExpiresAt != nil {
-		out.ReviewExpiresAt = nullable.NewNullableWithValue(*p.ReviewExpiresAt)
+		t := *p.ReviewExpiresAt
+		out.ReviewExpiresAt = &t
 	}
 	return out
 }
@@ -271,7 +257,8 @@ func toTopics(topics []domain.Topic) []apigen.RoadmapTopic {
 			Resources:   make([]apigen.TopicResource, 0, len(topic.Resources)),
 		}
 		if topic.EstMinutes != nil {
-			item.EstMinutes = nullable.NewNullableWithValue(*topic.EstMinutes)
+			m := *topic.EstMinutes
+			item.EstMinutes = &m
 		}
 		for _, resource := range topic.Resources {
 			item.Resources = append(item.Resources, apigen.TopicResource{

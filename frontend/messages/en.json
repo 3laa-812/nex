@@ -1,15 +1,96 @@
 {
-  "app": { "name": "NEX", "tagline": "Your next step" },
-  "nav": { "home": "NEX home", "skip": "Skip to content" },
-  "theme": { "label": "Theme", "auto": "Auto", "light": "Light", "dark": "Dark" },
+  "app": {
+    "name": "NEX",
+    "tagline": "Your next step"
+  },
+  "nav": {
+    "home": "NEX home",
+    "skip": "Skip to content"
+  },
+  "theme": {
+    "label": "Theme",
+    "auto": "Auto",
+    "light": "Light",
+    "dark": "Dark"
+  },
   "home": {
     "title": "Turn your potential into proof",
     "lead": "Take real missions, get verified by mentors and companies, and build evidence employers trust.",
     "cta": "Start your first mission",
     "explore": "Explore roadmaps",
-    "note": "that's the proof!"
+    "note": "that's the proof!",
+    "greeting": "Welcome, {name}",
+    "mentorArea": "Mentor area",
+    "adminArea": "Admin area",
+    "streak": "Current streak",
+    "streakValue": "{days} days",
+    "upcomingBookings": "Upcoming sessions",
+    "noUpcoming": "No upcoming sessions.",
+    "actionItems": "Open action items",
+    "noActions": "No open action items.",
+    "nextSteps": "Next steps",
+    "noNextSteps": "No recommendations yet.",
+    "settings": "Account settings"
   },
-  "auth": { "signIn": "Sign in" },
+  "auth": {
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "createAccount": "Create account",
+    "orEmail": "or use email",
+    "name": "Full name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHelp": "Use 8-72 characters.",
+    "failed": "Something went wrong. Try again.",
+    "checkEmail": "Check your email for a verification link.",
+    "resetSent": "If the account exists, a reset link was sent.",
+    "sendReset": "Send reset link",
+    "forgotPassword": "Forgot password?",
+    "resendVerification": "Resend verification email",
+    "verifyTitle": "Verify your email",
+    "verifying": "Verifying your email...",
+    "verified": "Your email is verified. Redirecting...",
+    "invalidLink": "This link is invalid or expired.",
+    "backToSignIn": "Back to sign in",
+    "restoreAccount": "Restore deleted account",
+    "restoreHint": "Enter the deleted account email and password to cancel deletion during the 30-day grace period.",
+    "resetTitle": "Reset your password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm password",
+    "passwordMismatch": "The passwords do not match.",
+    "resetSubmit": "Set password",
+    "resetDone": "Your password is set. You can sign in now.",
+    "resetFailed": "Could not set the password. Try again."
+  },
+  "mentor": {
+    "title": "Mentor workspace",
+    "bookings": "Bookings",
+    "noBookings": "No bookings yet.",
+    "meetingLink": "Meeting link"
+  },
+  "admin": {
+    "title": "Admin",
+    "applications": "Mentor applications",
+    "noApplications": "No applications in the queue.",
+    "analytics": "Analytics",
+    "noAnalytics": "No analytics available.",
+    "activeStudents": "Active students",
+    "activeMentors": "Active mentors",
+    "pendingApplications": "Pending applications",
+    "missionEnrollments": "Mission enrollments",
+    "missionCompletions": "Mission completions",
+    "submissionsTotal": "Submissions",
+    "submissionsVerified": "Verified submissions",
+    "bookingsTotal": "Bookings",
+    "bookingsCompleted": "Completed bookings",
+    "bookingsCancelled": "Cancelled bookings",
+    "verificationPending": "Pending reviews",
+    "reviewsCompleted": "Completed reviews",
+    "avgReviewHours": "Avg review hours",
+    "openRooms": "Open rooms",
+    "messagesLast24h": "Messages (24h)",
+    "openReports": "Open reports"
+  },
   "status": {
     "open": "Open",
     "in_progress": "In progress",
@@ -39,5 +120,16 @@
     "email": "Email",
     "emailError": "Enter an email like name@example.com",
     "bidi": "Mixed text"
+  },
+  "settings": {
+    "title": "Account settings",
+    "account": "Account",
+    "privacy": "Data and account",
+    "export": "Download my data",
+    "exportHelp": "Downloads a JSON file with your account, roles, profiles and latest mentor application.",
+    "delete": "Delete my account",
+    "deleteHelp": "The account is deleted now and purged after 30 days. Sign in with restore to cancel inside that period.",
+    "deleteConfirm": "Delete your account now?",
+    "failed": "Something went wrong. Try again."
   }
 }

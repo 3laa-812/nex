@@ -1,0 +1,7 @@
+extends:
+  - recommended
+rules:
+  # The local server is part of the contract (see README).
+  no-server-example.com: off
+  # Liveness and readiness probes legitimately answer only 200/503.
+  operation-4xx-response: off

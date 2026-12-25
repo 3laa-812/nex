@@ -116,6 +116,44 @@ func TestComputeConfidenceAllDecayedFallsOneLevel(t *testing.T) {
 	require.Equal(t, ConfidenceLow, got.Confidence)
 }
 
+func TestComputeConfidenceConflictingAndMultipleSources(t *testing.T) {
+	mentorA, mentorB := uuid.New(), uuid.New()
+	recent := monthsAgo(1)
+	items := []Item{
+		{ID: uuid.New(), Kind: KindMentorReview, ReviewerID: &mentorA, Level: 2, OccurredAt: recent},
+		{ID: uuid.New(), Kind: KindPeerReview, ReviewerID: &mentorB, Level: 4, OccurredAt: recent},
+		{ID: uuid.New(), Kind: KindPracticalTask, Level: 3, OccurredAt: recent},
+	}
+	got := ComputeConfidence(items, confNow)
+	require.Equal(t, ConfidenceHigh, got.Confidence)
+	require.Equal(t, 6.0, got.Reasons["points"])
+	require.Equal(t, 2, got.Reasons["distinctReviewers"])
+	require.False(t, got.Reasons["peerOnly"].(bool))
+
+	// A superseding correction replaces the old item entirely.
+	old := items[0]
+	replacement := Item{
+		ID: uuid.New(), Kind: KindMentorReview, ReviewerID: &mentorA,
+		Level: 4, OccurredAt: recent, SupersedesID: &old.ID,
+	}
+	got = ComputeConfidence(append(items, replacement), confNow)
+	require.Equal(t, 3, got.Reasons["evidenceCount"])
+	require.Equal(t, 6.0, got.Reasons["points"])
+	require.Equal(t, Level(4), got.Level)
+}
+
+func TestComputeConfidenceExpiredEvidenceFallsOneLevel(t *testing.T) {
+	mentor := uuid.New()
+	old := Item{
+		ID: uuid.New(), Kind: KindLiveDefense, ReviewerID: &mentor,
+		Level: 3, OccurredAt: monthsAgo(30),
+	}
+	got := ComputeConfidence([]Item{old}, confNow)
+	require.Equal(t, Level(2), got.Level)
+	require.Equal(t, ConfidenceLow, got.Confidence)
+	require.Equal(t, 0, got.Reasons["distinctReviewers"])
+}
+
 func TestDecayBands(t *testing.T) {
 	require.Equal(t, 1.0, Decay(11*30*24*time.Hour))
 	require.Equal(t, 0.5, Decay(18*30*24*time.Hour))

@@ -106,6 +106,29 @@ func TestAvailabilityDST(t *testing.T) {
 	}
 }
 
+func TestValidateAvailability(t *testing.T) {
+	valid := []AvailabilityRule{{Weekday: 1, StartTime: "09:00", EndTime: "11:00", TZ: "Africa/Cairo", SlotMinutes: 45, Active: true}}
+	if err := ValidateAvailability(valid, nil); err != nil {
+		t.Fatalf("valid rules rejected: %v", err)
+	}
+	bad := []AvailabilityRule{
+		{Weekday: 7, StartTime: "09:00", EndTime: "11:00", TZ: "UTC", SlotMinutes: 30},
+		{Weekday: 1, StartTime: "09:00", EndTime: "11:00", TZ: "Not/AZone", SlotMinutes: 30},
+		{Weekday: 1, StartTime: "11:00", EndTime: "09:00", TZ: "UTC", SlotMinutes: 30},
+		{Weekday: 1, StartTime: "09:00", EndTime: "11:00", TZ: "UTC", SlotMinutes: 15},
+		{Weekday: 1, StartTime: "bad", EndTime: "11:00", TZ: "UTC", SlotMinutes: 30},
+	}
+	for i, r := range bad {
+		if err := ValidateAvailability([]AvailabilityRule{r}, nil); err == nil {
+			t.Errorf("bad rule %d accepted", i)
+		}
+	}
+	start := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	if err := ValidateAvailability(nil, []TimeOff{{Start: start, End: start}}); err == nil {
+		t.Fatal("empty time off accepted")
+	}
+}
+
 func TestAvailabilityTimeOff(t *testing.T) {
 	now := time.Date(2027, 4, 1, 0, 0, 0, 0, time.UTC)
 	from := now

@@ -26,7 +26,7 @@ func (fakeMentorDir2) MentorProfile(_ context.Context, _ uuid.UUID) (string, int
 }
 
 func (fakeMentorDir2) CreateMeeting(_ context.Context, bookingID uuid.UUID) (string, error) {
-	return "https://meet.example.com/" + bookingID.String(), nil
+	return "https://meet.jit.si/" + bookingID.String(), nil
 }
 
 func (fakeMentorDir2) Search(_ context.Context, _ string, _ int) ([]mentoringdomain.MentorCard, error) {
@@ -72,18 +72,18 @@ func TestHTTPCreateAndGetBooking(t *testing.T) {
 	require.NoError(t, err)
 	cr, ok := resp.(apigen.CreateBooking201JSONResponse)
 	require.True(t, ok, "expected 201, got %T", resp)
-	require.NotEqual(t, uuid.Nil, cr.Id)
+	require.NotEqual(t, uuid.Nil, cr.Body.Id)
 
 	// get
-	greq := apigen.GetBookingRequestObject{Id: cr.Id}
+	greq := apigen.GetBookingRequestObject{Id: cr.Body.Id}
 	gresp, err := h.GetBooking(ctx, greq)
 	require.NoError(t, err)
 	gr, ok := gresp.(apigen.GetBooking200JSONResponse)
 	require.True(t, ok, "got %T", gresp)
-	require.Equal(t, cr.Id, gr.Id)
+	require.Equal(t, cr.Body.Id, gr.Id)
 
 	// notes empty doc
-	nreq := apigen.GetBookingNotesRequestObject{Id: cr.Id}
+	nreq := apigen.GetBookingNotesRequestObject{Id: cr.Body.Id}
 	nresp, err := h.GetBookingNotes(ctx, nreq)
 	require.NoError(t, err)
 	nr, ok := nresp.(apigen.GetBookingNotes200JSONResponse)
@@ -127,7 +127,7 @@ func TestHTTPNotesRoundTrip(t *testing.T) {
 	// put notes as mentor with version 0
 	ms := "hello"
 	preq := apigen.PutBookingNotesRequestObject{
-		Id:   cr.Id,
+		Id:   cr.Body.Id,
 		Body: &apigen.PutNotesRequest{MentorSummary: &ms},
 	}
 	presp, err := h.PutBookingNotes(ctxM, preq)
@@ -185,12 +185,12 @@ func TestHTTPBookingBrief(t *testing.T) {
 	cr := cresp.(apigen.CreateBooking201JSONResponse)
 
 	// The mentor sees the brief built on confirmation.
-	breq := apigen.GetBookingBriefRequestObject{Id: cr.Id}
+	breq := apigen.GetBookingBriefRequestObject{Id: cr.Body.Id}
 	bresp, err := h.GetBookingBrief(ctxM, breq)
 	require.NoError(t, err)
 	br, ok := bresp.(apigen.GetBookingBrief200JSONResponse)
 	require.True(t, ok, "expected 200, got %T", bresp)
-	require.Equal(t, cr.Id, br.BookingId)
+	require.Equal(t, cr.Body.Id, br.BookingId)
 	require.NotNil(t, br.Goal)
 	require.Equal(t, "ship the api", *br.Goal)
 	require.NotNil(t, br.RoadmapProgress)

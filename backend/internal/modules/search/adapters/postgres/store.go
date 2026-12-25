@@ -139,7 +139,7 @@ func (s *Store) SearchMentors(ctx context.Context, q string, trackID *uuid.UUID,
 	if len(where) > 0 {
 		sqlq += " WHERE " + join(where, " AND ")
 	}
-	sqlq += " ORDER BY (CASE WHEN $" + fmt.Sprint(len(args)+1) + " = '' THEN 0 ELSE ts_rank(tsv, plainto_tsquery('simple', $" + fmt.Sprint(len(args)+1) + ")) END) DESC, rating_avg DESC NULLS LAST, updated_at DESC LIMIT $" + fmt.Sprint(len(args)+2)
+	sqlq += " ORDER BY (CASE WHEN $" + fmt.Sprint(len(args)+1) + " = '' THEN 0 ELSE ts_rank(tsv, plainto_tsquery('simple', $" + fmt.Sprint(len(args)+1) + ")) END) DESC, rating_avg DESC NULLS LAST, updated_at DESC, mentor_id DESC LIMIT $" + fmt.Sprint(len(args)+2)
 	args = append(args, q)
 	args = append(args, limit)
 	rows, err := s.pool.Query(ctx, sqlq, args...)

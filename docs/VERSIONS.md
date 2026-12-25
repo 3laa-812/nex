@@ -7,7 +7,7 @@ above. Pins are exact. Upgrade on purpose, one row at a time, with CI green.
 
 | Component | Version | Notes |
 |---|---|---|
-| Go | 1.27.4 | `go 1.27` + `toolchain go1.27.4` in go.mod |
+| Go | 1.27.5 | `go 1.27` + `toolchain go1.27.5` in go.mod; Docker build image matches |
 | Node.js | 26 LTS | `.nvmrc` = 26; `engines.node >= 26` |
 | pnpm | 12.26.0 | `packageManager`; supply-chain policy on (minimumReleaseAge 1 day, build scripts denied by default) |
 | PostgreSQL | 19 | `postgres:19` locally; 18.x is also fine in prod |

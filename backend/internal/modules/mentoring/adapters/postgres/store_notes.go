@@ -12,6 +12,7 @@ import (
 
 	mentoringdb "github.com/3laa-812/nex/backend/internal/modules/mentoring/adapters/postgres/gen"
 	"github.com/3laa-812/nex/backend/internal/modules/mentoring/domain"
+	"github.com/3laa-812/nex/backend/internal/platform/db"
 )
 
 // GetSessionNotes loads notes for a booking.
@@ -165,6 +166,11 @@ func (s *Store) ListActionItems(ctx context.Context, bookingID uuid.UUID) ([]dom
 
 // CreateActionItem inserts an action item.
 func (s *Store) CreateActionItem(ctx context.Context, bookingID, studentID, mentorID uuid.UUID, title string, dueAt *time.Time, topicID *uuid.UUID) (uuid.UUID, error) {
+	return s.CreateActionItemTx(ctx, nil, bookingID, studentID, mentorID, title, dueAt, topicID)
+}
+
+// CreateActionItemTx inserts an action item inside the caller's transaction.
+func (s *Store) CreateActionItemTx(ctx context.Context, tx db.Tx, bookingID, studentID, mentorID uuid.UUID, title string, dueAt *time.Time, topicID *uuid.UUID) (uuid.UUID, error) {
 	id := uuid.New()
 	var dueArg pgtype.Timestamptz
 	if dueAt != nil {
@@ -175,7 +181,7 @@ func (s *Store) CreateActionItem(ctx context.Context, bookingID, studentID, ment
 		t := *topicID
 		topicArg = &t
 	}
-	_, err := s.q.InsertActionItem(ctx, mentoringdb.InsertActionItemParams{
+	_, err := s.q.WithTx(tx).InsertActionItem(ctx, mentoringdb.InsertActionItemParams{
 		ID:        id,
 		BookingID: bookingID,
 		StudentID: studentID,

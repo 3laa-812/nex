@@ -41,12 +41,21 @@ var (
 	ErrHeadlineInvalid      = errors.New("identity: headline must be 1-120 characters")
 	ErrSessionsInvalid      = errors.New("identity: sessions per week must be 1-40")
 	ErrVerificationInvalid  = errors.New("identity: unknown verification level")
+	ErrOnboardingIncomplete = errors.New("identity: onboarding needs university, study year and goal")
 
 	// Mentor applications.
 	ErrApplicationNotFound     = errors.New("identity: mentor application not found")
 	ErrApplicationDecided      = errors.New("identity: mentor application is already decided")
 	ErrApplicationStateInvalid = errors.New("identity: unknown mentor application state")
 	ErrRejectionNeedsCause     = errors.New("identity: a rejection needs a reason")
+
+	// Email authentication.
+	ErrPasswordInvalid    = errors.New("identity: password must be 8-72 characters")
+	ErrEmailTaken         = errors.New("identity: email is already registered")
+	ErrInvalidCredentials = errors.New("identity: email or password is incorrect")
+	ErrEmailNotVerified   = errors.New("identity: email is not verified")
+	ErrEmailTokenInvalid  = errors.New("identity: email token is invalid or expired")
+	ErrCredentialNotFound = errors.New("identity: email credential not found")
 
 	// Refresh tokens.
 	ErrTokenNotFound = errors.New("identity: refresh token not found")

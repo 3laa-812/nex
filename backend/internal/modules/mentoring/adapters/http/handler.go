@@ -249,7 +249,7 @@ func (h *Handler) CreateBooking(ctx context.Context, req apigen.CreateBookingReq
 	if err != nil {
 		return nil, app.MapError(err)
 	}
-	return apigen.CreateBooking201JSONResponse(toBooking(b)), nil
+	return apigen.CreateBooking201JSONResponse{Body: toBooking(b)}, nil
 }
 
 // ListMyBookings implements the matching API operation.
@@ -451,6 +451,22 @@ func (h *Handler) NoShowBooking(ctx context.Context, req apigen.NoShowBookingReq
 		return nil, app.MapError(err)
 	}
 	return apigen.NoShowBooking200JSONResponse(toBooking(b)), nil
+}
+
+// PutBookingMeetingLink implements the matching API operation.
+func (h *Handler) PutBookingMeetingLink(ctx context.Context, req apigen.PutBookingMeetingLinkRequestObject) (apigen.PutBookingMeetingLinkResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	b, err := h.svc.UpdateMeetingLink(ctx, uid, req.Id, req.Body.MeetingUrl)
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.PutBookingMeetingLink200JSONResponse(toBooking(b)), nil
 }
 
 // GetBookingNotes implements the matching API operation.

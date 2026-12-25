@@ -26,6 +26,7 @@ type Deps struct {
 	FlagManager *flags.Manager
 	Audit       *audit.Appender
 	AuditReader AuditReader
+	Analytics   AnalyticsPort
 	Clock       interface{ Now() time.Time }
 	IDs         interface{ New() uuid.UUID }
 }
@@ -41,6 +42,7 @@ type Service struct {
 	flagManager *flags.Manager
 	audit       *audit.Appender
 	auditReader AuditReader
+	analytics   AnalyticsPort
 	clock       interface{ Now() time.Time }
 	ids         interface{ New() uuid.UUID }
 }
@@ -66,6 +68,7 @@ func NewService(d Deps) *Service {
 		flagManager: d.FlagManager,
 		audit:       d.Audit,
 		auditReader: d.AuditReader,
+		analytics:   d.Analytics,
 		clock:       d.Clock,
 		ids:         d.IDs,
 	}

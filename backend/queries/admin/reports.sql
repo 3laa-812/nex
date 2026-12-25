@@ -23,3 +23,8 @@ SET state = sqlc.arg('state'),
     handled_at = sqlc.arg('handled_at')
 WHERE id = sqlc.arg('id');
 
+
+-- name: CountReportsByState :one
+SELECT count(*)::int
+FROM admin.reports
+WHERE state = sqlc.arg('state')::text;

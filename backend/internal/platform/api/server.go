@@ -43,6 +43,19 @@ type Server struct {
 		ExchangeToken(context.Context, apigen.ExchangeTokenRequestObject) (apigen.ExchangeTokenResponseObject, error)
 		RefreshToken(context.Context, apigen.RefreshTokenRequestObject) (apigen.RefreshTokenResponseObject, error)
 		Logout(context.Context, apigen.LogoutRequestObject) (apigen.LogoutResponseObject, error)
+		RegisterEmail(context.Context, apigen.RegisterEmailRequestObject) (apigen.RegisterEmailResponseObject, error)
+		VerifyEmail(context.Context, apigen.VerifyEmailRequestObject) (apigen.VerifyEmailResponseObject, error)
+		LoginEmail(context.Context, apigen.LoginEmailRequestObject) (apigen.LoginEmailResponseObject, error)
+		ResendEmailVerification(context.Context, apigen.ResendEmailVerificationRequestObject) (apigen.ResendEmailVerificationResponseObject, error)
+		ForgotPassword(context.Context, apigen.ForgotPasswordRequestObject) (apigen.ForgotPasswordResponseObject, error)
+		ResetPassword(context.Context, apigen.ResetPasswordRequestObject) (apigen.ResetPasswordResponseObject, error)
+		RestoreAccount(context.Context, apigen.RestoreAccountRequestObject) (apigen.RestoreAccountResponseObject, error)
+		RequestAccountDeletion(context.Context, apigen.RequestAccountDeletionRequestObject) (apigen.RequestAccountDeletionResponseObject, error)
+		CancelAccountDeletion(context.Context, apigen.CancelAccountDeletionRequestObject) (apigen.CancelAccountDeletionResponseObject, error)
+		ExportMyData(context.Context, apigen.ExportMyDataRequestObject) (apigen.ExportMyDataResponseObject, error)
+		RequestAccountExport(context.Context, apigen.RequestAccountExportRequestObject) (apigen.RequestAccountExportResponseObject, error)
+		GetAccountExport(context.Context, apigen.GetAccountExportRequestObject) (apigen.GetAccountExportResponseObject, error)
+		DownloadAccountExport(context.Context, apigen.DownloadAccountExportRequestObject) (apigen.DownloadAccountExportResponseObject, error)
 		GetMe(context.Context, apigen.GetMeRequestObject) (apigen.GetMeResponseObject, error)
 		UpdateMe(context.Context, apigen.UpdateMeRequestObject) (apigen.UpdateMeResponseObject, error)
 		GetBootstrap(context.Context, apigen.GetBootstrapRequestObject) (apigen.GetBootstrapResponseObject, error)
@@ -161,6 +174,7 @@ type Mentoring interface {
 	CancelBooking(context.Context, apigen.CancelBookingRequestObject) (apigen.CancelBookingResponseObject, error)
 	CompleteBooking(context.Context, apigen.CompleteBookingRequestObject) (apigen.CompleteBookingResponseObject, error)
 	NoShowBooking(context.Context, apigen.NoShowBookingRequestObject) (apigen.NoShowBookingResponseObject, error)
+	PutBookingMeetingLink(context.Context, apigen.PutBookingMeetingLinkRequestObject) (apigen.PutBookingMeetingLinkResponseObject, error)
 	GetBookingNotes(context.Context, apigen.GetBookingNotesRequestObject) (apigen.GetBookingNotesResponseObject, error)
 	PutBookingNotes(context.Context, apigen.PutBookingNotesRequestObject) (apigen.PutBookingNotesResponseObject, error)
 	ListActionItems(context.Context, apigen.ListActionItemsRequestObject) (apigen.ListActionItemsResponseObject, error)
@@ -186,6 +200,7 @@ type Uploads interface {
 // Admin is the admin module HTTP adapter.
 type Admin interface {
 	CreateReport(context.Context, apigen.CreateReportRequestObject) (apigen.CreateReportResponseObject, error)
+	GetAdminAnalytics(context.Context, apigen.GetAdminAnalyticsRequestObject) (apigen.GetAdminAnalyticsResponseObject, error)
 	ListAdminReports(context.Context, apigen.ListAdminReportsRequestObject) (apigen.ListAdminReportsResponseObject, error)
 	ResolveAdminReport(context.Context, apigen.ResolveAdminReportRequestObject) (apigen.ResolveAdminReportResponseObject, error)
 	ListAdminFlags(context.Context, apigen.ListAdminFlagsRequestObject) (apigen.ListAdminFlagsResponseObject, error)
@@ -205,6 +220,19 @@ func (s *Server) SetIdentity(h any) {
 		ExchangeToken(context.Context, apigen.ExchangeTokenRequestObject) (apigen.ExchangeTokenResponseObject, error)
 		RefreshToken(context.Context, apigen.RefreshTokenRequestObject) (apigen.RefreshTokenResponseObject, error)
 		Logout(context.Context, apigen.LogoutRequestObject) (apigen.LogoutResponseObject, error)
+		RegisterEmail(context.Context, apigen.RegisterEmailRequestObject) (apigen.RegisterEmailResponseObject, error)
+		VerifyEmail(context.Context, apigen.VerifyEmailRequestObject) (apigen.VerifyEmailResponseObject, error)
+		LoginEmail(context.Context, apigen.LoginEmailRequestObject) (apigen.LoginEmailResponseObject, error)
+		ResendEmailVerification(context.Context, apigen.ResendEmailVerificationRequestObject) (apigen.ResendEmailVerificationResponseObject, error)
+		ForgotPassword(context.Context, apigen.ForgotPasswordRequestObject) (apigen.ForgotPasswordResponseObject, error)
+		ResetPassword(context.Context, apigen.ResetPasswordRequestObject) (apigen.ResetPasswordResponseObject, error)
+		RestoreAccount(context.Context, apigen.RestoreAccountRequestObject) (apigen.RestoreAccountResponseObject, error)
+		RequestAccountDeletion(context.Context, apigen.RequestAccountDeletionRequestObject) (apigen.RequestAccountDeletionResponseObject, error)
+		CancelAccountDeletion(context.Context, apigen.CancelAccountDeletionRequestObject) (apigen.CancelAccountDeletionResponseObject, error)
+		ExportMyData(context.Context, apigen.ExportMyDataRequestObject) (apigen.ExportMyDataResponseObject, error)
+		RequestAccountExport(context.Context, apigen.RequestAccountExportRequestObject) (apigen.RequestAccountExportResponseObject, error)
+		GetAccountExport(context.Context, apigen.GetAccountExportRequestObject) (apigen.GetAccountExportResponseObject, error)
+		DownloadAccountExport(context.Context, apigen.DownloadAccountExportRequestObject) (apigen.DownloadAccountExportResponseObject, error)
 		GetMe(context.Context, apigen.GetMeRequestObject) (apigen.GetMeResponseObject, error)
 		UpdateMe(context.Context, apigen.UpdateMeRequestObject) (apigen.UpdateMeResponseObject, error)
 		GetBootstrap(context.Context, apigen.GetBootstrapRequestObject) (apigen.GetBootstrapResponseObject, error)
@@ -488,6 +516,14 @@ func (s *Server) CreateReport(ctx context.Context, r apigen.CreateReportRequestO
 	return s.admin.CreateReport(ctx, r)
 }
 
+// GetAdminAnalytics delegates to the admin handler when mounted.
+func (s *Server) GetAdminAnalytics(ctx context.Context, r apigen.GetAdminAnalyticsRequestObject) (apigen.GetAdminAnalyticsResponseObject, error) {
+	if s.admin == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "admin is not mounted", nil)
+	}
+	return s.admin.GetAdminAnalytics(ctx, r)
+}
+
 // ListAdminReports delegates to the admin handler when mounted.
 func (s *Server) ListAdminReports(ctx context.Context, r apigen.ListAdminReportsRequestObject) (apigen.ListAdminReportsResponseObject, error) {
 	if s.admin == nil {
@@ -694,6 +730,14 @@ func (s *Server) NoShowBooking(ctx context.Context, r apigen.NoShowBookingReques
 		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
 	}
 	return s.mentoring.NoShowBooking(ctx, r)
+}
+
+// PutBookingMeetingLink delegates to the mentoring handler when mounted.
+func (s *Server) PutBookingMeetingLink(ctx context.Context, r apigen.PutBookingMeetingLinkRequestObject) (apigen.PutBookingMeetingLinkResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.PutBookingMeetingLink(ctx, r)
 }
 
 // GetBookingNotes delegates to the mentoring handler when mounted.

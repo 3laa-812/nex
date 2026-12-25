@@ -4,13 +4,13 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/oapi-codegen/nullable"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/3laa-812/nex/backend/internal/modules/identity/app"
@@ -92,6 +92,97 @@ func (h *Handler) Logout(ctx context.Context, req apigen.LogoutRequestObject) (a
 	return apigen.Logout204Response{}, nil
 }
 
+// RegisterEmail implements the matching API operation.
+func (h *Handler) RegisterEmail(ctx context.Context, req apigen.RegisterEmailRequestObject) (apigen.RegisterEmailResponseObject, error) {
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	cmd := app.RegisterEmailCommand{
+		Email:       string(req.Body.Email),
+		Password:    req.Body.Password,
+		DisplayName: req.Body.DisplayName,
+	}
+	if req.Body.Locale != nil {
+		cmd.Locale = domain.Locale(*req.Body.Locale)
+	}
+	if err := h.svc.RegisterEmail(ctx, cmd); err != nil {
+		return nil, problem(err)
+	}
+	msg := "Check your email for the verification link."
+	return apigen.RegisterEmail202JSONResponse{Accepted: true, Message: &msg}, nil
+}
+
+// VerifyEmail implements the matching API operation.
+func (h *Handler) VerifyEmail(ctx context.Context, req apigen.VerifyEmailRequestObject) (apigen.VerifyEmailResponseObject, error) {
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	session, err := h.svc.VerifyEmail(ctx, req.Body.Token, "")
+	if err != nil {
+		return nil, problem(err)
+	}
+	me, err := h.svc.GetMe(ctx, session.User.ID)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return apigen.VerifyEmail200JSONResponse(toTokenPair(session, me)), nil
+}
+
+// LoginEmail implements the matching API operation.
+func (h *Handler) LoginEmail(ctx context.Context, req apigen.LoginEmailRequestObject) (apigen.LoginEmailResponseObject, error) {
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	session, err := h.svc.LoginEmail(ctx, app.EmailLoginCommand{
+		Email:     string(req.Body.Email),
+		Password:  req.Body.Password,
+		UserAgent: "",
+	})
+	if err != nil {
+		return nil, problem(err)
+	}
+	me, err := h.svc.GetMe(ctx, session.User.ID)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return apigen.LoginEmail200JSONResponse(toTokenPair(session, me)), nil
+}
+
+// ResendEmailVerification implements the matching API operation.
+func (h *Handler) ResendEmailVerification(ctx context.Context, req apigen.ResendEmailVerificationRequestObject) (apigen.ResendEmailVerificationResponseObject, error) {
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	if err := h.svc.ResendVerification(ctx, string(req.Body.Email)); err != nil {
+		return nil, problem(err)
+	}
+	msg := "If the account exists and is unverified, a new link was sent."
+	return apigen.ResendEmailVerification202JSONResponse{Accepted: true, Message: &msg}, nil
+}
+
+// ForgotPassword implements the matching API operation.
+func (h *Handler) ForgotPassword(ctx context.Context, req apigen.ForgotPasswordRequestObject) (apigen.ForgotPasswordResponseObject, error) {
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	if err := h.svc.ForgotPassword(ctx, string(req.Body.Email)); err != nil {
+		return nil, problem(err)
+	}
+	msg := "If the account exists, a reset link was sent."
+	return apigen.ForgotPassword202JSONResponse{Accepted: true, Message: &msg}, nil
+}
+
+// ResetPassword implements the matching API operation.
+func (h *Handler) ResetPassword(ctx context.Context, req apigen.ResetPasswordRequestObject) (apigen.ResetPasswordResponseObject, error) {
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	if err := h.svc.ResetPassword(ctx, req.Body.Token, req.Body.NewPassword); err != nil {
+		return nil, problem(err)
+	}
+	return apigen.ResetPassword204Response{}, nil
+}
+
 // ---- me ----
 
 // GetMe implements the matching API operation.
@@ -163,6 +254,202 @@ func (h *Handler) GetBootstrap(ctx context.Context, _ apigen.GetBootstrapRequest
 	return apigen.GetBootstrap200JSONResponse(out), nil
 }
 
+// RestoreAccount implements the matching API operation.
+func (h *Handler) RestoreAccount(ctx context.Context, req apigen.RestoreAccountRequestObject) (apigen.RestoreAccountResponseObject, error) {
+	if req.Body == nil {
+		return nil, apperr.BadRequest("missing body")
+	}
+	session, err := h.svc.RestoreAccount(ctx, app.EmailLoginCommand{
+		Email:     string(req.Body.Email),
+		Password:  req.Body.Password,
+		UserAgent: "",
+	})
+	if err != nil {
+		return nil, problem(err)
+	}
+	me, err := h.svc.GetMe(ctx, session.User.ID)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return apigen.RestoreAccount200JSONResponse(toTokenPair(session, me)), nil
+}
+
+// RequestAccountDeletion implements the matching API operation.
+func (h *Handler) RequestAccountDeletion(ctx context.Context, _ apigen.RequestAccountDeletionRequestObject) (apigen.RequestAccountDeletionResponseObject, error) {
+	uid, ok := userID(ctx)
+	if !ok {
+		return nil, unauthorized()
+	}
+	state, err := h.svc.RequestDeletion(ctx, uid)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return apigen.RequestAccountDeletion202JSONResponse{
+		Status:     apigen.AccountDeletionStatus(state.Status),
+		PurgeAfter: state.PurgeAfter,
+	}, nil
+}
+
+// CancelAccountDeletion implements the matching API operation.
+func (h *Handler) CancelAccountDeletion(ctx context.Context, _ apigen.CancelAccountDeletionRequestObject) (apigen.CancelAccountDeletionResponseObject, error) {
+	uid, ok := userID(ctx)
+	if !ok {
+		return nil, unauthorized()
+	}
+	if err := h.svc.CancelDeletion(ctx, uid); err != nil {
+		return nil, problem(err)
+	}
+	return apigen.CancelAccountDeletion204Response{}, nil
+}
+
+// ExportMyData implements the matching API operation.
+func (h *Handler) ExportMyData(ctx context.Context, _ apigen.ExportMyDataRequestObject) (apigen.ExportMyDataResponseObject, error) {
+	uid, ok := userID(ctx)
+	if !ok {
+		return nil, unauthorized()
+	}
+	exp, err := h.svc.ExportAccountData(ctx, uid)
+	if err != nil {
+		return nil, problem(err)
+	}
+	out := apigen.AccountExport{
+		GeneratedAt:       exp.GeneratedAt,
+		Account:           toMe(exp.Account),
+		Roles:             make([]apigen.Role, 0, len(exp.Roles)),
+		StudentProfile:    nil,
+		MentorProfile:     nil,
+		MentorApplication: nil,
+	}
+	for _, r := range exp.Roles {
+		out.Roles = append(out.Roles, apigen.Role(r))
+	}
+	if exp.StudentProfile != nil {
+		v := toStudentProfile(*exp.StudentProfile)
+		out.StudentProfile = &v
+	}
+	if exp.MentorProfile != nil {
+		v := toMentorProfile(*exp.MentorProfile)
+		out.MentorProfile = &v
+	}
+	if exp.MentorApplication != nil {
+		v := toMentorApplication(*exp.MentorApplication)
+		out.MentorApplication = &v
+	}
+	out.Categories = exp.Categories
+	if out.Categories == nil {
+		out.Categories = map[string]any{}
+	}
+	return apigen.ExportMyData200JSONResponse(out), nil
+}
+
+// RequestAccountExport implements the matching API operation.
+func (h *Handler) RequestAccountExport(ctx context.Context, _ apigen.RequestAccountExportRequestObject) (apigen.RequestAccountExportResponseObject, error) {
+	uid, ok := userID(ctx)
+	if !ok {
+		return nil, unauthorized()
+	}
+	st, err := h.svc.RequestAccountExport(ctx, uid)
+	if err != nil {
+		return nil, problem(err)
+	}
+	out := apigen.AccountExportStatus{
+		Id:        st.ID,
+		Status:    apigen.AccountExportStatusStatus(st.Status),
+		CreatedAt: st.CreatedAt,
+		ExpiresAt: st.ExpiresAt,
+	}
+	if st.DownloadURL != "" {
+		v := st.DownloadURL
+		out.DownloadUrl = &v
+	}
+	if st.Error != "" {
+		v := st.Error
+		out.Error = &v
+	}
+	return apigen.RequestAccountExport202JSONResponse(out), nil
+}
+
+// GetAccountExport implements the matching API operation.
+func (h *Handler) GetAccountExport(ctx context.Context, req apigen.GetAccountExportRequestObject) (apigen.GetAccountExportResponseObject, error) {
+	uid, ok := userID(ctx)
+	if !ok {
+		return nil, unauthorized()
+	}
+	id, err := uuid.Parse(req.Id.String())
+	if err != nil {
+		return nil, apperr.BadRequest("bad id")
+	}
+	st, err := h.svc.GetAccountExport(ctx, uid, id)
+	if err != nil {
+		return nil, problem(err)
+	}
+	out := apigen.AccountExportStatus{
+		Id:        st.ID,
+		Status:    apigen.AccountExportStatusStatus(st.Status),
+		CreatedAt: st.CreatedAt,
+		ExpiresAt: st.ExpiresAt,
+	}
+	if st.DownloadURL != "" {
+		v := st.DownloadURL
+		out.DownloadUrl = &v
+	}
+	if st.Error != "" {
+		v := st.Error
+		out.Error = &v
+	}
+	return apigen.GetAccountExport200JSONResponse(out), nil
+}
+
+// DownloadAccountExport implements the matching API operation.
+func (h *Handler) DownloadAccountExport(ctx context.Context, req apigen.DownloadAccountExportRequestObject) (apigen.DownloadAccountExportResponseObject, error) {
+	uid, ok := userID(ctx)
+	if !ok {
+		return nil, unauthorized()
+	}
+	id, err := uuid.Parse(req.Id.String())
+	if err != nil {
+		return nil, apperr.BadRequest("bad id")
+	}
+	data, err := h.svc.DownloadAccountExport(ctx, uid, id, "")
+	if err != nil {
+		return nil, problem(err)
+	}
+	var exp app.ExportAccount
+	if err := json.Unmarshal(data, &exp); err != nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "internal_error", "bad export data: "+err.Error(), err)
+	}
+	out := apigen.AccountExport{
+		GeneratedAt:       exp.GeneratedAt,
+		Account:           toMe(exp.Account),
+		Roles:             make([]apigen.Role, 0, len(exp.Roles)),
+		StudentProfile:    nil,
+		MentorProfile:     nil,
+		MentorApplication: nil,
+	}
+	for _, r := range exp.Roles {
+		out.Roles = append(out.Roles, apigen.Role(r))
+	}
+	if exp.StudentProfile != nil {
+		v := toStudentProfile(*exp.StudentProfile)
+		out.StudentProfile = &v
+	}
+	if exp.MentorProfile != nil {
+		v := toMentorProfile(*exp.MentorProfile)
+		out.MentorProfile = &v
+	}
+	if exp.MentorApplication != nil {
+		v := toMentorApplication(*exp.MentorApplication)
+		out.MentorApplication = &v
+	}
+	if len(exp.Categories) > 0 {
+		m := exp.Categories
+		out.Categories = m
+	} else {
+		out.Categories = map[string]any{}
+	}
+	return apigen.DownloadAccountExport200JSONResponse(out), nil
+}
+
 // ---- realtime ----
 
 // CreateWsTicket implements the matching API operation.
@@ -216,8 +503,8 @@ func (h *Handler) PutStudentProfile(ctx context.Context, req apigen.PutStudentPr
 		Bio:            nullableStringPtr(req.Body.Bio),
 		OnboardingDone: boolPtr(req.Body.OnboardingDone),
 	}
-	if v, err := req.Body.Goal.Get(); err == nil {
-		g := domain.Goal(v)
+	if req.Body.Goal != nil {
+		g := domain.Goal(*req.Body.Goal)
 		edit.Goal = &g
 	}
 	if req.Body.Links != nil {
@@ -279,20 +566,20 @@ func (h *Handler) PutMentorProfile(ctx context.Context, req apigen.PutMentorProf
 		HideCompany:        boolPtr(req.Body.HideCompany),
 		MaxSessionsPerWeek: intPtrVal(req.Body.MaxSessionsPerWeek),
 	}
-	if v, err := req.Body.Bio.Get(); err == nil {
-		s := v
+	if req.Body.Bio != nil {
+		s := *req.Body.Bio
 		edit.Bio = &s
 	}
-	if v, err := req.Body.Company.Get(); err == nil {
-		s := v
+	if req.Body.Company != nil {
+		s := *req.Body.Company
 		edit.Company = &s
 	}
-	if v, err := req.Body.Level.Get(); err == nil {
-		l := domain.MentorLevel(v)
+	if req.Body.Level != nil {
+		l := domain.MentorLevel(*req.Body.Level)
 		edit.Level = &l
 	}
-	if v, err := req.Body.YearsExperience.Get(); err == nil {
-		n := v
+	if req.Body.YearsExperience != nil {
+		n := *req.Body.YearsExperience
 		edit.YearsExperience = &n
 	}
 	if req.Body.Languages != nil {
@@ -335,20 +622,20 @@ func (h *Handler) SubmitMentorApplication(ctx context.Context, req apigen.Submit
 		Topics:     []string{},
 		TrackIDs:   []string{},
 	}
-	if v, err := req.Body.Bio.Get(); err == nil {
-		s := v
+	if req.Body.Bio != nil {
+		s := *req.Body.Bio
 		payload.Bio = &s
 	}
-	if v, err := req.Body.Company.Get(); err == nil {
-		s := v
+	if req.Body.Company != nil {
+		s := *req.Body.Company
 		payload.Company = &s
 	}
-	if v, err := req.Body.Level.Get(); err == nil {
-		s := string(v)
+	if req.Body.Level != nil {
+		s := string(*req.Body.Level)
 		payload.Level = &s
 	}
-	if v, err := req.Body.YearsExperience.Get(); err == nil {
-		n := v
+	if req.Body.YearsExperience != nil {
+		n := *req.Body.YearsExperience
 		payload.YearsExperience = &n
 	}
 	if req.Body.Topics != nil {
@@ -418,7 +705,7 @@ func (h *Handler) ListMentorApplications(ctx context.Context, req apigen.ListMen
 		if err != nil {
 			return nil, apperr.Wrap(apperr.KindInternal, "internal_error", "cursor encode failed", err)
 		}
-		out.NextCursor = nullable.NewNullableWithValue(c)
+		out.NextCursor = &c
 	}
 	return apigen.ListMentorApplications200JSONResponse(out), nil
 }
@@ -478,16 +765,20 @@ func toMe(m app.Me) apigen.Me {
 		out.Roles = append(out.Roles, apigen.Role(r))
 	}
 	if m.User.Handle != nil {
-		out.Handle = nullable.NewNullableWithValue(*m.User.Handle)
+		v := *m.User.Handle
+		out.Handle = &v
 	}
 	if m.User.AvatarID != nil {
-		out.AvatarMediaId = nullable.NewNullableWithValue(*m.User.AvatarID)
+		v := *m.User.AvatarID
+		out.AvatarMediaId = &v
 	}
 	if m.HandleChangedAt != nil {
-		out.HandleChangedAt = nullable.NewNullableWithValue(*m.HandleChangedAt)
+		v := *m.HandleChangedAt
+		out.HandleChangedAt = &v
 	}
 	if m.HandleChangeableAt != nil {
-		out.HandleChangeableAt = nullable.NewNullableWithValue(*m.HandleChangeableAt)
+		v := *m.HandleChangeableAt
+		out.HandleChangeableAt = &v
 	}
 	if out.Flags == nil {
 		out.Flags = map[string]bool{}
@@ -521,29 +812,36 @@ func toStudentProfile(v app.StudentProfileView) apigen.StudentProfile {
 		TrackInterest:  []openapi_types.UUID{},
 	}
 	if p.University != nil {
-		out.University = nullable.NewNullableWithValue(*p.University)
+		v := *p.University
+		out.University = &v
 	}
 	if p.Faculty != nil {
-		out.Faculty = nullable.NewNullableWithValue(*p.Faculty)
+		v := *p.Faculty
+		out.Faculty = &v
 	}
 	if p.StudyYear != nil {
-		out.StudyYear = nullable.NewNullableWithValue(*p.StudyYear)
+		v := *p.StudyYear
+		out.StudyYear = &v
 	}
 	if p.Goal != nil {
-		out.Goal = nullable.NewNullableWithValue(apigen.Goal(*p.Goal))
+		v := apigen.Goal(*p.Goal)
+		out.Goal = &v
 	}
 	if p.WeeklyHours != nil {
-		out.WeeklyHours = nullable.NewNullableWithValue(*p.WeeklyHours)
+		v := *p.WeeklyHours
+		out.WeeklyHours = &v
 	}
 	if p.Bio != nil {
-		out.Bio = nullable.NewNullableWithValue(*p.Bio)
+		v := *p.Bio
+		out.Bio = &v
 	}
 	for _, l := range p.Links {
 		out.Links = append(out.Links, apigen.ProfileLink{Label: l.Label, Url: l.URL})
 	}
 	out.TrackInterest = append(out.TrackInterest, p.TrackInterest...)
 	if !p.UpdatedAt.IsZero() {
-		out.UpdatedAt = nullable.NewNullableWithValue(p.UpdatedAt)
+		v := p.UpdatedAt
+		out.UpdatedAt = &v
 	}
 	return out
 }
@@ -564,20 +862,25 @@ func toMentorProfile(v app.MentorProfileView) apigen.MentorProfile {
 		Version:            v.Version,
 	}
 	if p.Bio != nil {
-		out.Bio = nullable.NewNullableWithValue(*p.Bio)
+		v := *p.Bio
+		out.Bio = &v
 	}
 	if p.Company != nil {
-		out.Company = nullable.NewNullableWithValue(*p.Company)
+		v := *p.Company
+		out.Company = &v
 	}
 	if p.Level != nil {
-		out.Level = nullable.NewNullableWithValue(apigen.MentorLevel(*p.Level))
+		v := apigen.MentorLevel(*p.Level)
+		out.Level = &v
 	}
 	if p.YearsExperience != nil {
-		out.YearsExperience = nullable.NewNullableWithValue(*p.YearsExperience)
+		v := *p.YearsExperience
+		out.YearsExperience = &v
 	}
 	out.TrackIds = append(out.TrackIds, p.TrackIDs...)
 	if !p.UpdatedAt.IsZero() {
-		out.UpdatedAt = nullable.NewNullableWithValue(p.UpdatedAt)
+		v := p.UpdatedAt
+		out.UpdatedAt = &v
 	}
 	if out.Languages == nil {
 		out.Languages = []string{}
@@ -600,16 +903,20 @@ func toMentorApplication(a domain.MentorApplication) apigen.MentorApplication {
 		State:      apigen.ApplicationState(a.State),
 	}
 	if a.Payload.Bio != nil {
-		out.Bio = nullable.NewNullableWithValue(*a.Payload.Bio)
+		v := *a.Payload.Bio
+		out.Bio = &v
 	}
 	if a.Payload.Company != nil {
-		out.Company = nullable.NewNullableWithValue(*a.Payload.Company)
+		v := *a.Payload.Company
+		out.Company = &v
 	}
 	if a.Payload.Level != nil {
-		out.Level = nullable.NewNullableWithValue(apigen.MentorLevel(*a.Payload.Level))
+		v := apigen.MentorLevel(*a.Payload.Level)
+		out.Level = &v
 	}
 	if a.Payload.YearsExperience != nil {
-		out.YearsExperience = nullable.NewNullableWithValue(*a.Payload.YearsExperience)
+		v := *a.Payload.YearsExperience
+		out.YearsExperience = &v
 	}
 	out.TrackIds = []openapi_types.UUID{}
 	for _, s := range a.Payload.TrackIDs {
@@ -618,13 +925,16 @@ func toMentorApplication(a domain.MentorApplication) apigen.MentorApplication {
 		}
 	}
 	if a.ReviewedBy != nil {
-		out.ReviewedBy = nullable.NewNullableWithValue(*a.ReviewedBy)
+		v := *a.ReviewedBy
+		out.ReviewedBy = &v
 	}
 	if a.ReviewedAt != nil {
-		out.ReviewedAt = nullable.NewNullableWithValue(*a.ReviewedAt)
+		v := *a.ReviewedAt
+		out.ReviewedAt = &v
 	}
 	if a.Reason != nil {
-		out.Reason = nullable.NewNullableWithValue(*a.Reason)
+		v := *a.Reason
+		out.Reason = &v
 	}
 	if out.ProofLinks == nil {
 		out.ProofLinks = []string{}
@@ -666,20 +976,12 @@ func intPtrVal(i *int) int {
 	return *i
 }
 
-func nullableStringPtr(n nullable.Nullable[string]) *string {
-	v, err := n.Get()
-	if err != nil {
-		return nil
-	}
-	return &v
+func nullableStringPtr(n *string) *string {
+	return n
 }
 
-func nullableIntPtr(n nullable.Nullable[int]) *int {
-	v, err := n.Get()
-	if err != nil {
-		return nil
-	}
-	return &v
+func nullableIntPtr(n *int) *int {
+	return n
 }
 
 func unauthorized() error {

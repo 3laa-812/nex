@@ -19,6 +19,24 @@ type IdentityAuthIdentity struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type IdentityEmailCredential struct {
+	UserID          uuid.UUID          `json:"user_id"`
+	PasswordHash    string             `json:"password_hash"`
+	EmailVerifiedAt pgtype.Timestamptz `json:"email_verified_at"`
+	CreatedAt       time.Time          `json:"created_at"`
+	UpdatedAt       time.Time          `json:"updated_at"`
+}
+
+type IdentityEmailToken struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	Purpose   string             `json:"purpose"`
+	TokenHash []byte             `json:"token_hash"`
+	ExpiresAt time.Time          `json:"expires_at"`
+	UsedAt    pgtype.Timestamptz `json:"used_at"`
+	CreatedAt time.Time          `json:"created_at"`
+}
+
 type IdentityMentorApplication struct {
 	ID         uuid.UUID          `json:"id"`
 	UserID     uuid.UUID          `json:"user_id"`
@@ -77,18 +95,19 @@ type IdentityStudentProfile struct {
 }
 
 type IdentityUser struct {
-	ID              uuid.UUID          `json:"id"`
-	Email           string             `json:"email"`
-	DisplayName     string             `json:"display_name"`
-	Handle          *string            `json:"handle"`
-	HandleChangedAt pgtype.Timestamptz `json:"handle_changed_at"`
-	Locale          string             `json:"locale"`
-	Timezone        string             `json:"timezone"`
-	AvatarMediaID   *uuid.UUID         `json:"avatar_media_id"`
-	Status          string             `json:"status"`
-	CreatedAt       time.Time          `json:"created_at"`
-	UpdatedAt       time.Time          `json:"updated_at"`
-	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+	ID               uuid.UUID          `json:"id"`
+	Email            string             `json:"email"`
+	DisplayName      string             `json:"display_name"`
+	Handle           *string            `json:"handle"`
+	HandleChangedAt  pgtype.Timestamptz `json:"handle_changed_at"`
+	Locale           string             `json:"locale"`
+	Timezone         string             `json:"timezone"`
+	AvatarMediaID    *uuid.UUID         `json:"avatar_media_id"`
+	Status           string             `json:"status"`
+	CreatedAt        time.Time          `json:"created_at"`
+	UpdatedAt        time.Time          `json:"updated_at"`
+	DeletedAt        pgtype.Timestamptz `json:"deleted_at"`
+	DeletionPurgedAt pgtype.Timestamptz `json:"deletion_purged_at"`
 }
 
 type IdentityUserRole struct {

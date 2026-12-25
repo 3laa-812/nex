@@ -59,6 +59,21 @@ func Translate(err error) error {
 	case errors.Is(err, domain.ErrUserNotActive):
 		return apperr.Wrap(apperr.KindForbidden, CodeAccountBlocked, "This account is not active.", err)
 
+	case errors.Is(err, domain.ErrEmailTaken):
+		return apperr.Conflict("email_taken", "That email is already registered.")
+
+	case errors.Is(err, domain.ErrInvalidCredentials):
+		return apperr.Wrap(apperr.KindUnauthorized, "invalid_credentials", "Email or password is incorrect.", err)
+
+	case errors.Is(err, domain.ErrEmailNotVerified):
+		return apperr.Wrap(apperr.KindForbidden, "email_not_verified", "Verify your email before signing in.", err)
+
+	case errors.Is(err, domain.ErrEmailTokenInvalid):
+		return apperr.Wrap(apperr.KindValidation, "token_invalid", "This link is invalid or expired.", err)
+
+	case errors.Is(err, domain.ErrPasswordInvalid):
+		return fieldError("password", "Use 8-72 characters.", err)
+
 	case errors.Is(err, domain.ErrTokenNotFound),
 		errors.Is(err, domain.ErrTokenExpired),
 		errors.Is(err, domain.ErrTokenRevoked),
@@ -91,6 +106,9 @@ func Translate(err error) error {
 
 	case errors.Is(err, domain.ErrBioTooLong):
 		return fieldError("bio", "Shorten the text.", err)
+
+	case errors.Is(err, domain.ErrOnboardingIncomplete):
+		return fieldError("onboardingDone", "Complete university, study year and goal before finishing onboarding.", err)
 
 	case errors.Is(err, domain.ErrMentorKindInvalid):
 		return fieldError("kind", "Choose one of the listed mentor kinds.", err)

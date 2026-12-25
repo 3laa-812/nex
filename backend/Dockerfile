@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Build any binary: docker build --build-arg BINARY=api -t nex-api .
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 FROM golang:${GO_VERSION}-trixie AS build
 ARG BINARY=api
 WORKDIR /src

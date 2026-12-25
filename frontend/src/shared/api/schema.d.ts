@@ -11,6 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Liveness probe.
+         * @description Returns 200 while the process is alive.
+         */
         get: operations["healthz"];
         put?: never;
         post?: never;
@@ -27,6 +31,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Readiness probe.
+         * @description Returns 200 when the process can serve traffic and 503 while draining or when a dependency is down.
+         */
         get: operations["readyz"];
         put?: never;
         post?: never;
@@ -140,6 +148,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/email/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register an account with email and password.
+         * @description Creates an unverified account and sends a verification link. An
+         *     existing unverified account receives a fresh link. A verified email is
+         *     409 email_taken. Verification tokens are stored hashed, expire after
+         *     24 hours and are single use.
+         */
+        post: operations["registerEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/email/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify an email address and sign in.
+         * @description Consumes a single-use verification token and returns a fresh token
+         *     pair. An unknown, used or expired token is 400 token_invalid.
+         */
+        post: operations["verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/email/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with email and password.
+         * @description Verified accounts receive a token pair. An unverified account gets 403
+         *     email_not_verified. A wrong email or password is 401 invalid_credentials.
+         */
+        post: operations["loginEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/email/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend the verification email.
+         * @description Sends a fresh link when the account exists and is unverified. Always
+         *     answers 202 so it cannot enumerate accounts.
+         */
+        post: operations["resendEmailVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a password reset link.
+         * @description Sends a reset link when the account has a password. Always answers 202
+         *     so it cannot enumerate accounts.
+         */
+        post: operations["forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with a reset token.
+         * @description Consumes a single-use reset token, stores the new password and revokes
+         *     every existing session of the account.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -178,6 +314,127 @@ export interface paths {
          * @description User, roles, resolved feature flags, unread count, sync cursor and whether onboarding is done.
          */
         get: operations["getBootstrap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/account/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a scheduled account deletion.
+         * @description Public, password-confirmed restore for an account deleted inside the
+         *     30-day grace period. On success the account is active again and the
+         *     usual token pair is returned.
+         */
+        post: operations["restoreAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request account deletion.
+         * @description The account becomes deleted immediately, its public handle is removed
+         *     and every session is revoked. The user can cancel inside a 30-day grace
+         *     period; after that a purge event is emitted for every module.
+         */
+        post: operations["requestAccountDeletion"];
+        /**
+         * Cancel a scheduled account deletion.
+         * @description Restores the account inside the 30-day grace period.
+         */
+        delete: operations["cancelAccountDeletion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the caller's personal data.
+         * @description Returns a JSON document with the identity-owned data: account, roles,
+         *     student and mentor profiles, and the latest mentor application. The
+         *     export is generated synchronously and audited.
+         */
+        get: operations["exportMyData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request an async account export. */
+        post: operations["requestAccountExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/exports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get account export status and download link. */
+        get: operations["getAccountExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/exports/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a ready account export. */
+        get: operations["downloadAccountExport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1081,7 +1338,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search mentors. */
+        /** Search approved mentors. */
         get: operations["searchMentors"];
         put?: never;
         post?: never;
@@ -1474,7 +1731,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Discover mentors (search stub until M12). */
+        /** Discover approved mentors. */
         get: operations["listMentors"];
         put?: never;
         post?: never;
@@ -1600,6 +1857,29 @@ export interface paths {
         put?: never;
         /** Cancel a booking. */
         post: operations["cancelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}/meeting-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the booking meeting link.
+         * @description Only the booking's mentor may call this. The link must be a public
+         *     HTTPS URL, for example a Google Meet link. Private, loopback and
+         *     reserved hosts are rejected. The student reads the updated link from
+         *     the booking.
+         */
+        put: operations["putBookingMeetingLink"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1859,6 +2139,29 @@ export interface paths {
         put?: never;
         /** Report a user, room, message, review or submission. Stub until M13 stores it in the admin queue. */
         post: operations["createReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get admin analytics.
+         * @description Admin only. Returns the live operational metrics: active users, pending
+         *     mentor applications, mission enrollments and completions, submission
+         *     verification, booking states, review queue and turnaround, room
+         *     activity, and open moderation reports.
+         */
+        get: operations["getAdminAnalytics"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2577,19 +2880,6 @@ export interface components {
                 message?: string;
             }[];
         };
-        PageMeta: {
-            /** @description Null on the last page. */
-            nextCursor?: string | null;
-        };
-        Money: {
-            /**
-             * Format: int64
-             * @description Minor units (piasters for EGP).
-             */
-            amount: number;
-            /** @example EGP */
-            currency: string;
-        };
         /** @enum {string} */
         Locale: "ar" | "en";
         /** @enum {string} */
@@ -2674,6 +2964,44 @@ export interface components {
             /** @description Omit to revoke every session of the caller. */
             refreshToken?: string;
         };
+        EmailRegisterRequest: {
+            /** Format: email */
+            email: string;
+            /**
+             * Format: password
+             * @description 8-72 characters.
+             */
+            password: string;
+            displayName: string;
+            locale?: components["schemas"]["Locale"];
+        };
+        EmailVerifyRequest: {
+            token: string;
+        };
+        EmailLoginRequest: {
+            /** Format: email */
+            email: string;
+            /** Format: password */
+            password: string;
+        };
+        EmailResendRequest: {
+            /** Format: email */
+            email: string;
+        };
+        PasswordForgotRequest: {
+            /** Format: email */
+            email: string;
+        };
+        PasswordResetRequest: {
+            token: string;
+            /** Format: password */
+            newPassword: string;
+        };
+        AuthAccepted: {
+            accepted: boolean;
+            /** @description Optional non-sensitive hint for the client. */
+            message?: string | null;
+        };
         TokenPair: {
             accessToken: string;
             /** Format: date-time */
@@ -2682,6 +3010,36 @@ export interface components {
             /** Format: date-time */
             refreshExpiresAt: string;
             user: components["schemas"]["Me"];
+        };
+        AccountDeletion: {
+            /** @enum {string} */
+            status: "scheduled" | "purged";
+            /** Format: date-time */
+            purgeAfter: string;
+        };
+        AccountExport: {
+            /** Format: date-time */
+            generatedAt: string;
+            account: components["schemas"]["Me"];
+            roles: components["schemas"]["Role"][];
+            studentProfile: components["schemas"]["StudentProfile"] | null;
+            mentorProfile: components["schemas"]["MentorProfile"] | null;
+            mentorApplication: components["schemas"]["MentorApplication"] | null;
+            categories: {
+                [key: string]: unknown;
+            };
+        };
+        AccountExportStatus: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "ready" | "failed" | "expired";
+            downloadUrl?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            error?: string;
         };
         ProfileLink: {
             label: string;
@@ -3124,6 +3482,13 @@ export interface components {
             rules: components["schemas"]["AvailabilityRule"][];
             timeOff: components["schemas"]["TimeOff"][];
         };
+        MeetingLinkRequest: {
+            /**
+             * Format: uri
+             * @description Public HTTPS meeting URL.
+             */
+            meetingUrl: string;
+        };
         Booking: {
             /** Format: uuid */
             id: string;
@@ -3394,6 +3759,26 @@ export interface components {
             action: "review" | "dismiss" | "suspend_user" | "close_room";
             note?: string;
         };
+        AdminAnalytics: {
+            /** Format: date-time */
+            generatedAt: string;
+            activeStudents: number;
+            activeMentors: number;
+            pendingMentorApplications: number;
+            missionEnrollments: number;
+            missionCompletions: number;
+            submissionsTotal: number;
+            submissionsVerified: number;
+            bookingsTotal: number;
+            bookingsCompleted: number;
+            bookingsCancelled: number;
+            verificationPending: number;
+            reviewsCompleted: number;
+            avgReviewHours: number;
+            openRooms: number;
+            messagesLast24h: number;
+            openReports: number;
+        };
         ReportPage: {
             items: components["schemas"]["Report"][];
             nextCursor?: string | null;
@@ -3583,6 +3968,16 @@ export interface components {
         /** @description RFC 9457 problem details. */
         Problem: {
             headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Rate limit exceeded. */
+        RateLimited: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
                 [name: string]: unknown;
             };
             content: {
@@ -3783,6 +4178,165 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    registerEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailRegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description The verification email was accepted for delivery. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthAccepted"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description A fresh token pair and the signed-in user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    loginEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description A fresh token pair and the signed-in user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    resendEmailVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailResendRequest"];
+            };
+        };
+        responses: {
+            /** @description The request was accepted. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthAccepted"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordForgotRequest"];
+            };
+        };
+        responses: {
+            /** @description The request was accepted. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthAccepted"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description The password was changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -3855,6 +4409,172 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    restoreAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description The restored account session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    requestAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deletion is scheduled. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletion"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    cancelAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is active again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    exportMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exported personal data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    requestAccountExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Export queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountExportStatus"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAccountExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Export status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountExportStatus"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    downloadAccountExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exported personal data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
@@ -5363,7 +6083,6 @@ export interface operations {
                 q?: string;
                 trackId?: string;
                 kind?: string;
-                status?: string;
                 limit?: number;
             };
             header?: never;
@@ -5671,7 +6390,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
-            429: components["responses"]["Problem"];
+            429: components["responses"]["RateLimited"];
             default: components["responses"]["Problem"];
         };
     };
@@ -6140,6 +6859,7 @@ export interface operations {
             /** @description Created. */
             201: {
                 headers: {
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -6251,6 +6971,38 @@ export interface operations {
                     "application/json": components["schemas"]["Booking"];
                 };
             };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putBookingMeetingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description The booking with the new link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
@@ -6787,6 +7539,29 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAdminAnalytics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The analytics snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAnalytics"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

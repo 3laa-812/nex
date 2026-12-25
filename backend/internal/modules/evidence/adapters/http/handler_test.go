@@ -292,4 +292,29 @@ func TestGetPublicProfilePropagatesSettingsError(t *testing.T) {
 	}
 }
 
+func TestGetPublicProfileEmptyData(t *testing.T) {
+	uid := uuid.New()
+	conf := &fakeConfidence{
+		settings: map[uuid.UUID]domain.ProfileSettings{
+			uid: {StudentID: uid, Visibility: domain.VisibilityPublic, HiddenSkillIDs: []uuid.UUID{}},
+		},
+	}
+	id := &fakeIdentity{users: map[string]identityapp.PublicUser{
+		"empty": {UserID: uid, Handle: "empty", DisplayName: "Empty"},
+	}}
+	h := newHandler(conf, id, &fakeSkills{})
+
+	resp, err := h.GetPublicProfile(context.Background(), apigen.GetPublicProfileRequestObject{Handle: "empty"})
+	if err != nil {
+		t.Fatalf("GetPublicProfile: %v", err)
+	}
+	body, ok := resp.(apigen.GetPublicProfile200JSONResponse)
+	if !ok {
+		t.Fatalf("response type = %T", resp)
+	}
+	if body.Handle != "empty" || len(body.Skills) != 0 {
+		t.Fatalf("unexpected empty profile: %+v", body)
+	}
+}
+
 func ptr[T any](v T) *T { return &v }

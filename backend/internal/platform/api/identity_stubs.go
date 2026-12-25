@@ -94,6 +94,96 @@ func (s *Server) Logout(ctx context.Context, r apigen.LogoutRequestObject) (apig
 	return s.identity.Logout(ctx, r)
 }
 
+// RegisterEmail implements the matching API operation.
+func (s *Server) RegisterEmail(ctx context.Context, r apigen.RegisterEmailRequestObject) (apigen.RegisterEmailResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.RegisterEmaildefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.RegisterEmail(ctx, r)
+}
+
+// VerifyEmail implements the matching API operation.
+func (s *Server) VerifyEmail(ctx context.Context, r apigen.VerifyEmailRequestObject) (apigen.VerifyEmailResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.VerifyEmaildefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.VerifyEmail(ctx, r)
+}
+
+// LoginEmail implements the matching API operation.
+func (s *Server) LoginEmail(ctx context.Context, r apigen.LoginEmailRequestObject) (apigen.LoginEmailResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.LoginEmaildefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.LoginEmail(ctx, r)
+}
+
+// ResendEmailVerification implements the matching API operation.
+func (s *Server) ResendEmailVerification(ctx context.Context, r apigen.ResendEmailVerificationRequestObject) (apigen.ResendEmailVerificationResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.ResendEmailVerificationdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.ResendEmailVerification(ctx, r)
+}
+
+// ForgotPassword implements the matching API operation.
+func (s *Server) ForgotPassword(ctx context.Context, r apigen.ForgotPasswordRequestObject) (apigen.ForgotPasswordResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.ForgotPassworddefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.ForgotPassword(ctx, r)
+}
+
+// ResetPassword implements the matching API operation.
+func (s *Server) ResetPassword(ctx context.Context, r apigen.ResetPasswordRequestObject) (apigen.ResetPasswordResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.ResetPassworddefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.ResetPassword(ctx, r)
+}
+
+// RestoreAccount implements the matching API operation.
+func (s *Server) RestoreAccount(ctx context.Context, r apigen.RestoreAccountRequestObject) (apigen.RestoreAccountResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.RestoreAccountdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.RestoreAccount(ctx, r)
+}
+
+// RequestAccountDeletion implements the matching API operation.
+func (s *Server) RequestAccountDeletion(ctx context.Context, r apigen.RequestAccountDeletionRequestObject) (apigen.RequestAccountDeletionResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.RequestAccountDeletiondefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.RequestAccountDeletion(ctx, r)
+}
+
+// CancelAccountDeletion implements the matching API operation.
+func (s *Server) CancelAccountDeletion(ctx context.Context, r apigen.CancelAccountDeletionRequestObject) (apigen.CancelAccountDeletionResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.CancelAccountDeletiondefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.CancelAccountDeletion(ctx, r)
+}
+
+// ExportMyData implements the matching API operation.
+func (s *Server) ExportMyData(ctx context.Context, r apigen.ExportMyDataRequestObject) (apigen.ExportMyDataResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.ExportMyDatadefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.ExportMyData(ctx, r)
+}
+
 // UpdateMe implements the matching API operation.
 func (s *Server) UpdateMe(ctx context.Context, r apigen.UpdateMeRequestObject) (apigen.UpdateMeResponseObject, error) {
 	if !s.delegIdentity() {
@@ -170,4 +260,31 @@ func (s *Server) GetMe(ctx context.Context, r apigen.GetMeRequestObject) (apigen
 		}, nil
 	}
 	return s.identity.GetMe(ctx, r)
+}
+
+// RequestAccountExport implements the matching API operation.
+func (s *Server) RequestAccountExport(ctx context.Context, r apigen.RequestAccountExportRequestObject) (apigen.RequestAccountExportResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.RequestAccountExportdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.RequestAccountExport(ctx, r)
+}
+
+// GetAccountExport implements the matching API operation.
+func (s *Server) GetAccountExport(ctx context.Context, r apigen.GetAccountExportRequestObject) (apigen.GetAccountExportResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.GetAccountExportdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.GetAccountExport(ctx, r)
+}
+
+// DownloadAccountExport implements the matching API operation.
+func (s *Server) DownloadAccountExport(ctx context.Context, r apigen.DownloadAccountExportRequestObject) (apigen.DownloadAccountExportResponseObject, error) {
+	if !s.delegIdentity() {
+		code, body := identityNotMounted()
+		return apigen.DownloadAccountExportdefaultApplicationProblemPlusJSONResponse{StatusCode: code, Body: body}, nil
+	}
+	return s.identity.DownloadAccountExport(ctx, r)
 }

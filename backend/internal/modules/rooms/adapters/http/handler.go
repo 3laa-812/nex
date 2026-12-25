@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/oapi-codegen/nullable"
 
 	"github.com/3laa-812/nex/backend/internal/modules/rooms/app"
 	"github.com/3laa-812/nex/backend/internal/modules/rooms/domain"
@@ -339,14 +338,12 @@ func toSession(s domain.Session) apigen.RoomSession {
 		State:       apigen.RoomSessionState(s.State),
 	}
 	if s.StartedAt != nil {
-		out.StartedAt = nullable.NewNullableWithValue(*s.StartedAt)
-	} else {
-		out.StartedAt = nullable.NewNullNullable[time.Time]()
+		t := *s.StartedAt
+		out.StartedAt = &t
 	}
 	if s.EndedAt != nil {
-		out.EndedAt = nullable.NewNullableWithValue(*s.EndedAt)
-	} else {
-		out.EndedAt = nullable.NewNullNullable[time.Time]()
+		t := *s.EndedAt
+		out.EndedAt = &t
 	}
 	return out
 }
@@ -358,9 +355,8 @@ func toSessionGoal(g domain.SessionGoal) apigen.RoomSessionGoal {
 		Goal:      g.Goal,
 	}
 	if g.Achieved != nil {
-		out.Achieved = nullable.NewNullableWithValue(*g.Achieved)
-	} else {
-		out.Achieved = nullable.NewNullNullable[bool]()
+		v := *g.Achieved
+		out.Achieved = &v
 	}
 	return out
 }

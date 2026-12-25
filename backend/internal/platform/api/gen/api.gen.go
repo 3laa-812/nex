@@ -13,10 +13,54 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/oapi-codegen/nullable"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for AccountDeletionStatus.
+const (
+	AccountDeletionStatusPurged    AccountDeletionStatus = "purged"
+	AccountDeletionStatusScheduled AccountDeletionStatus = "scheduled"
+)
+
+// Valid indicates whether the value is a known member of the AccountDeletionStatus enum.
+func (e AccountDeletionStatus) Valid() bool {
+	switch e {
+	case AccountDeletionStatusPurged:
+		return true
+	case AccountDeletionStatusScheduled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountExportStatusStatus.
+const (
+	AccountExportStatusStatusExpired AccountExportStatusStatus = "expired"
+	AccountExportStatusStatusFailed  AccountExportStatusStatus = "failed"
+	AccountExportStatusStatusQueued  AccountExportStatusStatus = "queued"
+	AccountExportStatusStatusReady   AccountExportStatusStatus = "ready"
+	AccountExportStatusStatusRunning AccountExportStatusStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the AccountExportStatusStatus enum.
+func (e AccountExportStatusStatus) Valid() bool {
+	switch e {
+	case AccountExportStatusStatusExpired:
+		return true
+	case AccountExportStatusStatusFailed:
+		return true
+	case AccountExportStatusStatusQueued:
+		return true
+	case AccountExportStatusStatusReady:
+		return true
+	case AccountExportStatusStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for ActionItemState.
 const (
@@ -1166,19 +1210,19 @@ func (e SyncChangeOp) Valid() bool {
 
 // Defines values for SyncMutationResultStatus.
 const (
-	Applied   SyncMutationResultStatus = "applied"
-	Duplicate SyncMutationResultStatus = "duplicate"
-	Failed    SyncMutationResultStatus = "failed"
+	SyncMutationResultStatusApplied   SyncMutationResultStatus = "applied"
+	SyncMutationResultStatusDuplicate SyncMutationResultStatus = "duplicate"
+	SyncMutationResultStatusFailed    SyncMutationResultStatus = "failed"
 )
 
 // Valid indicates whether the value is a known member of the SyncMutationResultStatus enum.
 func (e SyncMutationResultStatus) Valid() bool {
 	switch e {
-	case Applied:
+	case SyncMutationResultStatusApplied:
 		return true
-	case Duplicate:
+	case SyncMutationResultStatusDuplicate:
 		return true
-	case Failed:
+	case SyncMutationResultStatusFailed:
 		return true
 	default:
 		return false
@@ -1401,11 +1445,44 @@ func (e ListRoomsParamsKind) Valid() bool {
 	}
 }
 
+// AccountDeletion defines model for AccountDeletion.
+type AccountDeletion struct {
+	PurgeAfter time.Time             `json:"purgeAfter"`
+	Status     AccountDeletionStatus `json:"status"`
+}
+
+// AccountDeletionStatus defines model for AccountDeletion.Status.
+type AccountDeletionStatus string
+
+// AccountExport defines model for AccountExport.
+type AccountExport struct {
+	Account           Me                 `json:"account"`
+	Categories        map[string]any     `json:"categories"`
+	GeneratedAt       time.Time          `json:"generatedAt"`
+	MentorApplication *MentorApplication `json:"mentorApplication"`
+	MentorProfile     *MentorProfile     `json:"mentorProfile"`
+	Roles             []Role             `json:"roles"`
+	StudentProfile    *StudentProfile    `json:"studentProfile"`
+}
+
+// AccountExportStatus defines model for AccountExportStatus.
+type AccountExportStatus struct {
+	CreatedAt   time.Time                 `json:"createdAt"`
+	DownloadUrl *string                   `json:"downloadUrl,omitempty"`
+	Error       *string                   `json:"error,omitempty"`
+	ExpiresAt   *time.Time                `json:"expiresAt,omitempty"`
+	Id          openapi_types.UUID        `json:"id"`
+	Status      AccountExportStatusStatus `json:"status"`
+}
+
+// AccountExportStatusStatus defines model for AccountExportStatus.Status.
+type AccountExportStatusStatus string
+
 // ActionItem defines model for ActionItem.
 type ActionItem struct {
 	BookingId openapi_types.UUID `json:"bookingId"`
 	CreatedAt time.Time          `json:"createdAt"`
-	DueAt     *time.Time         `json:"dueAt,omitempty"`
+	DueAt     *time.Time         `json:"dueAt"`
 	Id        openapi_types.UUID `json:"id"`
 	State     ActionItemState    `json:"state"`
 	Title     string             `json:"title"`
@@ -1426,6 +1503,27 @@ type ActivitySummary struct {
 	Days          []ActivityDay `json:"days"`
 	FreezesLeft   *int          `json:"freezesLeft,omitempty"`
 	LongestStreak int           `json:"longestStreak"`
+}
+
+// AdminAnalytics defines model for AdminAnalytics.
+type AdminAnalytics struct {
+	ActiveMentors             int       `json:"activeMentors"`
+	ActiveStudents            int       `json:"activeStudents"`
+	AvgReviewHours            float32   `json:"avgReviewHours"`
+	BookingsCancelled         int       `json:"bookingsCancelled"`
+	BookingsCompleted         int       `json:"bookingsCompleted"`
+	BookingsTotal             int       `json:"bookingsTotal"`
+	GeneratedAt               time.Time `json:"generatedAt"`
+	MessagesLast24h           int       `json:"messagesLast24h"`
+	MissionCompletions        int       `json:"missionCompletions"`
+	MissionEnrollments        int       `json:"missionEnrollments"`
+	OpenReports               int       `json:"openReports"`
+	OpenRooms                 int       `json:"openRooms"`
+	PendingMentorApplications int       `json:"pendingMentorApplications"`
+	ReviewsCompleted          int       `json:"reviewsCompleted"`
+	SubmissionsTotal          int       `json:"submissionsTotal"`
+	SubmissionsVerified       int       `json:"submissionsVerified"`
+	VerificationPending       int       `json:"verificationPending"`
 }
 
 // AdvisorLevel defines model for AdvisorLevel.
@@ -1466,19 +1564,27 @@ type ApplicationState string
 
 // AuditEntry defines model for AuditEntry.
 type AuditEntry struct {
-	Action     string                                `json:"action"`
-	ActorId    nullable.Nullable[openapi_types.UUID] `json:"actorId,omitempty"`
-	CreatedAt  time.Time                             `json:"createdAt"`
-	Id         openapi_types.UUID                    `json:"id"`
-	Meta       *map[string]any                       `json:"meta,omitempty"`
-	TargetId   nullable.Nullable[openapi_types.UUID] `json:"targetId,omitempty"`
-	TargetType nullable.Nullable[string]             `json:"targetType,omitempty"`
+	Action     string              `json:"action"`
+	ActorId    *openapi_types.UUID `json:"actorId"`
+	CreatedAt  time.Time           `json:"createdAt"`
+	Id         openapi_types.UUID  `json:"id"`
+	Meta       *map[string]any     `json:"meta,omitempty"`
+	TargetId   *openapi_types.UUID `json:"targetId"`
+	TargetType *string             `json:"targetType"`
 }
 
 // AuditEntryPage defines model for AuditEntryPage.
 type AuditEntryPage struct {
-	Items      []AuditEntry              `json:"items"`
-	NextCursor nullable.Nullable[string] `json:"nextCursor,omitempty"`
+	Items      []AuditEntry `json:"items"`
+	NextCursor *string      `json:"nextCursor"`
+}
+
+// AuthAccepted defines model for AuthAccepted.
+type AuthAccepted struct {
+	Accepted bool `json:"accepted"`
+
+	// Message Optional non-sensitive hint for the client.
+	Message *string `json:"message"`
 }
 
 // AvailabilityResponse defines model for AvailabilityResponse.
@@ -1499,14 +1605,14 @@ type AvailabilityRule struct {
 
 // Booking defines model for Booking.
 type Booking struct {
-	CancelledAt   *time.Time          `json:"cancelledAt,omitempty"`
-	CancelledBy   *openapi_types.UUID `json:"cancelledBy,omitempty"`
+	CancelledAt   *time.Time          `json:"cancelledAt"`
+	CancelledBy   *openapi_types.UUID `json:"cancelledBy"`
 	CancelledLate *bool               `json:"cancelledLate,omitempty"`
 	CreatedAt     time.Time           `json:"createdAt"`
 	End           time.Time           `json:"end"`
 	Id            openapi_types.UUID  `json:"id"`
 	Kind          string              `json:"kind"`
-	MeetingUrl    *string             `json:"meetingUrl,omitempty"`
+	MeetingUrl    *string             `json:"meetingUrl"`
 	MentorId      openapi_types.UUID  `json:"mentorId"`
 	Start         time.Time           `json:"start"`
 	State         BookingState        `json:"state"`
@@ -1523,10 +1629,10 @@ type BookingBrief struct {
 	GeneratedAt      time.Time            `json:"generatedAt"`
 	Goal             *string              `json:"goal,omitempty"`
 	Intake           *map[string]any      `json:"intake,omitempty"`
-	LastSession      *BriefLastSession    `json:"lastSession,omitempty"`
-	LatestGap        *BriefGap            `json:"latestGap,omitempty"`
+	LastSession      *BriefLastSession    `json:"lastSession"`
+	LatestGap        *BriefGap            `json:"latestGap"`
 	OpenActionItems  *[]ActionItem        `json:"openActionItems,omitempty"`
-	RecentSimulation *BriefSimulation     `json:"recentSimulation,omitempty"`
+	RecentSimulation *BriefSimulation     `json:"recentSimulation"`
 	RoadmapProgress  *[]BriefProgressItem `json:"roadmapProgress,omitempty"`
 	TopicNotes       *[]BriefTopicNote    `json:"topicNotes,omitempty"`
 }
@@ -1534,7 +1640,7 @@ type BookingBrief struct {
 // BookingListResponse defines model for BookingListResponse.
 type BookingListResponse struct {
 	Items      []Booking `json:"items"`
-	NextCursor *string   `json:"nextCursor,omitempty"`
+	NextCursor *string   `json:"nextCursor"`
 }
 
 // Bootstrap defines model for Bootstrap.
@@ -1705,16 +1811,42 @@ type Device struct {
 // DevicePlatform defines model for DevicePlatform.
 type DevicePlatform string
 
+// EmailLoginRequest defines model for EmailLoginRequest.
+type EmailLoginRequest struct {
+	Email    openapi_types.Email `json:"email"`
+	Password string              `json:"password"`
+}
+
+// EmailRegisterRequest defines model for EmailRegisterRequest.
+type EmailRegisterRequest struct {
+	DisplayName string              `json:"displayName"`
+	Email       openapi_types.Email `json:"email"`
+	Locale      *Locale             `json:"locale,omitempty"`
+
+	// Password 8-72 characters.
+	Password string `json:"password"`
+}
+
+// EmailResendRequest defines model for EmailResendRequest.
+type EmailResendRequest struct {
+	Email openapi_types.Email `json:"email"`
+}
+
+// EmailVerifyRequest defines model for EmailVerifyRequest.
+type EmailVerifyRequest struct {
+	Token string `json:"token"`
+}
+
 // Evidence defines model for Evidence.
 type Evidence struct {
 	Id           openapi_types.UUID  `json:"id"`
 	Kind         EvidenceKind        `json:"kind"`
 	Level        int                 `json:"level"`
 	OccurredAt   time.Time           `json:"occurredAt"`
-	ReviewerName *string             `json:"reviewerName,omitempty"`
+	ReviewerName *string             `json:"reviewerName"`
 	SkillId      openapi_types.UUID  `json:"skillId"`
-	SubmissionId *openapi_types.UUID `json:"submissionId,omitempty"`
-	SupersedesId *openapi_types.UUID `json:"supersedesId,omitempty"`
+	SubmissionId *openapi_types.UUID `json:"submissionId"`
+	SupersedesId *openapi_types.UUID `json:"supersedesId"`
 	Visibility   *EvidenceVisibility `json:"visibility,omitempty"`
 }
 
@@ -1743,23 +1875,23 @@ type ExchangeRequestProvider string
 type Feedback struct {
 	AuthorId    openapi_types.UUID `json:"authorId"`
 	BookingId   openapi_types.UUID `json:"bookingId"`
-	Comment     *string            `json:"comment,omitempty"`
+	Comment     *string            `json:"comment"`
 	CreatedAt   time.Time          `json:"createdAt"`
 	Rating      int                `json:"rating"`
-	WouldRebook *bool              `json:"wouldRebook,omitempty"`
+	WouldRebook *bool              `json:"wouldRebook"`
 }
 
 // Flag defines model for Flag.
 type Flag struct {
-	Enabled    bool                         `json:"enabled"`
-	ExpiresAt  nullable.Nullable[time.Time] `json:"expiresAt,omitempty"`
-	Key        string                       `json:"key"`
-	Kind       FlagKind                     `json:"kind"`
-	Owner      string                       `json:"owner"`
-	RolloutBps int                          `json:"rolloutBps"`
-	Rules      *[]FlagRule                  `json:"rules,omitempty"`
-	UpdatedAt  time.Time                    `json:"updatedAt"`
-	Version    int                          `json:"version"`
+	Enabled    bool        `json:"enabled"`
+	ExpiresAt  *time.Time  `json:"expiresAt"`
+	Key        string      `json:"key"`
+	Kind       FlagKind    `json:"kind"`
+	Owner      string      `json:"owner"`
+	RolloutBps int         `json:"rolloutBps"`
+	Rules      *[]FlagRule `json:"rules,omitempty"`
+	UpdatedAt  time.Time   `json:"updatedAt"`
+	Version    int         `json:"version"`
 }
 
 // FlagKind defines model for Flag.Kind.
@@ -1821,8 +1953,8 @@ type JobRoleLevel string
 
 // JobRolePage defines model for JobRolePage.
 type JobRolePage struct {
-	Items      []JobRole                 `json:"items"`
-	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+	Items      []JobRole `json:"items"`
+	NextCursor *string   `json:"nextCursor"`
 }
 
 // JoinRoomRequest defines model for JoinRoomRequest.
@@ -1878,71 +2010,77 @@ type LogoutRequest struct {
 
 // Me defines model for Me.
 type Me struct {
-	AvatarMediaId nullable.Nullable[openapi_types.UUID] `json:"avatarMediaId,omitempty"`
-	CreatedAt     time.Time                             `json:"createdAt"`
-	DisplayName   string                                `json:"displayName"`
-	Email         openapi_types.Email                   `json:"email"`
-	Entitlements  []string                              `json:"entitlements"`
+	AvatarMediaId *openapi_types.UUID `json:"avatarMediaId"`
+	CreatedAt     time.Time           `json:"createdAt"`
+	DisplayName   string              `json:"displayName"`
+	Email         openapi_types.Email `json:"email"`
+	Entitlements  []string            `json:"entitlements"`
 
 	// Flags Evaluated feature flags for this user.
 	Flags map[string]bool `json:"flags"`
 
 	// Handle Public profile slug. Null until the user picks one.
-	Handle nullable.Nullable[string] `json:"handle,omitempty"`
+	Handle *string `json:"handle"`
 
 	// HandleChangeableAt Null when the handle may change now.
-	HandleChangeableAt nullable.Nullable[time.Time] `json:"handleChangeableAt,omitempty"`
-	HandleChangedAt    nullable.Nullable[time.Time] `json:"handleChangedAt,omitempty"`
-	Id                 openapi_types.UUID           `json:"id"`
-	Locale             Locale                       `json:"locale"`
-	Roles              []Role                       `json:"roles"`
+	HandleChangeableAt *time.Time         `json:"handleChangeableAt"`
+	HandleChangedAt    *time.Time         `json:"handleChangedAt"`
+	Id                 openapi_types.UUID `json:"id"`
+	Locale             Locale             `json:"locale"`
+	Roles              []Role             `json:"roles"`
 
 	// Timezone Example: Africa/Cairo
 	Timezone string `json:"timezone"`
 }
 
+// MeetingLinkRequest defines model for MeetingLinkRequest.
+type MeetingLinkRequest struct {
+	// MeetingUrl Public HTTPS meeting URL.
+	MeetingUrl string `json:"meetingUrl"`
+}
+
 // MentorApplication defines model for MentorApplication.
 type MentorApplication struct {
-	Bio             nullable.Nullable[string]             `json:"bio,omitempty"`
-	Company         nullable.Nullable[string]             `json:"company,omitempty"`
-	CreatedAt       time.Time                             `json:"createdAt"`
-	Headline        string                                `json:"headline"`
-	Id              openapi_types.UUID                    `json:"id"`
-	Kind            MentorKind                            `json:"kind"`
-	Level           nullable.Nullable[MentorLevel]        `json:"level,omitempty"`
-	ProofLinks      []string                              `json:"proofLinks"`
-	Reason          nullable.Nullable[string]             `json:"reason,omitempty"`
-	ReviewedAt      nullable.Nullable[time.Time]          `json:"reviewedAt,omitempty"`
-	ReviewedBy      nullable.Nullable[openapi_types.UUID] `json:"reviewedBy,omitempty"`
-	State           ApplicationState                      `json:"state"`
-	Topics          []string                              `json:"topics"`
-	TrackIds        []openapi_types.UUID                  `json:"trackIds"`
-	UserId          openapi_types.UUID                    `json:"userId"`
-	YearsExperience nullable.Nullable[int]                `json:"yearsExperience,omitempty"`
+	Bio             *string              `json:"bio"`
+	Company         *string              `json:"company"`
+	CreatedAt       time.Time            `json:"createdAt"`
+	Headline        string               `json:"headline"`
+	Id              openapi_types.UUID   `json:"id"`
+	Kind            MentorKind           `json:"kind"`
+	Level           *MentorLevel         `json:"level"`
+	ProofLinks      []string             `json:"proofLinks"`
+	Reason          *string              `json:"reason"`
+	ReviewedAt      *time.Time           `json:"reviewedAt"`
+	ReviewedBy      *openapi_types.UUID  `json:"reviewedBy"`
+	State           ApplicationState     `json:"state"`
+	Topics          []string             `json:"topics"`
+	TrackIds        []openapi_types.UUID `json:"trackIds"`
+	UserId          openapi_types.UUID   `json:"userId"`
+	YearsExperience *int                 `json:"yearsExperience"`
 }
 
 // MentorApplicationInput defines model for MentorApplicationInput.
 type MentorApplicationInput struct {
-	Bio             nullable.Nullable[string]      `json:"bio,omitempty"`
-	Company         nullable.Nullable[string]      `json:"company,omitempty"`
-	Headline        string                         `json:"headline"`
-	Kind            MentorKind                     `json:"kind"`
-	Level           nullable.Nullable[MentorLevel] `json:"level,omitempty"`
-	ProofLinks      *[]string                      `json:"proofLinks,omitempty"`
-	Topics          *[]string                      `json:"topics,omitempty"`
-	TrackIds        *[]openapi_types.UUID          `json:"trackIds,omitempty"`
-	YearsExperience nullable.Nullable[int]         `json:"yearsExperience,omitempty"`
+	Bio             *string               `json:"bio"`
+	Company         *string               `json:"company"`
+	Headline        string                `json:"headline"`
+	Kind            MentorKind            `json:"kind"`
+	Level           *MentorLevel          `json:"level"`
+	ProofLinks      *[]string             `json:"proofLinks,omitempty"`
+	Topics          *[]string             `json:"topics,omitempty"`
+	TrackIds        *[]openapi_types.UUID `json:"trackIds,omitempty"`
+	YearsExperience *int                  `json:"yearsExperience"`
 }
 
 // MentorApplicationPage defines model for MentorApplicationPage.
 type MentorApplicationPage struct {
-	Items      []MentorApplication       `json:"items"`
-	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+	Items      []MentorApplication `json:"items"`
+	NextCursor *string             `json:"nextCursor"`
 }
 
 // MentorCard defines model for MentorCard.
 type MentorCard struct {
-	Headline *string            `json:"headline,omitempty"`
+	Headline *string            `json:"headline"`
 	Id       openapi_types.UUID `json:"id"`
 	Name     *string            `json:"name,omitempty"`
 	Topics   *[]string          `json:"topics,omitempty"`
@@ -1957,42 +2095,42 @@ type MentorLevel string
 // MentorListResponse defines model for MentorListResponse.
 type MentorListResponse struct {
 	Items      []MentorCard `json:"items"`
-	NextCursor *string      `json:"nextCursor,omitempty"`
+	NextCursor *string      `json:"nextCursor"`
 }
 
 // MentorProfile defines model for MentorProfile.
 type MentorProfile struct {
-	Bio                nullable.Nullable[string]      `json:"bio,omitempty"`
-	Company            nullable.Nullable[string]      `json:"company,omitempty"`
-	Headline           string                         `json:"headline"`
-	HideCompany        bool                           `json:"hideCompany"`
-	Kind               MentorKind                     `json:"kind"`
-	Languages          []string                       `json:"languages"`
-	Level              nullable.Nullable[MentorLevel] `json:"level,omitempty"`
-	MaxSessionsPerWeek int                            `json:"maxSessionsPerWeek"`
-	Status             MentorStatus                   `json:"status"`
-	Topics             []string                       `json:"topics"`
-	TrackIds           []openapi_types.UUID           `json:"trackIds"`
-	UpdatedAt          nullable.Nullable[time.Time]   `json:"updatedAt,omitempty"`
-	UserId             openapi_types.UUID             `json:"userId"`
-	VerificationLevel  VerificationLevel              `json:"verificationLevel"`
-	Version            int                            `json:"version"`
-	YearsExperience    nullable.Nullable[int]         `json:"yearsExperience,omitempty"`
+	Bio                *string              `json:"bio"`
+	Company            *string              `json:"company"`
+	Headline           string               `json:"headline"`
+	HideCompany        bool                 `json:"hideCompany"`
+	Kind               MentorKind           `json:"kind"`
+	Languages          []string             `json:"languages"`
+	Level              *MentorLevel         `json:"level"`
+	MaxSessionsPerWeek int                  `json:"maxSessionsPerWeek"`
+	Status             MentorStatus         `json:"status"`
+	Topics             []string             `json:"topics"`
+	TrackIds           []openapi_types.UUID `json:"trackIds"`
+	UpdatedAt          *time.Time           `json:"updatedAt"`
+	UserId             openapi_types.UUID   `json:"userId"`
+	VerificationLevel  VerificationLevel    `json:"verificationLevel"`
+	Version            int                  `json:"version"`
+	YearsExperience    *int                 `json:"yearsExperience"`
 }
 
 // MentorProfileInput defines model for MentorProfileInput.
 type MentorProfileInput struct {
-	Bio                nullable.Nullable[string]      `json:"bio,omitempty"`
-	Company            nullable.Nullable[string]      `json:"company,omitempty"`
-	Headline           string                         `json:"headline"`
-	HideCompany        *bool                          `json:"hideCompany,omitempty"`
-	Kind               MentorKind                     `json:"kind"`
-	Languages          *[]string                      `json:"languages,omitempty"`
-	Level              nullable.Nullable[MentorLevel] `json:"level,omitempty"`
-	MaxSessionsPerWeek *int                           `json:"maxSessionsPerWeek,omitempty"`
-	Topics             *[]string                      `json:"topics,omitempty"`
-	TrackIds           *[]openapi_types.UUID          `json:"trackIds,omitempty"`
-	YearsExperience    nullable.Nullable[int]         `json:"yearsExperience,omitempty"`
+	Bio                *string               `json:"bio"`
+	Company            *string               `json:"company"`
+	Headline           string                `json:"headline"`
+	HideCompany        *bool                 `json:"hideCompany,omitempty"`
+	Kind               MentorKind            `json:"kind"`
+	Languages          *[]string             `json:"languages,omitempty"`
+	Level              *MentorLevel          `json:"level"`
+	MaxSessionsPerWeek *int                  `json:"maxSessionsPerWeek,omitempty"`
+	Topics             *[]string             `json:"topics,omitempty"`
+	TrackIds           *[]openapi_types.UUID `json:"trackIds,omitempty"`
+	YearsExperience    *int                  `json:"yearsExperience"`
 }
 
 // MentorStatus defines model for MentorStatus.
@@ -2058,19 +2196,19 @@ type MissionSummaryKind string
 
 // Notification defines model for Notification.
 type Notification struct {
-	CreatedAt time.Time                    `json:"createdAt"`
-	Id        openapi_types.UUID           `json:"id"`
-	Payload   map[string]any               `json:"payload"`
-	Read      bool                         `json:"read"`
-	ReadAt    nullable.Nullable[time.Time] `json:"readAt,omitempty"`
-	Seq       int64                        `json:"seq"`
-	Type      string                       `json:"type"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+	Payload   map[string]any     `json:"payload"`
+	Read      bool               `json:"read"`
+	ReadAt    *time.Time         `json:"readAt"`
+	Seq       int64              `json:"seq"`
+	Type      string             `json:"type"`
 }
 
 // NotificationPage defines model for NotificationPage.
 type NotificationPage struct {
-	Items      []Notification            `json:"items"`
-	NextCursor nullable.Nullable[string] `json:"nextCursor,omitempty"`
+	Items      []Notification `json:"items"`
+	NextCursor *string        `json:"nextCursor"`
 }
 
 // NotificationPreference defines model for NotificationPreference.
@@ -2088,6 +2226,17 @@ type NotificationPreferenceChannel string
 // NotificationPreferences defines model for NotificationPreferences.
 type NotificationPreferences struct {
 	Items []NotificationPreference `json:"items"`
+}
+
+// PasswordForgotRequest defines model for PasswordForgotRequest.
+type PasswordForgotRequest struct {
+	Email openapi_types.Email `json:"email"`
+}
+
+// PasswordResetRequest defines model for PasswordResetRequest.
+type PasswordResetRequest struct {
+	NewPassword string `json:"newPassword"`
+	Token       string `json:"token"`
 }
 
 // PatchActionItemRequest defines model for PatchActionItemRequest.
@@ -2177,7 +2326,7 @@ type ProfileVisibilityUpdateVisibility string
 // ProofProfile defines model for ProofProfile.
 type ProofProfile struct {
 	Handle   string        `json:"handle"`
-	Headline *string       `json:"headline,omitempty"`
+	Headline *string       `json:"headline"`
 	Name     string        `json:"name"`
 	Skills   []PublicSkill `json:"skills"`
 }
@@ -2187,7 +2336,7 @@ type PublicSkill struct {
 	Confidence      PublicSkillConfidence `json:"confidence"`
 	EvidenceCount   int                   `json:"evidenceCount"`
 	Id              openapi_types.UUID    `json:"id"`
-	LastEvidenceAt  *time.Time            `json:"lastEvidenceAt,omitempty"`
+	LastEvidenceAt  *time.Time            `json:"lastEvidenceAt"`
 	Name            *string               `json:"name,omitempty"`
 	ProcessVerified bool                  `json:"processVerified"`
 }
@@ -2203,8 +2352,8 @@ type PutAvailabilityRequest struct {
 
 // PutNotesRequest defines model for PutNotesRequest.
 type PutNotesRequest struct {
-	MentorSummary *string `json:"mentorSummary,omitempty"`
-	StudentNotes  *string `json:"studentNotes,omitempty"`
+	MentorSummary *string `json:"mentorSummary"`
+	StudentNotes  *string `json:"studentNotes"`
 }
 
 // PutRoomSessionGoalRequest defines model for PutRoomSessionGoalRequest.
@@ -2232,14 +2381,14 @@ type RejectRequest struct {
 
 // Report defines model for Report.
 type Report struct {
-	CreatedAt  time.Time                             `json:"createdAt"`
-	HandledAt  nullable.Nullable[time.Time]          `json:"handledAt,omitempty"`
-	HandledBy  nullable.Nullable[openapi_types.UUID] `json:"handledBy,omitempty"`
-	Id         openapi_types.UUID                    `json:"id"`
-	ReporterId *openapi_types.UUID                   `json:"reporterId,omitempty"`
-	State      ReportState                           `json:"state"`
-	TargetId   openapi_types.UUID                    `json:"targetId"`
-	TargetType ReportTargetType                      `json:"targetType"`
+	CreatedAt  time.Time           `json:"createdAt"`
+	HandledAt  *time.Time          `json:"handledAt"`
+	HandledBy  *openapi_types.UUID `json:"handledBy"`
+	Id         openapi_types.UUID  `json:"id"`
+	ReporterId *openapi_types.UUID `json:"reporterId,omitempty"`
+	State      ReportState         `json:"state"`
+	TargetId   openapi_types.UUID  `json:"targetId"`
+	TargetType ReportTargetType    `json:"targetType"`
 }
 
 // ReportState defines model for Report.State.
@@ -2250,8 +2399,8 @@ type ReportTargetType string
 
 // ReportPage defines model for ReportPage.
 type ReportPage struct {
-	Items      []Report                  `json:"items"`
-	NextCursor nullable.Nullable[string] `json:"nextCursor,omitempty"`
+	Items      []Report `json:"items"`
+	NextCursor *string  `json:"nextCursor"`
 }
 
 // ResolveReportRequest defines model for ResolveReportRequest.
@@ -2292,20 +2441,20 @@ type ReviewScore struct {
 
 // ReviewSnapshot defines model for ReviewSnapshot.
 type ReviewSnapshot struct {
-	Artifacts            []SubmissionArtifact                  `json:"artifacts"`
-	Attempt              int                                   `json:"attempt"`
-	CommitSha            nullable.Nullable[string]             `json:"commitSha,omitempty"`
-	MissionId            openapi_types.UUID                    `json:"missionId"`
-	RepoUrl              nullable.Nullable[string]             `json:"repoUrl,omitempty"`
-	SnapshotKey          nullable.Nullable[string]             `json:"snapshotKey,omitempty"`
-	SnapshotUrl          nullable.Nullable[string]             `json:"snapshotUrl,omitempty"`
-	SnapshotUrlExpiresAt nullable.Nullable[time.Time]          `json:"snapshotUrlExpiresAt,omitempty"`
-	State                string                                `json:"state"`
-	SubmissionId         openapi_types.UUID                    `json:"submissionId"`
-	SubmittedAt          nullable.Nullable[time.Time]          `json:"submittedAt,omitempty"`
-	SubmittedBy          *openapi_types.UUID                   `json:"submittedBy,omitempty"`
-	Summary              nullable.Nullable[string]             `json:"summary,omitempty"`
-	TeamId               nullable.Nullable[openapi_types.UUID] `json:"teamId,omitempty"`
+	Artifacts            []SubmissionArtifact `json:"artifacts"`
+	Attempt              int                  `json:"attempt"`
+	CommitSha            *string              `json:"commitSha"`
+	MissionId            openapi_types.UUID   `json:"missionId"`
+	RepoUrl              *string              `json:"repoUrl"`
+	SnapshotKey          *string              `json:"snapshotKey"`
+	SnapshotUrl          *string              `json:"snapshotUrl"`
+	SnapshotUrlExpiresAt *time.Time           `json:"snapshotUrlExpiresAt"`
+	State                string               `json:"state"`
+	SubmissionId         openapi_types.UUID   `json:"submissionId"`
+	SubmittedAt          *time.Time           `json:"submittedAt"`
+	SubmittedBy          *openapi_types.UUID  `json:"submittedBy,omitempty"`
+	Summary              *string              `json:"summary"`
+	TeamId               *openapi_types.UUID  `json:"teamId"`
 }
 
 // ReviewerAssignmentDetail defines model for ReviewerAssignmentDetail.
@@ -2361,8 +2510,8 @@ type ReviewerQueueItemSubmissionState string
 
 // ReviewerQueuePage defines model for ReviewerQueuePage.
 type ReviewerQueuePage struct {
-	Items      []ReviewerQueueItem       `json:"items"`
-	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+	Items      []ReviewerQueueItem `json:"items"`
+	NextCursor *string             `json:"nextCursor"`
 }
 
 // ReviewerSettings defines model for ReviewerSettings.
@@ -2379,11 +2528,11 @@ type ReviewerSettingsInput struct {
 
 // Roadmap The immutable published snapshot.
 type Roadmap struct {
-	Id              openapi_types.UUID           `json:"id"`
-	PublishedAt     time.Time                    `json:"publishedAt"`
-	ReviewExpiresAt nullable.Nullable[time.Time] `json:"reviewExpiresAt,omitempty"`
-	Slug            string                       `json:"slug"`
-	Stages          []RoadmapStage               `json:"stages"`
+	Id              openapi_types.UUID `json:"id"`
+	PublishedAt     time.Time          `json:"publishedAt"`
+	ReviewExpiresAt *time.Time         `json:"reviewExpiresAt"`
+	Slug            string             `json:"slug"`
+	Stages          []RoadmapStage     `json:"stages"`
 
 	// Summary Authored content in both supported languages.
 	Summary LocalizedText `json:"summary"`
@@ -2400,14 +2549,14 @@ type RoadmapAdmin struct {
 	AdvisorMeta *AdvisorMeta `json:"advisorMeta,omitempty"`
 
 	// CurrentVersion Last published version, 0 when never published.
-	CurrentVersion  int                                   `json:"currentVersion"`
-	Id              openapi_types.UUID                    `json:"id"`
-	ReviewExpiresAt nullable.Nullable[time.Time]          `json:"reviewExpiresAt,omitempty"`
-	ReviewedAt      nullable.Nullable[time.Time]          `json:"reviewedAt,omitempty"`
-	ReviewedBy      nullable.Nullable[openapi_types.UUID] `json:"reviewedBy,omitempty"`
-	Slug            string                                `json:"slug"`
-	Stages          []RoadmapStage                        `json:"stages"`
-	Status          RoadmapStatus                         `json:"status"`
+	CurrentVersion  int                 `json:"currentVersion"`
+	Id              openapi_types.UUID  `json:"id"`
+	ReviewExpiresAt *time.Time          `json:"reviewExpiresAt"`
+	ReviewedAt      *time.Time          `json:"reviewedAt"`
+	ReviewedBy      *openapi_types.UUID `json:"reviewedBy"`
+	Slug            string              `json:"slug"`
+	Stages          []RoadmapStage      `json:"stages"`
+	Status          RoadmapStatus       `json:"status"`
 
 	// Summary Authored content in both supported languages.
 	Summary *LocalizedText `json:"summary,omitempty"`
@@ -2423,8 +2572,8 @@ type RoadmapAdmin struct {
 
 // RoadmapAdminPage defines model for RoadmapAdminPage.
 type RoadmapAdminPage struct {
-	Items      []RoadmapAdminSummary     `json:"items"`
-	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+	Items      []RoadmapAdminSummary `json:"items"`
+	NextCursor *string               `json:"nextCursor"`
 }
 
 // RoadmapAdminSummary defines model for RoadmapAdminSummary.
@@ -2490,8 +2639,8 @@ type RoadmapSummary struct {
 	Id openapi_types.UUID `json:"id"`
 
 	// ReviewExpiresAt Publish time plus six months. Past this date the roadmap needs re-review but stays visible.
-	ReviewExpiresAt nullable.Nullable[time.Time] `json:"reviewExpiresAt,omitempty"`
-	Slug            string                       `json:"slug"`
+	ReviewExpiresAt *time.Time `json:"reviewExpiresAt"`
+	Slug            string     `json:"slug"`
 
 	// Summary Authored content in both supported languages.
 	Summary LocalizedText `json:"summary"`
@@ -2507,16 +2656,16 @@ type RoadmapSummary struct {
 
 // RoadmapSummaryPage defines model for RoadmapSummaryPage.
 type RoadmapSummaryPage struct {
-	Items      []RoadmapSummary          `json:"items"`
-	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+	Items      []RoadmapSummary `json:"items"`
+	NextCursor *string          `json:"nextCursor"`
 }
 
 // RoadmapTopic defines model for RoadmapTopic.
 type RoadmapTopic struct {
 	// Description Authored content in both supported languages.
-	Description LocalizedText          `json:"description"`
-	EstMinutes  nullable.Nullable[int] `json:"estMinutes,omitempty"`
-	Id          openapi_types.UUID     `json:"id"`
+	Description LocalizedText      `json:"description"`
+	EstMinutes  *int               `json:"estMinutes"`
+	Id          openapi_types.UUID `json:"id"`
 
 	// Outcome Authored content in both supported languages.
 	Outcome   LocalizedText        `json:"outcome"`
@@ -2531,8 +2680,8 @@ type RoadmapTopic struct {
 // RoadmapTopicInput defines model for RoadmapTopicInput.
 type RoadmapTopicInput struct {
 	// Description Authored content in both supported languages.
-	Description *LocalizedText         `json:"description,omitempty"`
-	EstMinutes  nullable.Nullable[int] `json:"estMinutes,omitempty"`
+	Description *LocalizedText `json:"description,omitempty"`
+	EstMinutes  *int           `json:"estMinutes"`
 
 	// Id Omit for a new topic. Keep it to preserve the topic id across versions.
 	Id *openapi_types.UUID `json:"id,omitempty"`
@@ -2565,13 +2714,13 @@ type Room struct {
 	Capacity    int                `json:"capacity"`
 	CreatedAt   time.Time          `json:"createdAt"`
 	Id          openapi_types.UUID `json:"id"`
-	InviteCode  *string            `json:"inviteCode,omitempty"`
+	InviteCode  *string            `json:"inviteCode"`
 	Kind        RoomKind           `json:"kind"`
 	MemberCount int                `json:"memberCount"`
 	OwnerId     openapi_types.UUID `json:"ownerId"`
 	Schedule    *[]map[string]any  `json:"schedule,omitempty"`
 	Status      RoomStatus         `json:"status"`
-	Subject     *RoomSubject       `json:"subject,omitempty"`
+	Subject     *RoomSubject       `json:"subject"`
 	Title       string             `json:"title"`
 	Version     int                `json:"version"`
 	Visibility  RoomVisibility     `json:"visibility"`
@@ -2589,7 +2738,7 @@ type RoomVisibility string
 // RoomListResponse defines model for RoomListResponse.
 type RoomListResponse struct {
 	Items      []Room  `json:"items"`
-	NextCursor *string `json:"nextCursor,omitempty"`
+	NextCursor *string `json:"nextCursor"`
 }
 
 // RoomMemberMuteRequest defines model for RoomMemberMuteRequest.
@@ -2619,13 +2768,13 @@ type RoomMessageListResponse struct {
 
 // RoomSession defines model for RoomSession.
 type RoomSession struct {
-	DurationMin int                          `json:"durationMin"`
-	EndedAt     nullable.Nullable[time.Time] `json:"endedAt,omitempty"`
-	Id          openapi_types.UUID           `json:"id"`
-	RoomId      openapi_types.UUID           `json:"roomId"`
-	StartedAt   nullable.Nullable[time.Time] `json:"startedAt,omitempty"`
-	StartsAt    time.Time                    `json:"startsAt"`
-	State       RoomSessionState             `json:"state"`
+	DurationMin int                `json:"durationMin"`
+	EndedAt     *time.Time         `json:"endedAt"`
+	Id          openapi_types.UUID `json:"id"`
+	RoomId      openapi_types.UUID `json:"roomId"`
+	StartedAt   *time.Time         `json:"startedAt"`
+	StartsAt    time.Time          `json:"startsAt"`
+	State       RoomSessionState   `json:"state"`
 }
 
 // RoomSessionCheckinRequest defines model for RoomSessionCheckinRequest.
@@ -2635,10 +2784,10 @@ type RoomSessionCheckinRequest struct {
 
 // RoomSessionGoal defines model for RoomSessionGoal.
 type RoomSessionGoal struct {
-	Achieved  nullable.Nullable[bool] `json:"achieved,omitempty"`
-	Goal      string                  `json:"goal"`
-	SessionId openapi_types.UUID      `json:"sessionId"`
-	UserId    openapi_types.UUID      `json:"userId"`
+	Achieved  *bool              `json:"achieved"`
+	Goal      string             `json:"goal"`
+	SessionId openapi_types.UUID `json:"sessionId"`
+	UserId    openapi_types.UUID `json:"userId"`
 }
 
 // RoomSessionState defines model for RoomSessionState.
@@ -2693,8 +2842,8 @@ type RubricLevel struct {
 
 // RubricPage defines model for RubricPage.
 type RubricPage struct {
-	Items      []Rubric                  `json:"items"`
-	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+	Items      []Rubric `json:"items"`
+	NextCursor *string  `json:"nextCursor"`
 }
 
 // RubricStatus defines model for RubricStatus.
@@ -2709,8 +2858,8 @@ type ScheduleRoomSessionRequest struct {
 // SessionNotes defines model for SessionNotes.
 type SessionNotes struct {
 	BookingId     openapi_types.UUID `json:"bookingId"`
-	MentorSummary *string            `json:"mentorSummary,omitempty"`
-	StudentNotes  *string            `json:"studentNotes,omitempty"`
+	MentorSummary *string            `json:"mentorSummary"`
+	StudentNotes  *string            `json:"studentNotes"`
 	UpdatedAt     time.Time          `json:"updatedAt"`
 	Version       int                `json:"version"`
 }
@@ -2809,8 +2958,8 @@ type Skill struct {
 
 // SkillPage defines model for SkillPage.
 type SkillPage struct {
-	Items      []Skill                   `json:"items"`
-	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+	Items      []Skill `json:"items"`
+	NextCursor *string `json:"nextCursor"`
 }
 
 // SkillState defines model for SkillState.
@@ -2841,31 +2990,31 @@ type Streak struct {
 
 // StudentProfile defines model for StudentProfile.
 type StudentProfile struct {
-	Bio            nullable.Nullable[string]    `json:"bio,omitempty"`
-	Faculty        nullable.Nullable[string]    `json:"faculty,omitempty"`
-	Goal           nullable.Nullable[Goal]      `json:"goal,omitempty"`
-	Links          []ProfileLink                `json:"links"`
-	OnboardingDone bool                         `json:"onboardingDone"`
-	StudyYear      nullable.Nullable[int]       `json:"studyYear,omitempty"`
-	TrackInterest  []openapi_types.UUID         `json:"trackInterest"`
-	University     nullable.Nullable[string]    `json:"university,omitempty"`
-	UpdatedAt      nullable.Nullable[time.Time] `json:"updatedAt,omitempty"`
-	UserId         openapi_types.UUID           `json:"userId"`
-	Version        int                          `json:"version"`
-	WeeklyHours    nullable.Nullable[int]       `json:"weeklyHours,omitempty"`
+	Bio            *string              `json:"bio"`
+	Faculty        *string              `json:"faculty"`
+	Goal           *Goal                `json:"goal"`
+	Links          []ProfileLink        `json:"links"`
+	OnboardingDone bool                 `json:"onboardingDone"`
+	StudyYear      *int                 `json:"studyYear"`
+	TrackInterest  []openapi_types.UUID `json:"trackInterest"`
+	University     *string              `json:"university"`
+	UpdatedAt      *time.Time           `json:"updatedAt"`
+	UserId         openapi_types.UUID   `json:"userId"`
+	Version        int                  `json:"version"`
+	WeeklyHours    *int                 `json:"weeklyHours"`
 }
 
 // StudentProfileInput defines model for StudentProfileInput.
 type StudentProfileInput struct {
-	Bio            nullable.Nullable[string] `json:"bio,omitempty"`
-	Faculty        nullable.Nullable[string] `json:"faculty,omitempty"`
-	Goal           nullable.Nullable[Goal]   `json:"goal,omitempty"`
-	Links          *[]ProfileLink            `json:"links,omitempty"`
-	OnboardingDone *bool                     `json:"onboardingDone,omitempty"`
-	StudyYear      nullable.Nullable[int]    `json:"studyYear,omitempty"`
-	TrackInterest  *[]openapi_types.UUID     `json:"trackInterest,omitempty"`
-	University     nullable.Nullable[string] `json:"university,omitempty"`
-	WeeklyHours    nullable.Nullable[int]    `json:"weeklyHours,omitempty"`
+	Bio            *string               `json:"bio"`
+	Faculty        *string               `json:"faculty"`
+	Goal           *Goal                 `json:"goal"`
+	Links          *[]ProfileLink        `json:"links,omitempty"`
+	OnboardingDone *bool                 `json:"onboardingDone,omitempty"`
+	StudyYear      *int                  `json:"studyYear"`
+	TrackInterest  *[]openapi_types.UUID `json:"trackInterest,omitempty"`
+	University     *string               `json:"university"`
+	WeeklyHours    *int                  `json:"weeklyHours"`
 }
 
 // StudentRoadmap defines model for StudentRoadmap.
@@ -3083,12 +3232,12 @@ type TrackList struct {
 
 // UpdateFlagRequest defines model for UpdateFlagRequest.
 type UpdateFlagRequest struct {
-	Enabled    *bool                        `json:"enabled,omitempty"`
-	ExpiresAt  nullable.Nullable[time.Time] `json:"expiresAt,omitempty"`
-	Kind       *UpdateFlagRequestKind       `json:"kind,omitempty"`
-	Owner      *string                      `json:"owner,omitempty"`
-	RolloutBps *int                         `json:"rolloutBps,omitempty"`
-	Rules      *[]FlagRule                  `json:"rules,omitempty"`
+	Enabled    *bool                  `json:"enabled,omitempty"`
+	ExpiresAt  *time.Time             `json:"expiresAt"`
+	Kind       *UpdateFlagRequestKind `json:"kind,omitempty"`
+	Owner      *string                `json:"owner,omitempty"`
+	RolloutBps *int                   `json:"rolloutBps,omitempty"`
+	Rules      *[]FlagRule            `json:"rules,omitempty"`
 }
 
 // UpdateFlagRequestKind defines model for UpdateFlagRequest.Kind.
@@ -3111,7 +3260,7 @@ type UploadObject struct {
 	ScanState    string             `json:"scanState"`
 	SizeBytes    int64              `json:"sizeBytes"`
 	State        string             `json:"state"`
-	ThumbnailKey *string            `json:"thumbnailKey,omitempty"`
+	ThumbnailKey *string            `json:"thumbnailKey"`
 }
 
 // UploadPresignRequest defines model for UploadPresignRequest.
@@ -3155,6 +3304,9 @@ type IfMatch = string
 
 // Limit defines model for Limit.
 type Limit = int
+
+// RateLimited defines model for RateLimited.
+type RateLimited = Problem
 
 // ListAdminAuditLogParams defines parameters for ListAdminAuditLog.
 type ListAdminAuditLogParams struct {
@@ -3403,7 +3555,6 @@ type SearchMentorsParams struct {
 	Q       *string             `form:"q,omitempty" json:"q,omitempty"`
 	TrackId *openapi_types.UUID `form:"trackId,omitempty" json:"trackId,omitempty"`
 	Kind    *string             `form:"kind,omitempty" json:"kind,omitempty"`
-	Status  *string             `form:"status,omitempty" json:"status,omitempty"`
 	Limit   *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -3512,11 +3663,32 @@ type CreateRubricJSONRequestBody = RubricInput
 // PutAdminRubricJSONRequestBody defines body for PutAdminRubric for application/json ContentType.
 type PutAdminRubricJSONRequestBody = RubricInput
 
+// RestoreAccountJSONRequestBody defines body for RestoreAccount for application/json ContentType.
+type RestoreAccountJSONRequestBody = EmailLoginRequest
+
+// LoginEmailJSONRequestBody defines body for LoginEmail for application/json ContentType.
+type LoginEmailJSONRequestBody = EmailLoginRequest
+
+// RegisterEmailJSONRequestBody defines body for RegisterEmail for application/json ContentType.
+type RegisterEmailJSONRequestBody = EmailRegisterRequest
+
+// ResendEmailVerificationJSONRequestBody defines body for ResendEmailVerification for application/json ContentType.
+type ResendEmailVerificationJSONRequestBody = EmailResendRequest
+
+// VerifyEmailJSONRequestBody defines body for VerifyEmail for application/json ContentType.
+type VerifyEmailJSONRequestBody = EmailVerifyRequest
+
 // ExchangeTokenJSONRequestBody defines body for ExchangeToken for application/json ContentType.
 type ExchangeTokenJSONRequestBody = ExchangeRequest
 
 // LogoutJSONRequestBody defines body for Logout for application/json ContentType.
 type LogoutJSONRequestBody = LogoutRequest
+
+// ForgotPasswordJSONRequestBody defines body for ForgotPassword for application/json ContentType.
+type ForgotPasswordJSONRequestBody = PasswordForgotRequest
+
+// ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
+type ResetPasswordJSONRequestBody = PasswordResetRequest
 
 // RefreshTokenJSONRequestBody defines body for RefreshToken for application/json ContentType.
 type RefreshTokenJSONRequestBody = RefreshRequest
@@ -3529,6 +3701,9 @@ type CreateActionItemJSONRequestBody = CreateActionItemRequest
 
 // CreateBookingFeedbackJSONRequestBody defines body for CreateBookingFeedback for application/json ContentType.
 type CreateBookingFeedbackJSONRequestBody = CreateFeedbackRequest
+
+// PutBookingMeetingLinkJSONRequestBody defines body for PutBookingMeetingLink for application/json ContentType.
+type PutBookingMeetingLinkJSONRequestBody = MeetingLinkRequest
 
 // PutBookingNotesJSONRequestBody defines body for PutBookingNotes for application/json ContentType.
 type PutBookingNotesJSONRequestBody = PutNotesRequest
@@ -3631,15 +3806,18 @@ type ServerInterface interface {
 	// GetJwks Public keys that verify access tokens (RFC 7517).
 	// (GET /.well-known/jwks.json)
 	GetJwks(w http.ResponseWriter, r *http.Request)
-
+	// Healthz Liveness probe.
 	// (GET /healthz)
 	Healthz(w http.ResponseWriter, r *http.Request)
-
+	// Readyz Readiness probe.
 	// (GET /readyz)
 	Readyz(w http.ResponseWriter, r *http.Request)
 	// PatchActionItem Update an action item.
 	// (PATCH /v1/action-items/{id})
 	PatchActionItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetAdminAnalytics Get admin analytics.
+	// (GET /v1/admin/analytics)
+	GetAdminAnalytics(w http.ResponseWriter, r *http.Request)
 	// ListAdminAuditLog List audit log entries.
 	// (GET /v1/admin/audit-log)
 	ListAdminAuditLog(w http.ResponseWriter, r *http.Request, params ListAdminAuditLogParams)
@@ -3697,12 +3875,33 @@ type ServerInterface interface {
 	// PublishRubric Publish a rubric.
 	// (POST /v1/admin/rubrics/{id}/publish)
 	PublishRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RestoreAccount Cancel a scheduled account deletion.
+	// (POST /v1/auth/account/restore)
+	RestoreAccount(w http.ResponseWriter, r *http.Request)
+	// LoginEmail Sign in with email and password.
+	// (POST /v1/auth/email/login)
+	LoginEmail(w http.ResponseWriter, r *http.Request)
+	// RegisterEmail Register an account with email and password.
+	// (POST /v1/auth/email/register)
+	RegisterEmail(w http.ResponseWriter, r *http.Request)
+	// ResendEmailVerification Resend the verification email.
+	// (POST /v1/auth/email/resend)
+	ResendEmailVerification(w http.ResponseWriter, r *http.Request)
+	// VerifyEmail Verify an email address and sign in.
+	// (POST /v1/auth/email/verify)
+	VerifyEmail(w http.ResponseWriter, r *http.Request)
 	// ExchangeToken Exchange a provider proof for NEX tokens.
 	// (POST /v1/auth/exchange)
 	ExchangeToken(w http.ResponseWriter, r *http.Request)
 	// Logout Revoke the caller's token family.
 	// (POST /v1/auth/logout)
 	Logout(w http.ResponseWriter, r *http.Request)
+	// ForgotPassword Request a password reset link.
+	// (POST /v1/auth/password/forgot)
+	ForgotPassword(w http.ResponseWriter, r *http.Request)
+	// ResetPassword Set a new password with a reset token.
+	// (POST /v1/auth/password/reset)
+	ResetPassword(w http.ResponseWriter, r *http.Request)
 	// RefreshToken Rotate a refresh token.
 	// (POST /v1/auth/refresh)
 	RefreshToken(w http.ResponseWriter, r *http.Request)
@@ -3733,6 +3932,9 @@ type ServerInterface interface {
 	// CreateBookingFeedback Submit feedback.
 	// (POST /v1/bookings/{id}/feedback)
 	CreateBookingFeedback(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// PutBookingMeetingLink Replace the booking meeting link.
+	// (PUT /v1/bookings/{id}/meeting-link)
+	PutBookingMeetingLink(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// NoShowBooking Mark a booking no-show.
 	// (POST /v1/bookings/{id}/no-show)
 	NoShowBooking(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -3769,6 +3971,12 @@ type ServerInterface interface {
 	// GetDashboard Composed learning dashboard for the caller.
 	// (GET /v1/me/dashboard)
 	GetDashboard(w http.ResponseWriter, r *http.Request)
+	// CancelAccountDeletion Cancel a scheduled account deletion.
+	// (DELETE /v1/me/deletion)
+	CancelAccountDeletion(w http.ResponseWriter, r *http.Request)
+	// RequestAccountDeletion Request account deletion.
+	// (POST /v1/me/deletion)
+	RequestAccountDeletion(w http.ResponseWriter, r *http.Request)
 	// RegisterDevice Register device.
 	// (POST /v1/me/devices)
 	RegisterDevice(w http.ResponseWriter, r *http.Request)
@@ -3778,6 +3986,18 @@ type ServerInterface interface {
 	// GetMyEvidence The caller's evidence rows, newest first.
 	// (GET /v1/me/evidence)
 	GetMyEvidence(w http.ResponseWriter, r *http.Request)
+	// ExportMyData Export the caller's personal data.
+	// (GET /v1/me/export)
+	ExportMyData(w http.ResponseWriter, r *http.Request)
+	// RequestAccountExport Request an async account export.
+	// (POST /v1/me/exports)
+	RequestAccountExport(w http.ResponseWriter, r *http.Request)
+	// GetAccountExport Get account export status and download link.
+	// (GET /v1/me/exports/{id})
+	GetAccountExport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// DownloadAccountExport Download a ready account export.
+	// (GET /v1/me/exports/{id}/download)
+	DownloadAccountExport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetGapReport Gap between the caller's skills and a target role.
 	// (GET /v1/me/gap-report)
 	GetGapReport(w http.ResponseWriter, r *http.Request, params GetGapReportParams)
@@ -3829,7 +4049,7 @@ type ServerInterface interface {
 	// SubmitMentorApplication Submit a mentor application.
 	// (POST /v1/mentor-applications)
 	SubmitMentorApplication(w http.ResponseWriter, r *http.Request, params SubmitMentorApplicationParams)
-	// ListMentors Discover mentors (search stub until M12).
+	// ListMentors Discover approved mentors.
 	// (GET /v1/mentors)
 	ListMentors(w http.ResponseWriter, r *http.Request, params ListMentorsParams)
 	// GetMentorAvailability Free slots for a mentor in a window.
@@ -3925,7 +4145,7 @@ type ServerInterface interface {
 	// ScheduleRoomSession Schedule a session in a room.
 	// (POST /v1/rooms/{id}/sessions)
 	ScheduleRoomSession(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// SearchMentors Search mentors.
+	// SearchMentors Search approved mentors.
 	// (GET /v1/search/mentors)
 	SearchMentors(w http.ResponseWriter, r *http.Request, params SearchMentorsParams)
 	// SearchRoadmaps Search roadmaps.
@@ -4011,11 +4231,13 @@ func (_ Unimplemented) GetJwks(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// Healthz Liveness probe.
 // (GET /healthz)
 func (_ Unimplemented) Healthz(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// Readyz Readiness probe.
 // (GET /readyz)
 func (_ Unimplemented) Readyz(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -4024,6 +4246,12 @@ func (_ Unimplemented) Readyz(w http.ResponseWriter, r *http.Request) {
 // PatchActionItem Update an action item.
 // (PATCH /v1/action-items/{id})
 func (_ Unimplemented) PatchActionItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAdminAnalytics Get admin analytics.
+// (GET /v1/admin/analytics)
+func (_ Unimplemented) GetAdminAnalytics(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4141,6 +4369,36 @@ func (_ Unimplemented) PublishRubric(w http.ResponseWriter, r *http.Request, id 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RestoreAccount Cancel a scheduled account deletion.
+// (POST /v1/auth/account/restore)
+func (_ Unimplemented) RestoreAccount(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LoginEmail Sign in with email and password.
+// (POST /v1/auth/email/login)
+func (_ Unimplemented) LoginEmail(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RegisterEmail Register an account with email and password.
+// (POST /v1/auth/email/register)
+func (_ Unimplemented) RegisterEmail(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResendEmailVerification Resend the verification email.
+// (POST /v1/auth/email/resend)
+func (_ Unimplemented) ResendEmailVerification(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VerifyEmail Verify an email address and sign in.
+// (POST /v1/auth/email/verify)
+func (_ Unimplemented) VerifyEmail(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ExchangeToken Exchange a provider proof for NEX tokens.
 // (POST /v1/auth/exchange)
 func (_ Unimplemented) ExchangeToken(w http.ResponseWriter, r *http.Request) {
@@ -4150,6 +4408,18 @@ func (_ Unimplemented) ExchangeToken(w http.ResponseWriter, r *http.Request) {
 // Logout Revoke the caller's token family.
 // (POST /v1/auth/logout)
 func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ForgotPassword Request a password reset link.
+// (POST /v1/auth/password/forgot)
+func (_ Unimplemented) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetPassword Set a new password with a reset token.
+// (POST /v1/auth/password/reset)
+func (_ Unimplemented) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4210,6 +4480,12 @@ func (_ Unimplemented) ListBookingFeedback(w http.ResponseWriter, r *http.Reques
 // CreateBookingFeedback Submit feedback.
 // (POST /v1/bookings/{id}/feedback)
 func (_ Unimplemented) CreateBookingFeedback(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutBookingMeetingLink Replace the booking meeting link.
+// (PUT /v1/bookings/{id}/meeting-link)
+func (_ Unimplemented) PutBookingMeetingLink(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4285,6 +4561,18 @@ func (_ Unimplemented) GetDashboard(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CancelAccountDeletion Cancel a scheduled account deletion.
+// (DELETE /v1/me/deletion)
+func (_ Unimplemented) CancelAccountDeletion(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestAccountDeletion Request account deletion.
+// (POST /v1/me/deletion)
+func (_ Unimplemented) RequestAccountDeletion(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // RegisterDevice Register device.
 // (POST /v1/me/devices)
 func (_ Unimplemented) RegisterDevice(w http.ResponseWriter, r *http.Request) {
@@ -4300,6 +4588,30 @@ func (_ Unimplemented) DeleteDevice(w http.ResponseWriter, r *http.Request, id o
 // GetMyEvidence The caller's evidence rows, newest first.
 // (GET /v1/me/evidence)
 func (_ Unimplemented) GetMyEvidence(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportMyData Export the caller's personal data.
+// (GET /v1/me/export)
+func (_ Unimplemented) ExportMyData(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestAccountExport Request an async account export.
+// (POST /v1/me/exports)
+func (_ Unimplemented) RequestAccountExport(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAccountExport Get account export status and download link.
+// (GET /v1/me/exports/{id})
+func (_ Unimplemented) GetAccountExport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DownloadAccountExport Download a ready account export.
+// (GET /v1/me/exports/{id}/download)
+func (_ Unimplemented) DownloadAccountExport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4405,7 +4717,7 @@ func (_ Unimplemented) SubmitMentorApplication(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListMentors Discover mentors (search stub until M12).
+// ListMentors Discover approved mentors.
 // (GET /v1/mentors)
 func (_ Unimplemented) ListMentors(w http.ResponseWriter, r *http.Request, params ListMentorsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -4597,7 +4909,7 @@ func (_ Unimplemented) ScheduleRoomSession(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// SearchMentors Search mentors.
+// SearchMentors Search approved mentors.
 // (GET /v1/search/mentors)
 func (_ Unimplemented) SearchMentors(w http.ResponseWriter, r *http.Request, params SearchMentorsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -4815,6 +5127,20 @@ func (siw *ServerInterfaceWrapper) PatchActionItem(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PatchActionItem(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminAnalytics operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminAnalytics(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminAnalytics(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5552,6 +5878,76 @@ func (siw *ServerInterfaceWrapper) PublishRubric(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// RestoreAccount operation middleware
+func (siw *ServerInterfaceWrapper) RestoreAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LoginEmail operation middleware
+func (siw *ServerInterfaceWrapper) LoginEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoginEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterEmail operation middleware
+func (siw *ServerInterfaceWrapper) RegisterEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResendEmailVerification operation middleware
+func (siw *ServerInterfaceWrapper) ResendEmailVerification(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResendEmailVerification(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyEmail operation middleware
+func (siw *ServerInterfaceWrapper) VerifyEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExchangeToken operation middleware
 func (siw *ServerInterfaceWrapper) ExchangeToken(w http.ResponseWriter, r *http.Request) {
 
@@ -5571,6 +5967,34 @@ func (siw *ServerInterfaceWrapper) Logout(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Logout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgotPassword operation middleware
+func (siw *ServerInterfaceWrapper) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgotPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetPassword operation middleware
+func (siw *ServerInterfaceWrapper) ResetPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetPassword(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5807,6 +6231,32 @@ func (siw *ServerInterfaceWrapper) CreateBookingFeedback(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateBookingFeedback(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutBookingMeetingLink operation middleware
+func (siw *ServerInterfaceWrapper) PutBookingMeetingLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutBookingMeetingLink(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6157,6 +6607,34 @@ func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// CancelAccountDeletion operation middleware
+func (siw *ServerInterfaceWrapper) CancelAccountDeletion(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelAccountDeletion(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestAccountDeletion operation middleware
+func (siw *ServerInterfaceWrapper) RequestAccountDeletion(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestAccountDeletion(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RegisterDevice operation middleware
 func (siw *ServerInterfaceWrapper) RegisterDevice(w http.ResponseWriter, r *http.Request) {
 
@@ -6202,6 +6680,86 @@ func (siw *ServerInterfaceWrapper) GetMyEvidence(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMyEvidence(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportMyData operation middleware
+func (siw *ServerInterfaceWrapper) ExportMyData(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportMyData(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestAccountExport operation middleware
+func (siw *ServerInterfaceWrapper) RequestAccountExport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestAccountExport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAccountExport operation middleware
+func (siw *ServerInterfaceWrapper) GetAccountExport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccountExport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadAccountExport operation middleware
+func (siw *ServerInterfaceWrapper) DownloadAccountExport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadAccountExport(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7849,19 +8407,6 @@ func (siw *ServerInterfaceWrapper) SearchMentors(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// ------------- Optional query parameter "status" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
-		}
-		return
-	}
-
 	// ------------- Optional query parameter "limit" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -8897,6 +9442,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/auth/logout", wrapper.Logout)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/auth/email/register", wrapper.RegisterEmail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/auth/email/verify", wrapper.VerifyEmail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/auth/email/login", wrapper.LoginEmail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/auth/email/resend", wrapper.ResendEmailVerification)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/auth/password/forgot", wrapper.ForgotPassword)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/auth/password/reset", wrapper.ResetPassword)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/me", wrapper.GetMe)
 	})
 	r.Group(func(r chi.Router) {
@@ -8904,6 +9467,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/me/bootstrap", wrapper.GetBootstrap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/auth/account/restore", wrapper.RestoreAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/me/deletion", wrapper.CancelAccountDeletion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/me/deletion", wrapper.RequestAccountDeletion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/export", wrapper.ExportMyData)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/me/exports", wrapper.RequestAccountExport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/exports/{id}", wrapper.GetAccountExport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/exports/{id}/download", wrapper.DownloadAccountExport)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/ws/ticket", wrapper.CreateWsTicket)
@@ -9161,6 +9745,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/bookings/{id}/cancel", wrapper.CancelBooking)
 	})
 	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/bookings/{id}/meeting-link", wrapper.PutBookingMeetingLink)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/bookings/{id}/complete", wrapper.CompleteBooking)
 	})
 	r.Group(func(r chi.Router) {
@@ -9218,6 +9805,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/reports", wrapper.CreateReport)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/admin/analytics", wrapper.GetAdminAnalytics)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/admin/reports", wrapper.ListAdminReports)
 	})
 	r.Group(func(r chi.Router) {
@@ -9252,6 +9842,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 }
 
 type ProblemApplicationProblemPlusJSONResponse Problem
+
+type RateLimitedResponseHeaders struct {
+	RetryAfter *int
+}
+type RateLimitedApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers RateLimitedResponseHeaders
+}
 
 type GetJwksRequestObject struct {
 }
@@ -9420,6 +10019,74 @@ type PatchActionItemdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response PatchActionItemdefaultApplicationProblemPlusJSONResponse) VisitPatchActionItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAnalyticsRequestObject struct {
+}
+
+type GetAdminAnalyticsResponseObject interface {
+	VisitGetAdminAnalyticsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminAnalytics200JSONResponse AdminAnalytics
+
+func (response GetAdminAnalytics200JSONResponse) VisitGetAdminAnalyticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAnalytics401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetAdminAnalytics401ApplicationProblemPlusJSONResponse) VisitGetAdminAnalyticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAnalytics403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAdminAnalytics403ApplicationProblemPlusJSONResponse) VisitGetAdminAnalyticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAnalyticsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAdminAnalyticsdefaultApplicationProblemPlusJSONResponse) VisitGetAdminAnalyticsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -11281,6 +11948,379 @@ func (response PublishRubricdefaultApplicationProblemPlusJSONResponse) VisitPubl
 	return err
 }
 
+type RestoreAccountRequestObject struct {
+	Body *RestoreAccountJSONRequestBody
+}
+
+type RestoreAccountResponseObject interface {
+	VisitRestoreAccountResponse(w http.ResponseWriter) error
+}
+
+type RestoreAccount200JSONResponse TokenPair
+
+func (response RestoreAccount200JSONResponse) VisitRestoreAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreAccount401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreAccount401ApplicationProblemPlusJSONResponse) VisitRestoreAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreAccount403ApplicationProblemPlusJSONResponse Problem
+
+func (response RestoreAccount403ApplicationProblemPlusJSONResponse) VisitRestoreAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreAccount409ApplicationProblemPlusJSONResponse Problem
+
+func (response RestoreAccount409ApplicationProblemPlusJSONResponse) VisitRestoreAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreAccountdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RestoreAccountdefaultApplicationProblemPlusJSONResponse) VisitRestoreAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginEmailRequestObject struct {
+	Body *LoginEmailJSONRequestBody
+}
+
+type LoginEmailResponseObject interface {
+	VisitLoginEmailResponse(w http.ResponseWriter) error
+}
+
+type LoginEmail200JSONResponse TokenPair
+
+func (response LoginEmail200JSONResponse) VisitLoginEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginEmail400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response LoginEmail400ApplicationProblemPlusJSONResponse) VisitLoginEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginEmail401ApplicationProblemPlusJSONResponse Problem
+
+func (response LoginEmail401ApplicationProblemPlusJSONResponse) VisitLoginEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginEmail403ApplicationProblemPlusJSONResponse Problem
+
+func (response LoginEmail403ApplicationProblemPlusJSONResponse) VisitLoginEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginEmaildefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response LoginEmaildefaultApplicationProblemPlusJSONResponse) VisitLoginEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterEmailRequestObject struct {
+	Body *RegisterEmailJSONRequestBody
+}
+
+type RegisterEmailResponseObject interface {
+	VisitRegisterEmailResponse(w http.ResponseWriter) error
+}
+
+type RegisterEmail202JSONResponse AuthAccepted
+
+func (response RegisterEmail202JSONResponse) VisitRegisterEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterEmail400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterEmail400ApplicationProblemPlusJSONResponse) VisitRegisterEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterEmail403ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterEmail403ApplicationProblemPlusJSONResponse) VisitRegisterEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterEmail409ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterEmail409ApplicationProblemPlusJSONResponse) VisitRegisterEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterEmaildefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RegisterEmaildefaultApplicationProblemPlusJSONResponse) VisitRegisterEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendEmailVerificationRequestObject struct {
+	Body *ResendEmailVerificationJSONRequestBody
+}
+
+type ResendEmailVerificationResponseObject interface {
+	VisitResendEmailVerificationResponse(w http.ResponseWriter) error
+}
+
+type ResendEmailVerification202JSONResponse AuthAccepted
+
+func (response ResendEmailVerification202JSONResponse) VisitResendEmailVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendEmailVerification400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ResendEmailVerification400ApplicationProblemPlusJSONResponse) VisitResendEmailVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendEmailVerificationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ResendEmailVerificationdefaultApplicationProblemPlusJSONResponse) VisitResendEmailVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailRequestObject struct {
+	Body *VerifyEmailJSONRequestBody
+}
+
+type VerifyEmailResponseObject interface {
+	VisitVerifyEmailResponse(w http.ResponseWriter) error
+}
+
+type VerifyEmail200JSONResponse TokenPair
+
+func (response VerifyEmail200JSONResponse) VisitVerifyEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmail400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmail400ApplicationProblemPlusJSONResponse) VisitVerifyEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmail403ApplicationProblemPlusJSONResponse Problem
+
+func (response VerifyEmail403ApplicationProblemPlusJSONResponse) VisitVerifyEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmaildefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response VerifyEmaildefaultApplicationProblemPlusJSONResponse) VisitVerifyEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExchangeTokenRequestObject struct {
 	Body *ExchangeTokenJSONRequestBody
 }
@@ -11413,6 +12453,110 @@ func (response LogoutdefaultApplicationProblemPlusJSONResponse) VisitLogoutRespo
 	return err
 }
 
+type ForgotPasswordRequestObject struct {
+	Body *ForgotPasswordJSONRequestBody
+}
+
+type ForgotPasswordResponseObject interface {
+	VisitForgotPasswordResponse(w http.ResponseWriter) error
+}
+
+type ForgotPassword202JSONResponse AuthAccepted
+
+func (response ForgotPassword202JSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgotPassword400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ForgotPassword400ApplicationProblemPlusJSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgotPassworddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ForgotPassworddefaultApplicationProblemPlusJSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPasswordRequestObject struct {
+	Body *ResetPasswordJSONRequestBody
+}
+
+type ResetPasswordResponseObject interface {
+	VisitResetPasswordResponse(w http.ResponseWriter) error
+}
+
+type ResetPassword204Response struct {
+}
+
+func (response ResetPassword204Response) VisitResetPasswordResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ResetPassword400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ResetPassword400ApplicationProblemPlusJSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPassworddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ResetPassworddefaultApplicationProblemPlusJSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RefreshTokenRequestObject struct {
 	Body *RefreshTokenJSONRequestBody
 }
@@ -11504,15 +12648,31 @@ type CreateBookingResponseObject interface {
 	VisitCreateBookingResponse(w http.ResponseWriter) error
 }
 
-type CreateBooking201JSONResponse Booking
+type CreateBooking201ResponseHeaders struct {
+	IdempotentReplayed *string
+}
+
+type CreateBooking201JSONResponse struct {
+	Body    Booking
+	Headers CreateBooking201ResponseHeaders
+}
 
 func (response CreateBooking201JSONResponse) VisitCreateBookingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.IdempotentReplayed != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Idempotent-Replayed", *response.Headers.IdempotentReplayed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Idempotent-Replayed: %w", err)
+			}
+			w.Header().Set("Idempotent-Replayed", v)
+		}
+	}
 	w.WriteHeader(201)
 	_, err := buf.WriteTo(w)
 	return err
@@ -12270,6 +13430,118 @@ type CreateBookingFeedbackdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateBookingFeedbackdefaultApplicationProblemPlusJSONResponse) VisitCreateBookingFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBookingMeetingLinkRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *PutBookingMeetingLinkJSONRequestBody
+}
+
+type PutBookingMeetingLinkResponseObject interface {
+	VisitPutBookingMeetingLinkResponse(w http.ResponseWriter) error
+}
+
+type PutBookingMeetingLink200JSONResponse Booking
+
+func (response PutBookingMeetingLink200JSONResponse) VisitPutBookingMeetingLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBookingMeetingLink400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PutBookingMeetingLink400ApplicationProblemPlusJSONResponse) VisitPutBookingMeetingLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBookingMeetingLink401ApplicationProblemPlusJSONResponse Problem
+
+func (response PutBookingMeetingLink401ApplicationProblemPlusJSONResponse) VisitPutBookingMeetingLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBookingMeetingLink403ApplicationProblemPlusJSONResponse Problem
+
+func (response PutBookingMeetingLink403ApplicationProblemPlusJSONResponse) VisitPutBookingMeetingLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBookingMeetingLink404ApplicationProblemPlusJSONResponse Problem
+
+func (response PutBookingMeetingLink404ApplicationProblemPlusJSONResponse) VisitPutBookingMeetingLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBookingMeetingLink409ApplicationProblemPlusJSONResponse Problem
+
+func (response PutBookingMeetingLink409ApplicationProblemPlusJSONResponse) VisitPutBookingMeetingLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBookingMeetingLinkdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PutBookingMeetingLinkdefaultApplicationProblemPlusJSONResponse) VisitPutBookingMeetingLinkResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -13163,6 +14435,122 @@ func (response GetDashboarddefaultApplicationProblemPlusJSONResponse) VisitGetDa
 	return err
 }
 
+type CancelAccountDeletionRequestObject struct {
+}
+
+type CancelAccountDeletionResponseObject interface {
+	VisitCancelAccountDeletionResponse(w http.ResponseWriter) error
+}
+
+type CancelAccountDeletion204Response struct {
+}
+
+func (response CancelAccountDeletion204Response) VisitCancelAccountDeletionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CancelAccountDeletion401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CancelAccountDeletion401ApplicationProblemPlusJSONResponse) VisitCancelAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelAccountDeletion409ApplicationProblemPlusJSONResponse Problem
+
+func (response CancelAccountDeletion409ApplicationProblemPlusJSONResponse) VisitCancelAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelAccountDeletiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CancelAccountDeletiondefaultApplicationProblemPlusJSONResponse) VisitCancelAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccountDeletionRequestObject struct {
+}
+
+type RequestAccountDeletionResponseObject interface {
+	VisitRequestAccountDeletionResponse(w http.ResponseWriter) error
+}
+
+type RequestAccountDeletion202JSONResponse AccountDeletion
+
+func (response RequestAccountDeletion202JSONResponse) VisitRequestAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccountDeletion401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAccountDeletion401ApplicationProblemPlusJSONResponse) VisitRequestAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccountDeletiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RequestAccountDeletiondefaultApplicationProblemPlusJSONResponse) VisitRequestAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RegisterDeviceRequestObject struct {
 	Body *RegisterDeviceJSONRequestBody
 }
@@ -13310,6 +14698,266 @@ type GetMyEvidencedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMyEvidencedefaultApplicationProblemPlusJSONResponse) VisitGetMyEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyDataRequestObject struct {
+}
+
+type ExportMyDataResponseObject interface {
+	VisitExportMyDataResponse(w http.ResponseWriter) error
+}
+
+type ExportMyData200JSONResponse AccountExport
+
+func (response ExportMyData200JSONResponse) VisitExportMyDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyData401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyData401ApplicationProblemPlusJSONResponse) VisitExportMyDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyDatadefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ExportMyDatadefaultApplicationProblemPlusJSONResponse) VisitExportMyDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccountExportRequestObject struct {
+}
+
+type RequestAccountExportResponseObject interface {
+	VisitRequestAccountExportResponse(w http.ResponseWriter) error
+}
+
+type RequestAccountExport202JSONResponse AccountExportStatus
+
+func (response RequestAccountExport202JSONResponse) VisitRequestAccountExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccountExport401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAccountExport401ApplicationProblemPlusJSONResponse) VisitRequestAccountExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccountExportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RequestAccountExportdefaultApplicationProblemPlusJSONResponse) VisitRequestAccountExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountExportRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetAccountExportResponseObject interface {
+	VisitGetAccountExportResponse(w http.ResponseWriter) error
+}
+
+type GetAccountExport200JSONResponse AccountExportStatus
+
+func (response GetAccountExport200JSONResponse) VisitGetAccountExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountExport401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetAccountExport401ApplicationProblemPlusJSONResponse) VisitGetAccountExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountExport404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAccountExport404ApplicationProblemPlusJSONResponse) VisitGetAccountExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountExportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAccountExportdefaultApplicationProblemPlusJSONResponse) VisitGetAccountExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadAccountExportRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DownloadAccountExportResponseObject interface {
+	VisitDownloadAccountExportResponse(w http.ResponseWriter) error
+}
+
+type DownloadAccountExport200JSONResponse AccountExport
+
+func (response DownloadAccountExport200JSONResponse) VisitDownloadAccountExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadAccountExport401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadAccountExport401ApplicationProblemPlusJSONResponse) VisitDownloadAccountExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadAccountExport404ApplicationProblemPlusJSONResponse Problem
+
+func (response DownloadAccountExport404ApplicationProblemPlusJSONResponse) VisitDownloadAccountExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadAccountExport410ApplicationProblemPlusJSONResponse Problem
+
+func (response DownloadAccountExport410ApplicationProblemPlusJSONResponse) VisitDownloadAccountExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(410)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadAccountExportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DownloadAccountExportdefaultApplicationProblemPlusJSONResponse) VisitDownloadAccountExportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -17185,13 +18833,13 @@ type SearchMentorsResponseObject interface {
 
 type SearchMentors200JSONResponse struct {
 	Items []struct {
-		Headline          *string               `json:"headline,omitempty"`
+		Headline          *string               `json:"headline"`
 		Id                openapi_types.UUID    `json:"id"`
 		Kind              *string               `json:"kind,omitempty"`
 		Languages         *[]string             `json:"languages,omitempty"`
-		Level             *string               `json:"level,omitempty"`
+		Level             *string               `json:"level"`
 		Name              string                `json:"name"`
-		RatingAvg         *float32              `json:"ratingAvg,omitempty"`
+		RatingAvg         *float32              `json:"ratingAvg"`
 		RatingCount       *int                  `json:"ratingCount,omitempty"`
 		Status            *string               `json:"status,omitempty"`
 		Topics            *string               `json:"topics,omitempty"`
@@ -18941,15 +20589,26 @@ func (response PresignUpload413ApplicationProblemPlusJSONResponse) VisitPresignU
 	return err
 }
 
-type PresignUpload429ApplicationProblemPlusJSONResponse Problem
+type PresignUpload429ApplicationProblemPlusJSONResponse struct {
+	RateLimitedApplicationProblemPlusJSONResponse
+}
 
 func (response PresignUpload429ApplicationProblemPlusJSONResponse) VisitPresignUploadResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
 	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
@@ -19115,15 +20774,18 @@ type StrictServerInterface interface {
 	// GetJwks Public keys that verify access tokens (RFC 7517).
 	// (GET /.well-known/jwks.json)
 	GetJwks(ctx context.Context, request GetJwksRequestObject) (GetJwksResponseObject, error)
-
+	// Healthz Liveness probe.
 	// (GET /healthz)
 	Healthz(ctx context.Context, request HealthzRequestObject) (HealthzResponseObject, error)
-
+	// Readyz Readiness probe.
 	// (GET /readyz)
 	Readyz(ctx context.Context, request ReadyzRequestObject) (ReadyzResponseObject, error)
 	// PatchActionItem Update an action item.
 	// (PATCH /v1/action-items/{id})
 	PatchActionItem(ctx context.Context, request PatchActionItemRequestObject) (PatchActionItemResponseObject, error)
+	// GetAdminAnalytics Get admin analytics.
+	// (GET /v1/admin/analytics)
+	GetAdminAnalytics(ctx context.Context, request GetAdminAnalyticsRequestObject) (GetAdminAnalyticsResponseObject, error)
 	// ListAdminAuditLog List audit log entries.
 	// (GET /v1/admin/audit-log)
 	ListAdminAuditLog(ctx context.Context, request ListAdminAuditLogRequestObject) (ListAdminAuditLogResponseObject, error)
@@ -19181,12 +20843,33 @@ type StrictServerInterface interface {
 	// PublishRubric Publish a rubric.
 	// (POST /v1/admin/rubrics/{id}/publish)
 	PublishRubric(ctx context.Context, request PublishRubricRequestObject) (PublishRubricResponseObject, error)
+	// RestoreAccount Cancel a scheduled account deletion.
+	// (POST /v1/auth/account/restore)
+	RestoreAccount(ctx context.Context, request RestoreAccountRequestObject) (RestoreAccountResponseObject, error)
+	// LoginEmail Sign in with email and password.
+	// (POST /v1/auth/email/login)
+	LoginEmail(ctx context.Context, request LoginEmailRequestObject) (LoginEmailResponseObject, error)
+	// RegisterEmail Register an account with email and password.
+	// (POST /v1/auth/email/register)
+	RegisterEmail(ctx context.Context, request RegisterEmailRequestObject) (RegisterEmailResponseObject, error)
+	// ResendEmailVerification Resend the verification email.
+	// (POST /v1/auth/email/resend)
+	ResendEmailVerification(ctx context.Context, request ResendEmailVerificationRequestObject) (ResendEmailVerificationResponseObject, error)
+	// VerifyEmail Verify an email address and sign in.
+	// (POST /v1/auth/email/verify)
+	VerifyEmail(ctx context.Context, request VerifyEmailRequestObject) (VerifyEmailResponseObject, error)
 	// ExchangeToken Exchange a provider proof for NEX tokens.
 	// (POST /v1/auth/exchange)
 	ExchangeToken(ctx context.Context, request ExchangeTokenRequestObject) (ExchangeTokenResponseObject, error)
 	// Logout Revoke the caller's token family.
 	// (POST /v1/auth/logout)
 	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
+	// ForgotPassword Request a password reset link.
+	// (POST /v1/auth/password/forgot)
+	ForgotPassword(ctx context.Context, request ForgotPasswordRequestObject) (ForgotPasswordResponseObject, error)
+	// ResetPassword Set a new password with a reset token.
+	// (POST /v1/auth/password/reset)
+	ResetPassword(ctx context.Context, request ResetPasswordRequestObject) (ResetPasswordResponseObject, error)
 	// RefreshToken Rotate a refresh token.
 	// (POST /v1/auth/refresh)
 	RefreshToken(ctx context.Context, request RefreshTokenRequestObject) (RefreshTokenResponseObject, error)
@@ -19217,6 +20900,9 @@ type StrictServerInterface interface {
 	// CreateBookingFeedback Submit feedback.
 	// (POST /v1/bookings/{id}/feedback)
 	CreateBookingFeedback(ctx context.Context, request CreateBookingFeedbackRequestObject) (CreateBookingFeedbackResponseObject, error)
+	// PutBookingMeetingLink Replace the booking meeting link.
+	// (PUT /v1/bookings/{id}/meeting-link)
+	PutBookingMeetingLink(ctx context.Context, request PutBookingMeetingLinkRequestObject) (PutBookingMeetingLinkResponseObject, error)
 	// NoShowBooking Mark a booking no-show.
 	// (POST /v1/bookings/{id}/no-show)
 	NoShowBooking(ctx context.Context, request NoShowBookingRequestObject) (NoShowBookingResponseObject, error)
@@ -19253,6 +20939,12 @@ type StrictServerInterface interface {
 	// GetDashboard Composed learning dashboard for the caller.
 	// (GET /v1/me/dashboard)
 	GetDashboard(ctx context.Context, request GetDashboardRequestObject) (GetDashboardResponseObject, error)
+	// CancelAccountDeletion Cancel a scheduled account deletion.
+	// (DELETE /v1/me/deletion)
+	CancelAccountDeletion(ctx context.Context, request CancelAccountDeletionRequestObject) (CancelAccountDeletionResponseObject, error)
+	// RequestAccountDeletion Request account deletion.
+	// (POST /v1/me/deletion)
+	RequestAccountDeletion(ctx context.Context, request RequestAccountDeletionRequestObject) (RequestAccountDeletionResponseObject, error)
 	// RegisterDevice Register device.
 	// (POST /v1/me/devices)
 	RegisterDevice(ctx context.Context, request RegisterDeviceRequestObject) (RegisterDeviceResponseObject, error)
@@ -19262,6 +20954,18 @@ type StrictServerInterface interface {
 	// GetMyEvidence The caller's evidence rows, newest first.
 	// (GET /v1/me/evidence)
 	GetMyEvidence(ctx context.Context, request GetMyEvidenceRequestObject) (GetMyEvidenceResponseObject, error)
+	// ExportMyData Export the caller's personal data.
+	// (GET /v1/me/export)
+	ExportMyData(ctx context.Context, request ExportMyDataRequestObject) (ExportMyDataResponseObject, error)
+	// RequestAccountExport Request an async account export.
+	// (POST /v1/me/exports)
+	RequestAccountExport(ctx context.Context, request RequestAccountExportRequestObject) (RequestAccountExportResponseObject, error)
+	// GetAccountExport Get account export status and download link.
+	// (GET /v1/me/exports/{id})
+	GetAccountExport(ctx context.Context, request GetAccountExportRequestObject) (GetAccountExportResponseObject, error)
+	// DownloadAccountExport Download a ready account export.
+	// (GET /v1/me/exports/{id}/download)
+	DownloadAccountExport(ctx context.Context, request DownloadAccountExportRequestObject) (DownloadAccountExportResponseObject, error)
 	// GetGapReport Gap between the caller's skills and a target role.
 	// (GET /v1/me/gap-report)
 	GetGapReport(ctx context.Context, request GetGapReportRequestObject) (GetGapReportResponseObject, error)
@@ -19313,7 +21017,7 @@ type StrictServerInterface interface {
 	// SubmitMentorApplication Submit a mentor application.
 	// (POST /v1/mentor-applications)
 	SubmitMentorApplication(ctx context.Context, request SubmitMentorApplicationRequestObject) (SubmitMentorApplicationResponseObject, error)
-	// ListMentors Discover mentors (search stub until M12).
+	// ListMentors Discover approved mentors.
 	// (GET /v1/mentors)
 	ListMentors(ctx context.Context, request ListMentorsRequestObject) (ListMentorsResponseObject, error)
 	// GetMentorAvailability Free slots for a mentor in a window.
@@ -19409,7 +21113,7 @@ type StrictServerInterface interface {
 	// ScheduleRoomSession Schedule a session in a room.
 	// (POST /v1/rooms/{id}/sessions)
 	ScheduleRoomSession(ctx context.Context, request ScheduleRoomSessionRequestObject) (ScheduleRoomSessionResponseObject, error)
-	// SearchMentors Search mentors.
+	// SearchMentors Search approved mentors.
 	// (GET /v1/search/mentors)
 	SearchMentors(ctx context.Context, request SearchMentorsRequestObject) (SearchMentorsResponseObject, error)
 	// SearchRoadmaps Search roadmaps.
@@ -19626,6 +21330,30 @@ func (sh *strictHandler) PatchActionItem(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PatchActionItemResponseObject); ok {
 		if err := validResponse.VisitPatchActionItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminAnalytics operation middleware
+func (sh *strictHandler) GetAdminAnalytics(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminAnalyticsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdminAnalytics(ctx, request.(GetAdminAnalyticsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminAnalytics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminAnalyticsResponseObject); ok {
+		if err := validResponse.VisitGetAdminAnalyticsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -20183,6 +21911,161 @@ func (sh *strictHandler) PublishRubric(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
+// RestoreAccount operation middleware
+func (sh *strictHandler) RestoreAccount(w http.ResponseWriter, r *http.Request) {
+	var request RestoreAccountRequestObject
+
+	var body RestoreAccountJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreAccount(ctx, request.(RestoreAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreAccountResponseObject); ok {
+		if err := validResponse.VisitRestoreAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LoginEmail operation middleware
+func (sh *strictHandler) LoginEmail(w http.ResponseWriter, r *http.Request) {
+	var request LoginEmailRequestObject
+
+	var body LoginEmailJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoginEmail(ctx, request.(LoginEmailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoginEmail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoginEmailResponseObject); ok {
+		if err := validResponse.VisitLoginEmailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegisterEmail operation middleware
+func (sh *strictHandler) RegisterEmail(w http.ResponseWriter, r *http.Request) {
+	var request RegisterEmailRequestObject
+
+	var body RegisterEmailJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RegisterEmail(ctx, request.(RegisterEmailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterEmail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterEmailResponseObject); ok {
+		if err := validResponse.VisitRegisterEmailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResendEmailVerification operation middleware
+func (sh *strictHandler) ResendEmailVerification(w http.ResponseWriter, r *http.Request) {
+	var request ResendEmailVerificationRequestObject
+
+	var body ResendEmailVerificationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResendEmailVerification(ctx, request.(ResendEmailVerificationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResendEmailVerification")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResendEmailVerificationResponseObject); ok {
+		if err := validResponse.VisitResendEmailVerificationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyEmail operation middleware
+func (sh *strictHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
+	var request VerifyEmailRequestObject
+
+	var body VerifyEmailJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VerifyEmail(ctx, request.(VerifyEmailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyEmail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyEmailResponseObject); ok {
+		if err := validResponse.VisitVerifyEmailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ExchangeToken operation middleware
 func (sh *strictHandler) ExchangeToken(w http.ResponseWriter, r *http.Request) {
 	var request ExchangeTokenRequestObject
@@ -20241,6 +22124,68 @@ func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LogoutResponseObject); ok {
 		if err := validResponse.VisitLogoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ForgotPassword operation middleware
+func (sh *strictHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var request ForgotPasswordRequestObject
+
+	var body ForgotPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ForgotPassword(ctx, request.(ForgotPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgotPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgotPasswordResponseObject); ok {
+		if err := validResponse.VisitForgotPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetPassword operation middleware
+func (sh *strictHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	var request ResetPasswordRequestObject
+
+	var body ResetPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResetPassword(ctx, request.(ResetPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetPasswordResponseObject); ok {
+		if err := validResponse.VisitResetPasswordResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -20525,6 +22470,39 @@ func (sh *strictHandler) CreateBookingFeedback(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateBookingFeedbackResponseObject); ok {
 		if err := validResponse.VisitCreateBookingFeedbackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutBookingMeetingLink operation middleware
+func (sh *strictHandler) PutBookingMeetingLink(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request PutBookingMeetingLinkRequestObject
+
+	request.Id = id
+
+	var body PutBookingMeetingLinkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutBookingMeetingLink(ctx, request.(PutBookingMeetingLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutBookingMeetingLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutBookingMeetingLinkResponseObject); ok {
+		if err := validResponse.VisitPutBookingMeetingLinkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -20854,6 +22832,54 @@ func (sh *strictHandler) GetDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// CancelAccountDeletion operation middleware
+func (sh *strictHandler) CancelAccountDeletion(w http.ResponseWriter, r *http.Request) {
+	var request CancelAccountDeletionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelAccountDeletion(ctx, request.(CancelAccountDeletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelAccountDeletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelAccountDeletionResponseObject); ok {
+		if err := validResponse.VisitCancelAccountDeletionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestAccountDeletion operation middleware
+func (sh *strictHandler) RequestAccountDeletion(w http.ResponseWriter, r *http.Request) {
+	var request RequestAccountDeletionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestAccountDeletion(ctx, request.(RequestAccountDeletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestAccountDeletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestAccountDeletionResponseObject); ok {
+		if err := validResponse.VisitRequestAccountDeletionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RegisterDevice operation middleware
 func (sh *strictHandler) RegisterDevice(w http.ResponseWriter, r *http.Request) {
 	var request RegisterDeviceRequestObject
@@ -20928,6 +22954,106 @@ func (sh *strictHandler) GetMyEvidence(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyEvidenceResponseObject); ok {
 		if err := validResponse.VisitGetMyEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportMyData operation middleware
+func (sh *strictHandler) ExportMyData(w http.ResponseWriter, r *http.Request) {
+	var request ExportMyDataRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportMyData(ctx, request.(ExportMyDataRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportMyData")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportMyDataResponseObject); ok {
+		if err := validResponse.VisitExportMyDataResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestAccountExport operation middleware
+func (sh *strictHandler) RequestAccountExport(w http.ResponseWriter, r *http.Request) {
+	var request RequestAccountExportRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestAccountExport(ctx, request.(RequestAccountExportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestAccountExport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestAccountExportResponseObject); ok {
+		if err := validResponse.VisitRequestAccountExportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAccountExport operation middleware
+func (sh *strictHandler) GetAccountExport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetAccountExportRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAccountExport(ctx, request.(GetAccountExportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAccountExport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAccountExportResponseObject); ok {
+		if err := validResponse.VisitGetAccountExportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DownloadAccountExport operation middleware
+func (sh *strictHandler) DownloadAccountExport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DownloadAccountExportRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DownloadAccountExport(ctx, request.(DownloadAccountExportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DownloadAccountExport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DownloadAccountExportResponseObject); ok {
+		if err := validResponse.VisitDownloadAccountExportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

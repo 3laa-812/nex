@@ -4,11 +4,8 @@ package http
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"github.com/google/uuid"
-	"github.com/oapi-codegen/nullable"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/3laa-812/nex/backend/internal/modules/verify/app"
 	"github.com/3laa-812/nex/backend/internal/modules/verify/domain"
@@ -124,12 +121,7 @@ func (h *Handler) ListReviewerQueue(ctx context.Context, req apigen.ListReviewer
 			Difficulty:      it.Difficulty,
 		})
 	}
-	out := apigen.ReviewerQueuePage{Items: items}
-	if page.NextCursor != nil {
-		out.NextCursor = nullable.NewNullableWithValue(*page.NextCursor)
-	} else {
-		out.NextCursor = nullable.NewNullNullable[string]()
-	}
+	out := apigen.ReviewerQueuePage{Items: items, NextCursor: page.NextCursor}
 	return apigen.ListReviewerQueue200JSONResponse(out), nil
 }
 
@@ -151,9 +143,8 @@ func (h *Handler) GetReviewerAssignment(ctx context.Context, req apigen.GetRevie
 		Artifacts:    make([]apigen.SubmissionArtifact, 0, len(d.Snapshot.Artifacts)),
 	}
 	if d.Snapshot.TeamID != nil {
-		snapshot.TeamId = nullable.NewNullableWithValue(*d.Snapshot.TeamID)
-	} else {
-		snapshot.TeamId = nullable.NewNullNullable[openapi_types.UUID]()
+		tid := *d.Snapshot.TeamID
+		snapshot.TeamId = &tid
 	}
 	if d.Snapshot.SubmittedBy != uuid.Nil {
 		id := d.Snapshot.SubmittedBy
@@ -165,14 +156,12 @@ func (h *Handler) GetReviewerAssignment(ctx context.Context, req apigen.GetRevie
 	snapshot.SnapshotKey = toNullableString(d.Snapshot.SnapshotKey)
 	snapshot.SnapshotUrl = toNullableString(d.Snapshot.SnapshotURL)
 	if d.Snapshot.SnapshotURLExpiresAt != nil {
-		snapshot.SnapshotUrlExpiresAt = nullable.NewNullableWithValue(*d.Snapshot.SnapshotURLExpiresAt)
-	} else {
-		snapshot.SnapshotUrlExpiresAt = nullable.NewNullNullable[time.Time]()
+		t := *d.Snapshot.SnapshotURLExpiresAt
+		snapshot.SnapshotUrlExpiresAt = &t
 	}
 	if d.Snapshot.SubmittedAt != nil {
-		snapshot.SubmittedAt = nullable.NewNullableWithValue(*d.Snapshot.SubmittedAt)
-	} else {
-		snapshot.SubmittedAt = nullable.NewNullNullable[time.Time]()
+		t := *d.Snapshot.SubmittedAt
+		snapshot.SubmittedAt = &t
 	}
 	for _, a := range d.Snapshot.Artifacts {
 		snapshot.Artifacts = append(snapshot.Artifacts, apigen.SubmissionArtifact{
@@ -211,11 +200,8 @@ func (h *Handler) GetReviewerAssignment(ctx context.Context, req apigen.GetRevie
 	}), nil
 }
 
-func toNullableString(v *string) nullable.Nullable[string] {
-	if v == nil {
-		return nullable.NewNullNullable[string]()
-	}
-	return nullable.NewNullableWithValue(*v)
+func toNullableString(v *string) *string {
+	return v
 }
 
 func toAPIRubric(r domain.Rubric) apigen.Rubric {

@@ -8,9 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/oapi-codegen/nullable"
-	openapi_types "github.com/oapi-codegen/runtime/types"
-
 	"github.com/google/uuid"
 
 	adminapp "github.com/3laa-812/nex/backend/internal/modules/admin/app"
@@ -52,15 +49,11 @@ func toReport(r admindomain.Report) apigen.Report {
 	}
 	if r.HandledBy != nil {
 		hb := *r.HandledBy
-		out.HandledBy = nullable.NewNullableWithValue(hb)
-	} else {
-		out.HandledBy = nullable.NewNullNullable[openapi_types.UUID]()
+		out.HandledBy = &hb
 	}
 	if r.HandledAt != nil {
 		ha := r.HandledAt.UTC()
-		out.HandledAt = nullable.NewNullableWithValue(ha)
-	} else {
-		out.HandledAt = nullable.NewNullNullable[time.Time]()
+		out.HandledAt = &ha
 	}
 	return out
 }
@@ -77,9 +70,7 @@ func toFlag(f flags.Flag) apigen.Flag {
 	}
 	if f.ExpiresAt != nil {
 		t := f.ExpiresAt.UTC()
-		out.ExpiresAt = nullable.NewNullableWithValue(t)
-	} else {
-		out.ExpiresAt = nullable.NewNullNullable[time.Time]()
+		out.ExpiresAt = &t
 	}
 	raw, _ := json.Marshal(f.Rules)
 	var rules []apigen.FlagRule
@@ -122,6 +113,37 @@ func (h *Handler) CreateReport(ctx context.Context, req apigen.CreateReportReque
 	return apigen.CreateReport201JSONResponse(toReport(rep)), nil
 }
 
+// GetAdminAnalytics implements the admin operation.
+func (h *Handler) GetAdminAnalytics(ctx context.Context, _ apigen.GetAdminAnalyticsRequestObject) (apigen.GetAdminAnalyticsResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	a, err := h.svc.Analytics(ctx)
+	if err != nil {
+		return nil, adminapp.Translate(err)
+	}
+	return apigen.GetAdminAnalytics200JSONResponse{
+		GeneratedAt:               a.GeneratedAt.UTC(),
+		ActiveStudents:            a.ActiveStudents,
+		ActiveMentors:             a.ActiveMentors,
+		PendingMentorApplications: a.PendingMentorApplications,
+		MissionEnrollments:        a.MissionEnrollments,
+		MissionCompletions:        a.MissionCompletions,
+		SubmissionsTotal:          a.SubmissionsTotal,
+		SubmissionsVerified:       a.SubmissionsVerified,
+		BookingsTotal:             a.BookingsTotal,
+		BookingsCompleted:         a.BookingsCompleted,
+		BookingsCancelled:         a.BookingsCancelled,
+		VerificationPending:       a.VerificationPending,
+		ReviewsCompleted:          a.ReviewsCompleted,
+		AvgReviewHours:            float32(a.AvgReviewHours),
+		OpenRooms:                 a.OpenRooms,
+		MessagesLast24h:           a.MessagesLast24H,
+		OpenReports:               a.OpenReports,
+	}, nil
+}
+
 // ListAdminReports implements the admin operation.
 func (h *Handler) ListAdminReports(ctx context.Context, req apigen.ListAdminReportsRequestObject) (apigen.ListAdminReportsResponseObject, error) {
 	uid := callerID(ctx)
@@ -159,13 +181,11 @@ func (h *Handler) ListAdminReports(ctx context.Context, req apigen.ListAdminRepo
 	for _, r := range items {
 		out = append(out, toReport(r))
 	}
-	var next nullable.Nullable[string]
+	var next *string
 	if len(items) == limit && len(items) > 0 {
 		last := items[len(items)-1]
 		c, _ := httpx.EncodeCursor(map[string]any{"createdAt": last.CreatedAt.UTC(), "id": last.ID})
-		next = nullable.NewNullableWithValue(c)
-	} else {
-		next = nullable.NewNullNullable[string]()
+		next = &c
 	}
 	return apigen.ListAdminReports200JSONResponse(apigen.ReportPage{Items: out, NextCursor: next}), nil
 }
@@ -255,8 +275,8 @@ func (h *Handler) UpdateAdminFlag(ctx context.Context, req apigen.UpdateAdminFla
 		if b.Owner != nil {
 			existing.Owner = *b.Owner
 		}
-		if v, err := b.ExpiresAt.Get(); err == nil {
-			t := v
+		if b.ExpiresAt != nil {
+			t := b.ExpiresAt.UTC()
 			existing.ExpiresAt = &t
 		}
 	}
@@ -304,20 +324,15 @@ func (h *Handler) ListAdminAuditLog(ctx context.Context, req apigen.ListAdminAud
 		}
 		if e.ActorID != nil {
 			a := *e.ActorID
-			ae.ActorId = nullable.NewNullableWithValue(a)
-		} else {
-			ae.ActorId = nullable.NewNullNullable[openapi_types.UUID]()
+			ae.ActorId = &a
 		}
 		if e.TargetType != "" {
-			ae.TargetType = nullable.NewNullableWithValue(e.TargetType)
-		} else {
-			ae.TargetType = nullable.NewNullNullable[string]()
+			tt := e.TargetType
+			ae.TargetType = &tt
 		}
 		if e.TargetID != nil {
 			t := *e.TargetID
-			ae.TargetId = nullable.NewNullableWithValue(t)
-		} else {
-			ae.TargetId = nullable.NewNullNullable[openapi_types.UUID]()
+			ae.TargetId = &t
 		}
 		if e.Meta != nil {
 			m := e.Meta
@@ -325,13 +340,11 @@ func (h *Handler) ListAdminAuditLog(ctx context.Context, req apigen.ListAdminAud
 		}
 		out = append(out, ae)
 	}
-	var next nullable.Nullable[string]
+	var next *string
 	if len(items) == limit && len(items) > 0 {
 		last := items[len(items)-1]
 		c, _ := httpx.EncodeCursor(map[string]any{"createdAt": last.CreatedAt.UTC(), "id": last.ID})
-		next = nullable.NewNullableWithValue(c)
-	} else {
-		next = nullable.NewNullNullable[string]()
+		next = &c
 	}
 	return apigen.ListAdminAuditLog200JSONResponse(apigen.AuditEntryPage{Items: out, NextCursor: next}), nil
 }

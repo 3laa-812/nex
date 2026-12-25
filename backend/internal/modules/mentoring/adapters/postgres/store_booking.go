@@ -136,7 +136,13 @@ func (s *Store) ListBookingsForUser(ctx context.Context, userID uuid.UUID, state
 
 // UpdateBookingState transitions a booking if current state matches fromState.
 func (s *Store) UpdateBookingState(ctx context.Context, id uuid.UUID, from, to domain.BookingState, cancelledBy *uuid.UUID) (bool, error) {
-	n, err := s.q.UpdateBookingState(ctx, mentoringdb.UpdateBookingStateParams{
+	return s.UpdateBookingStateTx(ctx, nil, id, from, to, cancelledBy)
+}
+
+// UpdateBookingStateTx is UpdateBookingState inside the caller's transaction,
+// so the state change and its outbox event commit together.
+func (s *Store) UpdateBookingStateTx(ctx context.Context, tx db.Tx, id uuid.UUID, from, to domain.BookingState, cancelledBy *uuid.UUID) (bool, error) {
+	n, err := s.q.WithTx(tx).UpdateBookingState(ctx, mentoringdb.UpdateBookingStateParams{
 		ID:          id,
 		State:       string(to),
 		FromState:   string(from),
@@ -173,7 +179,12 @@ func (s *Store) LockMentor(ctx context.Context, tx db.Tx, mentorID uuid.UUID) er
 
 // SetMeetingURL stores a meeting URL on a booking.
 func (s *Store) SetMeetingURL(ctx context.Context, id uuid.UUID, url string) error {
-	return s.q.SetMeetingURL(ctx, mentoringdb.SetMeetingURLParams{ID: id, Url: &url})
+	return s.SetMeetingURLTx(ctx, nil, id, url)
+}
+
+// SetMeetingURLTx stores a meeting URL inside the caller's transaction.
+func (s *Store) SetMeetingURLTx(ctx context.Context, tx db.Tx, id uuid.UUID, url string) error {
+	return s.q.WithTx(tx).SetMeetingURL(ctx, mentoringdb.SetMeetingURLParams{ID: id, Url: &url})
 }
 
 // SweepNoShow marks confirmed bookings past cutoff as no-show.

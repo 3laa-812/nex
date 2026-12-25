@@ -61,3 +61,29 @@ For each endpoint, inspect:
 9. observability and audit.
 
 Do not close a gap based on a migration or OpenAPI declaration alone.
+
+
+## 5. Phase 0 revalidation (2026-12-25)
+
+The section 2 table was written before M2–M13 completed. Current backend status from the
+Phase 0 audit (`docs/release/MVP-PHASE-0-BACKEND-AUDIT.md`):
+
+| Area | Revalidated backend status | Remaining action |
+|---|---|---|
+| Identity provider | Resolved: Google RS256 verifier against Google JWKS; Noop only when `NEX_GOOGLE_CLIENT_ID` is empty (local); production requires it. | Set staging/production Google OAuth credentials; verify token audience/issuer/rotation in staging. |
+| Advisor | Resolved: rules-based catalog-aware `AdvisorRecommendations` with profile/signal fill and tests. | Verify recommendation acceptance in Phase 4/10. |
+| Mentor discovery | Resolved in backend: search module + index consumers; `/v1/mentors` uses search-backed discovery. | Search uses raw pgx SQL, no sqlc block/queries; add search integration tests. |
+| Meeting link | Resolved: Jitsi-compatible HTTPS link provider and validated mentor update endpoint (`PUT /v1/bookings/{id}/meeting-link`). | Verify external provider/domain in staging. |
+| Frontend auth / route security / dashboards | Not revalidated in this backend-only Phase 0 pass. | Frontend phase remains separate. |
+| Admin mission management | Resolved by MVP scope decision 7: missions/simulations are seeded, no admin mission CRUD required for MVP. | Keep seeded data path guarded in production. |
+| Notifications | Backend exists: 7 notify endpoints, inbox consumer, sync/preferences/devices, delivery worker and WS/Web Push/SMTP channels. | Require VAPID in production; fix `action_item.created` producer or remove subscription; add notify unit tests. |
+| Reflection save | Resolved: `POST /v1/simulation-runs/{id}/reflection` in OpenAPI and handler. | Verify in E2E J-boundary. |
+| Career-fit semantics | Backend endpoint and rules implementation exist. | Confirm formula/provenance documentation in Phase 4. |
+| Rooms realtime | Backend gateway/tickets/Redis pub/sub exist; gateway integration test is tagged and was not run (Docker unavailable). | Run integration/gateway tests in an environment with Docker/services; production needs Redis. |
+
+Phase 0 also found: missing event schema files for `booking.confirmed`, `booking.cancelled`,
+`review.assigned`, `review.unassigned`, `mission.published`; `user.purge` has no module erase
+consumers; `search` is outside sqlc drift checks; per-action rate limits are not mounted;
+production config does not require S3/VAPID/ClamAV/Redis; JWT key rotation is missing;
+identity email templates are English-only; 33 integration test files were not run (Docker
+unavailable). See the audit document for the full list.

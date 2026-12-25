@@ -18,6 +18,8 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/riverqueue/river"
 
+	adminjobs "github.com/3laa-812/nex/backend/internal/modules/admin/adapters/jobs"
+	adminpg "github.com/3laa-812/nex/backend/internal/modules/admin/adapters/postgres"
 	catalogjobs "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/jobs"
 	catalogpg "github.com/3laa-812/nex/backend/internal/modules/catalog/adapters/postgres"
 	catalogapp "github.com/3laa-812/nex/backend/internal/modules/catalog/app"
@@ -25,6 +27,7 @@ import (
 	evidencejobs "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/jobs"
 	evidencepg "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/postgres"
 	evidenceapp "github.com/3laa-812/nex/backend/internal/modules/evidence/app"
+	identityjobs "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/jobs"
 	identitypg "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/postgres"
 	identityapp "github.com/3laa-812/nex/backend/internal/modules/identity/app"
 	learningjobs "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/jobs"
@@ -200,6 +203,7 @@ func run() error {
 	})
 
 	idStore := identitypg.New()
+	adminStore := adminpg.New()
 	searchStore := searchpg.New(pool)
 	searchSvc := searchapp.New(searchStore)
 	searchMentorSrc := workerSearchMentorSource{runner: runner, store: idStore}
@@ -208,6 +212,34 @@ func run() error {
 	// Notify: inbox consumer and best-effort delivery channels.
 	notifyStore := notifypg.New(pool)
 	idDirectory := identityapp.NewDirectory(runner, idStore.Users, idStore.Roles, idStore.Profiles)
+	idSvc, err := identityapp.New(identityapp.Deps{
+		Tx:          runner,
+		Users:       idStore.Users,
+		Roles:       idStore.Roles,
+		Tokens:      idStore.Tokens,
+		Profiles:    idStore.Profiles,
+		Apps:        idStore.Applications,
+		Credentials: idStore.Credentials,
+		Events:      identitypg.NewEventAppender(),
+		Signer:      workerIdentitySigner{},
+		Provider:    workerIdentityProvider{},
+		Audit:       identitypg.NewAuditor(),
+		Clock:       clock.System{},
+		IDs:         ids.V7{},
+		Config:      identityapp.Config{AppURL: cfg.AppURL},
+		Log:         log.With("module", "identity"),
+	})
+	if err != nil {
+		return fmt.Errorf("worker: identity service: %w", err)
+	}
+	idSvc.SetExportStore(idStore.Exports)
+	idSvc.SetExports([]identityapp.ExportProvider{
+		workerLearningExportProvider{store: learningStore},
+		workerEvidenceExportProvider{store: evidenceStore},
+		workerMentoringExportProvider{store: mentoringStore},
+		workerSimExportProvider{store: simStore},
+		workerNotifyExportProvider{store: notifyStore},
+	})
 	notifySvc := notifyapp.New(notifyapp.Deps{
 		Tx: txRunnerOrDefault(runner), Store: notifyStore,
 		Directory: workerNotifyDirectory{dir: idDirectory},
@@ -239,6 +271,8 @@ func run() error {
 		river.AddWorker(w, learningjobs.NewStreakRolloverWorker(learningSvc, log.With("job", learningjobs.StreakRolloverKind)))
 		river.AddWorker(w, evidencejobs.NewConfidenceRebuildWorker(evidenceSvc))
 		river.AddWorker(w, evidencejobs.NewConfidenceDecayWorker(evidenceStore, evidenceSvc.RecomputeConfidence, runner, log.With("job", evidencejobs.ConfidenceDecayKind)))
+		river.AddWorker(w, identityjobs.NewPurgeWorker(runner, idStore.Users, identitypg.NewEventAppender(), log.With("job", identityjobs.PurgeKind)))
+		river.AddWorker(w, identityjobs.NewExportWorker(idSvc))
 		river.AddWorker(w, verifyjobs.NewSweepWorker(verifySvc, log.With("job", verifyjobs.SweepKind)))
 		river.AddWorker(w, verifyjobs.NewCapacityRolloverWorker(verifySvc, log.With("job", verifyjobs.CapacityRolloverKind)))
 		river.AddWorker(w, mentoringjobs.NewFlipExpiredHoldsWorker(mentoringJobs, log.With("job", mentoringjobs.FlipExpiredHoldsKind)))
@@ -360,6 +394,30 @@ func run() error {
 		return fmt.Errorf("worker: verify assignment consumer: %w", err)
 	}
 
+	// Each module erases its own data from user.purge. The handlers run in the
+	// same transaction that marks the event processed and are idempotent.
+	purgeSubscribers := []struct {
+		name string
+		err  error
+	}{
+		{"catalog", catalogjobs.SubscribePurge(registry, catalogStore)},
+		{"learning", learningjobs.SubscribePurge(registry, learningStore)},
+		{"sim", simjobs.SubscribePurge(registry, simStore)},
+		{"mission", missionjobs.SubscribePurge(registry, missionStore)},
+		{"verify", verifyjobs.SubscribePurge(registry, verifyStore)},
+		{"evidence", evidencejobs.SubscribePurge(registry, evidenceStore)},
+		{"mentoring", mentoringjobs.SubscribePurge(registry, mentoringStore)},
+		{"rooms", roomsjobs.SubscribePurge(registry, roomsStore)},
+		{"notify", notifyjobs.SubscribePurge(registry, notifyStore)},
+		{"search", searchjobs.SubscribePurge(registry)},
+		{"admin", adminjobs.SubscribePurge(registry, adminStore)},
+	}
+	for _, sub := range purgeSubscribers {
+		if sub.err != nil {
+			return fmt.Errorf("worker: %s purge consumer: %w", sub.name, sub.err)
+		}
+	}
+
 	if err := jobs.AddPeriodic(client, periodicJobs(store != nil)); err != nil {
 		return err
 	}
@@ -429,6 +487,11 @@ func periodicJobs(withMedia bool) []*river.PeriodicJob {
 		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
 			return evidencejobs.ConfidenceDecayArgs{}, bulk()
 		}, &river.PeriodicJobOpts{ID: evidencejobs.ConfidenceDecayKind}),
+		// identity.purge.accounts emits user.purge for deleted accounts past the
+		// 30-day grace period so each module erases its data.
+		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return identityjobs.PurgeArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: identityjobs.PurgeKind}),
 		// verify.assign.sweep retries unassigned submissions and expires
 		// overdue assignments every 5 minutes.
 		river.NewPeriodicJob(river.PeriodicInterval(5*time.Minute), func() (river.JobArgs, *river.InsertOpts) {

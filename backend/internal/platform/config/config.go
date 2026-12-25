@@ -34,8 +34,13 @@ type Config struct {
 	// Google sign-in. When empty, Google exchange is disabled (Noop provider).
 	GoogleClientID string `env:"NEX_GOOGLE_CLIENT_ID"`
 
-	// Auth (backend design §16, ADR-0007). Production must set the key file;
-	// local development falls back to an ephemeral key.
+	// Meeting links (mentoring). Any Jitsi-compatible public HTTPS base URL.
+	// The default is the public Jitsi Meet server; set NEX_MEETING_BASE_URL to
+	// a self-hosted instance in production.
+	MeetingBaseURL string `env:"NEX_MEETING_BASE_URL" envDefault:"https://meet.jit.si"`
+
+	// Auth (backend design §16, ADR-0007). Staging and production must set the
+	// key file; local development falls back to an ephemeral key.
 	AuthPrivateKeyFile string        `env:"NEX_AUTH_PRIVATE_KEY_FILE"`
 	AuthKID            string        `env:"NEX_AUTH_KID" envDefault:"local-1"`
 	AuthIssuer         string        `env:"NEX_AUTH_ISSUER" envDefault:"nex"`
@@ -47,6 +52,9 @@ type Config struct {
 	RateLimitEnabled  bool          `env:"NEX_RATE_LIMIT_ENABLED" envDefault:"true"`
 	RateLimitIPLimit  int           `env:"NEX_RATE_LIMIT_IP" envDefault:"600"`
 	RateLimitIPWindow time.Duration `env:"NEX_RATE_LIMIT_IP_WINDOW" envDefault:"1m"`
+	// Strict limits for unauthenticated auth routes (exchange/refresh).
+	RateLimitAuthLimit  int           `env:"NEX_RATE_LIMIT_AUTH" envDefault:"20"`
+	RateLimitAuthWindow time.Duration `env:"NEX_RATE_LIMIT_AUTH_WINDOW" envDefault:"1m"`
 
 	// Outbox relay (worker). Batch 500 and poll 500 ms are the documented
 	// defaults; several relays may run at once.
@@ -115,8 +123,19 @@ func (c Config) validate() error {
 	if c.QueueCritical < 1 || c.QueueDefault < 1 || c.QueueBulk < 1 {
 		return errors.New("config: every NEX_WORKER_QUEUE_* value must be at least 1")
 	}
-	if c.IsProduction() && c.AuthPrivateKeyFile == "" {
-		return errors.New("config: NEX_AUTH_PRIVATE_KEY_FILE is required in production")
+	if c.IsDeployed() && c.AuthPrivateKeyFile == "" {
+		return errors.New("config: NEX_AUTH_PRIVATE_KEY_FILE is required in staging and production")
+	}
+	if c.IsDeployed() && c.GoogleClientID == "" {
+		return errors.New("config: NEX_GOOGLE_CLIENT_ID is required in staging and production")
+	}
+	if c.IsDeployed() && (c.NotifySMTPAddr == "" || c.NotifySMTPFrom == "") {
+		return errors.New("config: NEX_SMTP_ADDR and NEX_SMTP_FROM are required in staging and production (email verification)")
+	}
+	if c.NotifySMTPAddr != "" {
+		if _, _, err := net.SplitHostPort(c.NotifySMTPAddr); err != nil {
+			return errors.New("config: NEX_SMTP_ADDR must be host:port")
+		}
 	}
 	if c.AuthKID == "" || c.AuthIssuer == "" {
 		return errors.New("config: NEX_AUTH_KID and NEX_AUTH_ISSUER are required")
@@ -126,6 +145,9 @@ func (c Config) validate() error {
 	}
 	if c.RateLimitIPLimit < 1 || c.RateLimitIPWindow <= 0 {
 		return errors.New("config: NEX_RATE_LIMIT_IP and NEX_RATE_LIMIT_IP_WINDOW must be positive")
+	}
+	if c.RateLimitAuthLimit < 1 || c.RateLimitAuthWindow <= 0 {
+		return errors.New("config: NEX_RATE_LIMIT_AUTH and NEX_RATE_LIMIT_AUTH_WINDOW must be positive")
 	}
 	if c.S3Endpoint != "" {
 		if c.S3Bucket == "" || c.S3AccessKey == "" || c.S3SecretKey == "" {
@@ -148,3 +170,8 @@ func (c Config) validate() error {
 
 // IsProduction reports whether the process runs in production.
 func (c Config) IsProduction() bool { return c.Env == "production" }
+
+// IsDeployed reports whether the process runs in staging or production.
+// Deployed environments fail fast on persistent auth keys, Google sign-in and
+// SMTP; local and test may leave them unset.
+func (c Config) IsDeployed() bool { return c.Env == "staging" || c.Env == "production" }

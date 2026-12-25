@@ -72,6 +72,12 @@ func (r *Reports) List(ctx context.Context, tx db.Tx, state *string, limit int, 
 	return out, nil
 }
 
+// CountByState counts reports in a state.
+func (r *Reports) CountByState(ctx context.Context, tx db.Tx, state string) (int, error) {
+	n, err := q(tx).CountReportsByState(ctx, state)
+	return int(n), err
+}
+
 // UpdateState implements the admin operation.
 func (r *Reports) UpdateState(ctx context.Context, tx db.Tx, id uuid.UUID, state domain.ReportState, handledBy *uuid.UUID, handledAt *time.Time) error {
 	var ha pgtype.Timestamptz

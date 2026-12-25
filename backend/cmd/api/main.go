@@ -32,6 +32,8 @@ import (
 	evidenceapp "github.com/3laa-812/nex/backend/internal/modules/evidence/app"
 	evidencedomain "github.com/3laa-812/nex/backend/internal/modules/evidence/domain"
 	identityhttp "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/http"
+	identitymailer "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/mailer"
+	identityjobs "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/jobs"
 	identitypg "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/postgres"
 	identityprovider "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/provider"
 	identityapp "github.com/3laa-812/nex/backend/internal/modules/identity/app"
@@ -41,6 +43,7 @@ import (
 	learningapp "github.com/3laa-812/nex/backend/internal/modules/learning/app"
 	learningdomain "github.com/3laa-812/nex/backend/internal/modules/learning/domain"
 	mentoringhttp "github.com/3laa-812/nex/backend/internal/modules/mentoring/adapters/http"
+	mentoringmeeting "github.com/3laa-812/nex/backend/internal/modules/mentoring/adapters/meeting"
 	mentoringpg "github.com/3laa-812/nex/backend/internal/modules/mentoring/adapters/postgres"
 	mentoringapp "github.com/3laa-812/nex/backend/internal/modules/mentoring/app"
 	mentoringdomain "github.com/3laa-812/nex/backend/internal/modules/mentoring/domain"
@@ -169,23 +172,45 @@ func run() error {
 
 	txRunner := db.NewRunner(pool)
 	store := identitypg.New()
+	idExportJobs, err := jobs.NewClient(pool, events.NewRegistry(), txRunner, log, jobs.Config{
+		Queues: map[string]int{jobs.QueueDefault: 1},
+	})
+	if err != nil {
+		log.Warn("identity: export job client unavailable", "err", err)
+		idExportJobs = nil
+	}
+	var identityMailer identityapp.Mailer
+	if cfg.NotifySMTPAddr != "" && cfg.NotifySMTPFrom != "" {
+		identityMailer = identitymailer.NewSMTP(cfg.NotifySMTPAddr, cfg.NotifySMTPFrom, cfg.NotifySMTPUsername, cfg.NotifySMTPPassword)
+	} else {
+		log.Warn("identity: NEX_SMTP_ADDR/NEX_SMTP_FROM empty, verification links are logged only")
+	}
 	idSvc, err := identityapp.New(identityapp.Deps{
-		Tx:        txRunner,
-		Users:     store.Users,
-		Roles:     store.Roles,
-		Tokens:    store.Tokens,
-		Profiles:  store.Profiles,
-		Apps:      store.Applications,
-		Events:    identitypg.NewEventAppender(),
-		Signer:    signer,
-		Provider:  newIdentityProvider(cfg),
-		Audit:     identitypg.NewAuditor(),
-		Flags:     flagResolver{manager: flagManager},
-		WSTickets: ticketAdapter{issuer: ticketIssuer},
-		Clock:     clock.System{},
-		IDs:       ids.V7{},
-		Config:    identityapp.Config{},
-		Log:       log,
+		Tx:          txRunner,
+		Users:       store.Users,
+		Roles:       store.Roles,
+		Tokens:      store.Tokens,
+		Profiles:    store.Profiles,
+		Apps:        store.Applications,
+		Credentials: store.Credentials,
+		Mailer:      identityMailer,
+		Events:      identitypg.NewEventAppender(),
+		Signer:      signer,
+		Provider:    newIdentityProvider(cfg),
+		Audit:       identitypg.NewAuditor(),
+		Flags:       flagResolver{manager: flagManager},
+		WSTickets:    ticketAdapter{issuer: ticketIssuer},
+		ExportStore:  store.Exports,
+		ExportEnqueuer: func() identityapp.ExportJobEnqueuer {
+			if idExportJobs == nil {
+				return nil
+			}
+			return identityExportEnqueuer{client: idExportJobs}
+		}(),
+		Clock:       clock.System{},
+		IDs:         ids.V7{},
+		Config:      identityapp.Config{AppURL: cfg.AppURL},
+		Log:         log,
 	})
 	if err != nil {
 		return fmt.Errorf("api: identity service: %w", err)
@@ -250,13 +275,18 @@ func run() error {
 
 	mentoringStore := mentoringpg.NewStore(pool)
 	mentoringMentors := mentoringMentorDirectory{svc: idSvc}
-	mentoringMeetings := mentoringMeetingProvider{}
+	mentoringMeetings, err := mentoringmeeting.New(cfg.MeetingBaseURL)
+	if err != nil {
+		return fmt.Errorf("meeting provider: %w", err)
+	}
 	searchStore := searchpg.New(pool)
 	searchSvc := searchapp.New(searchStore)
 	searchHandler := searchhttp.New(log.With("module", "search"), searchSvc)
 	mentoringDiscovery := searchMentoringDiscovery{svc: searchSvc}
 	mentoringTx := db.NewRunner(pool)
 	mentoringSvc := mentoringapp.NewService(mentoringStore, mentoringMentors, mentoringMeetings, mentoringDiscovery, mentoringTx)
+	mentoringSvc.SetEvents(mentoringpg.NewEventAppender())
+	mentoringSvc.SetAudit(mentoringpg.NewAuditor())
 	mentoringSvc.SetBriefSources(mentoringapp.BriefSources{
 		Learning: mentoringLearningBrief{svc: learningSvc},
 		Sim:      mentoringSimBrief{svc: simSvc},
@@ -291,8 +321,17 @@ func run() error {
 		FlagManager: flagManager,
 		Audit:       audit.NewAppender(),
 		AuditReader: adminAuditReader{},
-		Clock:       clock.System{},
-		IDs:         ids.V7{},
+		Analytics: adminAnalyticsAdapter{
+			tx:         txRunner,
+			users:      store.Users,
+			missions:   missionStore,
+			verifies:   verifypg.NewStore(pool),
+			mentorings: mentoringStore,
+			rooms:      roomsStore,
+			reports:    adminStore.Reports,
+		},
+		Clock: clock.System{},
+		IDs:   ids.V7{},
 	})
 	adminHandler := adminhttp.New(log, adminSvc)
 
@@ -333,7 +372,13 @@ func run() error {
 		IDs:        ids.V7{},
 	})
 	evidenceHandler := evidencehttp.New(log, evidenceSvc)
-
+	idSvc.SetExports([]identityapp.ExportProvider{
+		learningExportProvider{store: learningStore},
+		evidenceExportProvider{store: evidenceStore},
+		mentoringExportProvider{store: mentoringStore},
+		simExportProvider{store: simStore},
+		notifyExportProvider{store: notifyStore},
+	})
 	var mediaHandler *mediaplatform.Handler
 	var snapshotLinks verifyapp.SnapshotLinker
 	if cfg.S3Endpoint != "" {
@@ -422,6 +467,22 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 			Window: cfg.RateLimitIPWindow,
 		}
 		r.Use(httpx.SkipPaths(ratelimit.Middleware(limiter, ipPolicy, log), "/healthz", "/readyz", "/metrics"))
+		authPolicy := ratelimit.Policy{
+			Name:       "auth_ip",
+			Limit:      cfg.RateLimitAuthLimit,
+			Window:     cfg.RateLimitAuthWindow,
+			FailClosed: true,
+		}
+		authLimit := ratelimit.Middleware(limiter, authPolicy, log)
+		r.Use(func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasPrefix(r.URL.Path, "/v1/auth/") {
+					authLimit(next).ServeHTTP(w, r)
+					return
+				}
+				next.ServeHTTP(w, r)
+			})
+		})
 	}
 
 	// chi requires every middleware before the first route, so the auth gate
@@ -942,13 +1003,6 @@ func (d mentoringMentorDirectory) MentorProfile(ctx context.Context, userID uuid
 	return string(view.Profile.Status), view.Profile.MaxSessionsPerWeek, nil
 }
 
-// mentoringMeetingProvider is the local fake meeting link provider.
-type mentoringMeetingProvider struct{}
-
-func (mentoringMeetingProvider) CreateMeeting(_ context.Context, bookingID uuid.UUID) (string, error) {
-	return "https://meet.example.com/" + bookingID.String(), nil
-}
-
 // searchMentoringDiscovery bridges the search module to mentoring discovery.
 type searchMentoringDiscovery struct{ svc *searchapp.Service }
 
@@ -959,7 +1013,11 @@ func (a searchMentoringDiscovery) Search(ctx context.Context, query string, limi
 	}
 	out := make([]mentoringdomain.MentorCard, 0, len(docs))
 	for _, d := range docs {
-		card := mentoringdomain.MentorCard{ID: d.MentorID, Name: d.NameNorm, Topics: append([]string(nil), d.TopicsNorm)}
+		name := d.Name
+		if name == "" {
+			name = d.NameNorm
+		}
+		card := mentoringdomain.MentorCard{ID: d.MentorID, Name: name, Topics: strings.Fields(d.TopicsNorm)}
 		if d.HeadlineNorm != "" {
 			h := d.HeadlineNorm
 			card.Headline = &h
@@ -1126,6 +1184,76 @@ func (a adminIdentityAdapter) SuspendUser(ctx context.Context, userID uuid.UUID)
 	return a.svc.SuspendUser(ctx, userID)
 }
 
+// adminAnalyticsAdapter composes per-module metrics for admin analytics.
+type adminAnalyticsAdapter struct {
+	tx         db.TxRunner
+	users      *identitypg.Users
+	missions   *missionpg.Store
+	verifies   *verifypg.Store
+	mentorings *mentoringpg.Store
+	rooms      *roomspg.Store
+	reports    *adminpg.Reports
+}
+
+func (a adminAnalyticsAdapter) Analytics(ctx context.Context) (adminapp.Analytics, error) {
+	now := time.Now().UTC()
+	out := adminapp.Analytics{GeneratedAt: now}
+	err := a.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		var err error
+		if out.ActiveStudents, err = a.users.MetricActiveUsersByRole(ctx, tx, "student"); err != nil {
+			return err
+		}
+		if out.ActiveMentors, err = a.users.MetricActiveUsersByRole(ctx, tx, "mentor"); err != nil {
+			return err
+		}
+		if out.PendingMentorApplications, err = a.users.MetricApplicationsByState(ctx, tx, "submitted"); err != nil {
+			return err
+		}
+		if out.MissionEnrollments, err = a.missions.MetricEnrollments(ctx, tx); err != nil {
+			return err
+		}
+		if out.MissionCompletions, err = a.missions.MetricEnrollmentsByState(ctx, tx, "completed"); err != nil {
+			return err
+		}
+		if out.SubmissionsTotal, err = a.missions.MetricSubmissions(ctx, tx); err != nil {
+			return err
+		}
+		if out.SubmissionsVerified, err = a.missions.MetricSubmissionsByState(ctx, tx, "verified"); err != nil {
+			return err
+		}
+		if out.BookingsTotal, err = a.mentorings.MetricBookingsTotal(ctx, tx); err != nil {
+			return err
+		}
+		if out.BookingsCompleted, err = a.mentorings.MetricBookingsByState(ctx, tx, "completed"); err != nil {
+			return err
+		}
+		if out.BookingsCancelled, err = a.mentorings.MetricBookingsByState(ctx, tx, "cancelled"); err != nil {
+			return err
+		}
+		if out.VerificationPending, err = a.verifies.MetricAssignmentsByState(ctx, tx, "assigned"); err != nil {
+			return err
+		}
+		if out.ReviewsCompleted, err = a.verifies.MetricReviews(ctx, tx); err != nil {
+			return err
+		}
+		if out.AvgReviewHours, err = a.verifies.MetricAvgReviewHours(ctx, tx); err != nil {
+			return err
+		}
+		if out.OpenRooms, err = a.rooms.MetricRoomsByStatus(ctx, tx, "open"); err != nil {
+			return err
+		}
+		if out.MessagesLast24H, err = a.rooms.MetricMessagesSince(ctx, tx, now.Add(-24*time.Hour)); err != nil {
+			return err
+		}
+		out.OpenReports, err = a.reports.CountByState(ctx, tx, "open")
+		return err
+	})
+	if err != nil {
+		return adminapp.Analytics{}, err
+	}
+	return out, nil
+}
+
 // adminRoomAdapter adapts rooms to admin's RoomPort.
 type adminRoomAdapter struct{ svc *roomsapp.Service }
 
@@ -1283,7 +1411,10 @@ func isPublicPath(p string) bool {
 	switch p {
 	case "/healthz", "/readyz", "/metrics", "/v1/ping", "/.well-known/jwks.json":
 		return true
-	case "/v1/auth/exchange", "/v1/auth/refresh":
+	case "/v1/auth/exchange", "/v1/auth/refresh",
+		"/v1/auth/email/register", "/v1/auth/email/verify", "/v1/auth/email/login",
+		"/v1/auth/email/resend", "/v1/auth/password/forgot", "/v1/auth/password/reset",
+		"/v1/auth/account/restore":
 		return true
 	case "/v1/tracks", "/v1/skills", "/v1/job-roles", "/v1/roadmaps":
 		return true
@@ -1388,4 +1519,103 @@ func (r simSkillReader) SkillScores(ctx context.Context, userID uuid.UUID) (map[
 		out[st.SkillID] = float64(st.Level) + st.Confidence
 	}
 	return out, nil
+}
+
+// ---- account export providers ----
+
+type learningExportProvider struct{ store *learningpg.Store }
+
+func (learningExportProvider) Name() string { return "learning" }
+
+func (p learningExportProvider) Export(ctx context.Context, tx db.Tx, userID uuid.UUID) (any, error) {
+	progress, err := p.store.Progress.ListTopicProgressByUser(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"topicProgress": progress}, nil
+}
+
+type evidenceExportProvider struct{ store *evidencepg.Store }
+
+func (evidenceExportProvider) Name() string { return "evidence" }
+
+func (p evidenceExportProvider) Export(ctx context.Context, tx db.Tx, userID uuid.UUID) (any, error) {
+	items, err := p.store.ListEvidenceByStudent(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	confidence, err := p.store.ListStudentConfidence(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	settings, _ := p.store.GetProfileSettings(ctx, tx, userID)
+	_ = settings
+	return map[string]any{
+		"evidenceItems":      items,
+		"skillConfidence":    confidence,
+		"profileSettings":    settings,
+	}, nil
+}
+
+type mentoringExportProvider struct{ store *mentoringpg.Store }
+
+func (mentoringExportProvider) Name() string { return "mentoring" }
+
+func (p mentoringExportProvider) Export(ctx context.Context, tx db.Tx, userID uuid.UUID) (any, error) {
+	bookings, err := p.store.ListBookingsForUser(ctx, userID, "", time.Time{}, uuid.Nil, false, 100)
+	if err != nil {
+		return nil, err
+	}
+	items, err := p.store.ListActionItemsForUser(ctx, userID, "", 100)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"bookings": bookings, "actionItems": items}, nil
+}
+
+type simExportProvider struct{ store *simpg.Store }
+
+func (simExportProvider) Name() string { return "sim" }
+
+func (p simExportProvider) Export(ctx context.Context, tx db.Tx, userID uuid.UUID) (any, error) {
+	runs, err := p.store.ListReflectedRuns(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	fit, ok, err := p.store.GetCareerFit(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{"reflectedRuns": runs}
+	if ok {
+		out["careerFit"] = fit
+	}
+	return out, nil
+}
+
+type notifyExportProvider struct{ store *notifypg.Store }
+
+func (notifyExportProvider) Name() string { return "notify" }
+
+func (p notifyExportProvider) Export(ctx context.Context, tx db.Tx, userID uuid.UUID) (any, error) {
+	notifications, err := p.store.ListNotifications(ctx, tx, userID, 0, 100)
+	if err != nil {
+		return nil, err
+	}
+	devices, err := p.store.ListDevices(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	prefs, err := p.store.ListPreferences(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"notifications": notifications, "devices": devices, "preferences": prefs}, nil
+}
+
+// identityExportEnqueuer adapts the River client to the identity app port.
+type identityExportEnqueuer struct{ client *jobs.Client }
+
+func (e identityExportEnqueuer) EnqueueExport(ctx context.Context, tx db.Tx, exportID, userID uuid.UUID) error {
+	return identityjobs.EnqueueExport(ctx, e.client, tx, exportID, userID)
 }

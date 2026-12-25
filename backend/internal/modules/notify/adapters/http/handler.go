@@ -5,10 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"time"
 
 	"github.com/google/uuid"
-	"github.com/oapi-codegen/nullable"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	notifyapp "github.com/3laa-812/nex/backend/internal/modules/notify/app"
@@ -51,9 +49,8 @@ func toNotification(n domain.Notification) apigen.Notification {
 		Read: n.ReadAt != nil, CreatedAt: n.CreatedAt.UTC(),
 	}
 	if n.ReadAt != nil {
-		out.ReadAt = nullable.NewNullableWithValue(n.ReadAt.UTC())
-	} else {
-		out.ReadAt = nullable.NewNullNullable[time.Time]()
+		t := n.ReadAt.UTC()
+		out.ReadAt = &t
 	}
 	return out
 }
@@ -80,11 +77,7 @@ func (h *Handler) ListNotifications(ctx context.Context, req apigen.ListNotifica
 	for _, n := range page.Items {
 		out.Items = append(out.Items, toNotification(n))
 	}
-	if page.NextCursor != nil {
-		out.NextCursor = nullable.NewNullableWithValue(*page.NextCursor)
-	} else {
-		out.NextCursor = nullable.NewNullNullable[string]()
-	}
+	out.NextCursor = page.NextCursor
 	return apigen.ListNotifications200JSONResponse(out), nil
 }
 

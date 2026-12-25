@@ -61,6 +61,8 @@ type Flags interface {
 type Config struct {
 	// RefreshTTL overrides domain.RefreshTokenTTL when non-zero.
 	RefreshTTL time.Duration
+	// AppURL is the frontend base URL used in verification and reset links.
+	AppURL string
 }
 
 // Service holds the identity use cases. Every method is one use case and owns
@@ -72,6 +74,8 @@ type Service struct {
 	tokens    TokenRepository
 	profiles  ProfileRepository
 	apps      ApplicationRepository
+	creds     CredentialRepository
+	mailer    Mailer
 	events    EventAppender
 	signer    AccessTokenIssuer
 	provider  IdentityProvider
@@ -79,6 +83,9 @@ type Service struct {
 	flags     Flags
 	wsTickets WSTicketIssuer
 	notify    NotifyReader
+	exports   []ExportProvider
+	exportStore ExportStore
+	exportEnqueuer ExportJobEnqueuer
 	clock     Clock
 	ids       IDGenerator
 	cfg       Config
@@ -94,15 +101,25 @@ type Deps struct {
 	Tokens   TokenRepository
 	Profiles ProfileRepository
 	Apps     ApplicationRepository
-	Events   EventAppender
-	Signer   AccessTokenIssuer
-	Provider IdentityProvider
-	Audit    Auditor
-	Flags    Flags
+	// Credentials and Mailer are needed for email/password auth. They are
+	// optional so existing Google-only wiring and tests keep working.
+	Credentials CredentialRepository
+	Mailer      Mailer
+	Events      EventAppender
+	Signer      AccessTokenIssuer
+	Provider    IdentityProvider
+	Audit       Auditor
+	Flags       Flags
 	// WSTickets is optional: without it POST /v1/ws/ticket answers 503.
 	WSTickets WSTicketIssuer
 	// Notify is optional: without it bootstrap reports zero unread/cursor.
 	Notify NotifyReader
+	// Exports is optional: modules that supply personal data for account export.
+	Exports []ExportProvider
+	// ExportStore is optional: without it async exports are unavailable.
+	ExportStore ExportStore
+	// ExportEnqueuer is optional: without it exports generate synchronously.
+	ExportEnqueuer ExportJobEnqueuer
 	Clock  Clock
 	IDs    IDGenerator
 	Config Config
@@ -152,6 +169,8 @@ func New(d Deps) (*Service, error) {
 		tokens:    d.Tokens,
 		profiles:  d.Profiles,
 		apps:      d.Apps,
+		creds:     d.Credentials,
+		mailer:    d.Mailer,
 		events:    d.Events,
 		signer:    d.Signer,
 		provider:  d.Provider,
@@ -159,6 +178,9 @@ func New(d Deps) (*Service, error) {
 		flags:     d.Flags,
 		wsTickets: d.WSTickets,
 		notify:    d.Notify,
+		exports:   d.Exports,
+		exportStore: d.ExportStore,
+		exportEnqueuer: d.ExportEnqueuer,
 		clock:     d.Clock,
 		ids:       d.IDs,
 		cfg:       d.Config,
@@ -168,6 +190,15 @@ func New(d Deps) (*Service, error) {
 
 // SetNotify wires the notify reader after construction to avoid a cycle.
 func (s *Service) SetNotify(n NotifyReader) { s.notify = n }
+
+// SetExports wires module export providers after construction to avoid cycles.
+func (s *Service) SetExports(providers []ExportProvider) { s.exports = providers }
+
+// SetExportStore wires async export storage after construction.
+func (s *Service) SetExportStore(store ExportStore) { s.exportStore = store }
+
+// SetExportEnqueuer wires async export scheduling after construction.
+func (s *Service) SetExportEnqueuer(enqueuer ExportJobEnqueuer) { s.exportEnqueuer = enqueuer }
 
 // noopAuditor is used until the audit log table lands (M1-T7).
 type noopAuditor struct{}

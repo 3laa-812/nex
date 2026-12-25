@@ -276,6 +276,9 @@ func TestGetSkillStateComputesLevel(t *testing.T) {
 	if len(states) != 1 || states[0].SkillID != skillID || states[0].Level != 4 {
 		t.Fatalf("unexpected states: %+v", states)
 	}
+	if states[0].Confidence != 1.0 || states[0].Source != domain.SkillSourceRoadmap {
+		t.Fatalf("unexpected confidence/source: %+v", states[0])
+	}
 }
 
 func TestGetGapReportUnknownRoleIsNotFound(t *testing.T) {

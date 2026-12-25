@@ -26,10 +26,12 @@ type Repository interface {
 	GetBooking(ctx context.Context, id uuid.UUID) (domain.Booking, error)
 	ListBookingsForUser(ctx context.Context, userID uuid.UUID, state string, cursorTime time.Time, cursorID uuid.UUID, cursorSet bool, limit int) ([]domain.Booking, error)
 	UpdateBookingState(ctx context.Context, id uuid.UUID, from, to domain.BookingState, cancelledBy *uuid.UUID) (bool, error)
+	UpdateBookingStateTx(ctx context.Context, tx db.Tx, id uuid.UUID, from, to domain.BookingState, cancelledBy *uuid.UUID) (bool, error)
 	FlipExpiredHolds(ctx context.Context, tx db.Tx) error
 	CountMentorBookingsInWeek(ctx context.Context, tx db.Tx, mentorID uuid.UUID, weekStart, weekEnd time.Time) (int, error)
 	LockMentor(ctx context.Context, tx db.Tx, mentorID uuid.UUID) error
 	SetMeetingURL(ctx context.Context, id uuid.UUID, url string) error
+	SetMeetingURLTx(ctx context.Context, tx db.Tx, id uuid.UUID, url string) error
 	SweepNoShow(ctx context.Context, cutoff time.Time) error
 	SetBookingBrief(ctx context.Context, id uuid.UUID, brief []byte) error
 	GetBookingBrief(ctx context.Context, id uuid.UUID) ([]byte, error)
@@ -39,6 +41,7 @@ type Repository interface {
 	UpsertSessionNotes(ctx context.Context, bookingID uuid.UUID, mentorSummary, studentNotes *string, expectedVersion int) (int, error)
 	ListActionItems(ctx context.Context, bookingID uuid.UUID) ([]domain.ActionItem, error)
 	CreateActionItem(ctx context.Context, bookingID, studentID, mentorID uuid.UUID, title string, dueAt *time.Time, topicID *uuid.UUID) (uuid.UUID, error)
+	CreateActionItemTx(ctx context.Context, tx db.Tx, bookingID, studentID, mentorID uuid.UUID, title string, dueAt *time.Time, topicID *uuid.UUID) (uuid.UUID, error)
 	UpdateActionItem(ctx context.Context, id, callerID uuid.UUID, state domain.ActionItemState) (bool, error)
 	GetActionItem(ctx context.Context, id uuid.UUID) (domain.ActionItem, error)
 	ListFeedback(ctx context.Context, bookingID uuid.UUID) ([]domain.Feedback, error)
@@ -53,6 +56,20 @@ type MentorDirectory interface {
 // MeetingProvider creates a meeting link for a booking.
 type MeetingProvider interface {
 	CreateMeeting(ctx context.Context, bookingID uuid.UUID) (string, error)
+}
+
+// AuditEntry is one audited booking lifecycle action.
+type AuditEntry struct {
+	ActorID    uuid.UUID
+	Action     string
+	TargetType string
+	TargetID   uuid.UUID
+	Meta       map[string]any
+}
+
+// Auditor records audited actions inside the caller's transaction.
+type Auditor interface {
+	Record(ctx context.Context, tx db.Tx, e AuditEntry) error
 }
 
 // MentorDiscovery searches mentors (stub until M12).
@@ -90,6 +107,8 @@ type Service struct {
 	mentors   MentorDirectory
 	meetings  MeetingProvider
 	discovery MentorDiscovery
+	events    EventAppender
+	audit     Auditor
 	brief     BriefSources
 	tx        db.TxRunner
 	cache     map[cacheKey]cacheEntry
@@ -109,11 +128,39 @@ type cacheEntry struct {
 
 // NewService creates a Service.
 func NewService(repo Repository, mentors MentorDirectory, meetings MeetingProvider, discovery MentorDiscovery, tx db.TxRunner) *Service {
-	return &Service{repo: repo, mentors: mentors, meetings: meetings, discovery: discovery, tx: tx, cache: make(map[cacheKey]cacheEntry)}
+	return &Service{repo: repo, mentors: mentors, meetings: meetings, discovery: discovery, tx: tx, audit: noopAuditor{}, cache: make(map[cacheKey]cacheEntry)}
 }
 
 // SetBriefSources wires the cross-module ports used to build the brief.
 func (s *Service) SetBriefSources(src BriefSources) { s.brief = src }
+
+// SetEvents wires the outbox appender used for booking notifications.
+func (s *Service) SetEvents(e EventAppender) { s.events = e }
+
+// SetAudit wires the audit appender used for booking lifecycle records.
+func (s *Service) SetAudit(a Auditor) {
+	if a != nil {
+		s.audit = a
+	}
+}
+
+type noopAuditor struct{}
+
+func (noopAuditor) Record(context.Context, db.Tx, AuditEntry) error { return nil }
+
+func (s *Service) auditRecord(ctx context.Context, tx db.Tx, e AuditEntry) error {
+	if s.audit == nil {
+		return nil
+	}
+	return s.audit.Record(ctx, tx, e)
+}
+
+func (s *Service) appendEvent(ctx context.Context, tx db.Tx, e Event) error {
+	if s.events == nil {
+		return nil
+	}
+	return s.events.Append(ctx, tx, e)
+}
 
 // GetAvailability returns free slots for a mentor.
 func (s *Service) GetAvailability(ctx context.Context, mentorID uuid.UUID, from, to time.Time) ([]domain.Slot, error) {
@@ -142,6 +189,9 @@ func (s *Service) GetAvailability(ctx context.Context, mentorID uuid.UUID, from,
 
 // PutAvailability replaces a mentor's rules and time off.
 func (s *Service) PutAvailability(ctx context.Context, mentorID uuid.UUID, rules []domain.AvailabilityRule, offs []domain.TimeOff) error {
+	if err := domain.ValidateAvailability(rules, offs); err != nil {
+		return err
+	}
 	if err := s.repo.PutAvailability(ctx, mentorID, rules, offs); err != nil {
 		return err
 	}
@@ -179,18 +229,19 @@ func (s *Service) CreateBooking(ctx context.Context, studentID uuid.UUID, mentor
 	end := start.Add(time.Duration(minutes) * time.Minute)
 
 	// mentor approved + cap
+	if s.mentors == nil {
+		return domain.Booking{}, apperr.Wrap(apperr.KindUnavailable, "mentor_directory_unavailable", "Mentor directory is not configured.", nil)
+	}
 	capN := 5
-	if s.mentors != nil {
-		st, c, err := s.mentors.MentorProfile(ctx, mentorID)
-		if err != nil {
-			return domain.Booking{}, err
-		}
-		if st != "approved" {
-			return domain.Booking{}, domain.ErrNotApprovedMentor
-		}
-		if c > 0 {
-			capN = c
-		}
+	st, c, err := s.mentors.MentorProfile(ctx, mentorID)
+	if err != nil {
+		return domain.Booking{}, err
+	}
+	if st != "approved" {
+		return domain.Booking{}, domain.ErrNotApprovedMentor
+	}
+	if c > 0 {
+		capN = c
 	}
 
 	// fits availability
@@ -244,11 +295,45 @@ func (s *Service) CreateBooking(ctx context.Context, studentID uuid.UUID, mentor
 	if err != nil {
 		return domain.Booking{}, err
 	}
-	if s.meetings != nil {
-		if url, err := s.meetings.CreateMeeting(ctx, newID); err == nil && url != "" {
-			_ = s.repo.SetMeetingURL(ctx, newID, url)
-			b.MeetingURL = &url
+	if s.meetings == nil {
+		_ = s.cancelUnlinkedBooking(ctx, newID)
+		return domain.Booking{}, domain.ErrMeetingUnavailable
+	}
+	url, meetErr := s.meetings.CreateMeeting(ctx, newID)
+	if meetErr != nil || domain.ValidateMeetingURL(url) != nil {
+		_ = s.cancelUnlinkedBooking(ctx, newID)
+		return domain.Booking{}, domain.ErrMeetingUnavailable
+	}
+	// Store the link, append the notification event and record the audit row
+	// together. The notify consumer dedupes on bookingId, so a retry cannot
+	// create a second inbox row.
+	if err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		if err := s.repo.SetMeetingURLTx(ctx, tx, newID, url); err != nil {
+			return err
 		}
+		b.MeetingURL = &url
+		if s.events != nil {
+			eb := b
+			if err := s.appendEvent(ctx, tx, newBookingEvent(EventBookingConfirmed, eb, time.Now().UTC(), nil)); err != nil {
+				return err
+			}
+		}
+		return s.auditRecord(ctx, tx, AuditEntry{
+			ActorID:    studentID,
+			Action:     "mentoring.booking.confirm",
+			TargetType: "booking",
+			TargetID:   newID,
+			Meta: map[string]any{
+				"mentorId":  mentorID.String(),
+				"studentId": studentID.String(),
+				"start":     start.UTC().Format(time.RFC3339),
+				"end":       end.UTC().Format(time.RFC3339),
+				"kind":      kind,
+			},
+		})
+	}); err != nil {
+		_ = s.cancelUnlinkedBooking(ctx, newID)
+		return domain.Booking{}, err
 	}
 	if br, berr := s.buildBrief(ctx, b); berr == nil {
 		if raw, merr := json.Marshal(br); merr == nil {
@@ -256,6 +341,22 @@ func (s *Service) CreateBooking(ctx context.Context, studentID uuid.UUID, mentor
 		}
 	}
 	return b, nil
+}
+
+// cancelUnlinkedBooking withdraws a booking that has no valid meeting link.
+func (s *Service) cancelUnlinkedBooking(ctx context.Context, id uuid.UUID) error {
+	return s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		ok, err := s.repo.UpdateBookingStateTx(ctx, tx, id, domain.BookingConfirmed, domain.BookingCancelled, nil)
+		if err != nil || !ok {
+			return err
+		}
+		return s.auditRecord(ctx, tx, AuditEntry{
+			Action:     "mentoring.booking.cancel",
+			TargetType: "booking",
+			TargetID:   id,
+			Meta:       map[string]any{"reason": "meeting_unavailable"},
+		})
+	})
 }
 
 // SweepNoShow marks confirmed bookings past cutoff as no-show.
@@ -461,12 +562,33 @@ func (s *Service) CancelBooking(ctx context.Context, callerID, bookingID uuid.UU
 		return domain.Booking{}, domain.ErrInvalidTransition
 	}
 	cb := callerID
-	ok, err := s.repo.UpdateBookingState(ctx, bookingID, b.State, domain.BookingCancelled, &cb)
+	err = s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		ok, err := s.repo.UpdateBookingStateTx(ctx, tx, bookingID, b.State, domain.BookingCancelled, &cb)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.ErrInvalidTransition
+		}
+		b.State = domain.BookingCancelled
+		b.Version++
+		b.CancelledBy = &cb
+		if err := s.appendEvent(ctx, tx, newBookingEvent(EventBookingCancelled, b, time.Now().UTC(), &cb)); err != nil {
+			return err
+		}
+		return s.auditRecord(ctx, tx, AuditEntry{
+			ActorID:    callerID,
+			Action:     "mentoring.booking.cancel",
+			TargetType: "booking",
+			TargetID:   bookingID,
+			Meta: map[string]any{
+				"mentorId":  b.MentorID.String(),
+				"studentId": b.StudentID.String(),
+			},
+		})
+	})
 	if err != nil {
 		return domain.Booking{}, err
-	}
-	if !ok {
-		return domain.Booking{}, domain.ErrInvalidTransition
 	}
 	return s.repo.GetBooking(ctx, bookingID)
 }
@@ -486,12 +608,32 @@ func (s *Service) CompleteBooking(ctx context.Context, callerID, bookingID uuid.
 	if !domain.CanTransition(b.State, domain.BookingCompleted) {
 		return domain.Booking{}, domain.ErrInvalidTransition
 	}
-	ok, err := s.repo.UpdateBookingState(ctx, bookingID, b.State, domain.BookingCompleted, nil)
+	err = s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		ok, err := s.repo.UpdateBookingStateTx(ctx, tx, bookingID, b.State, domain.BookingCompleted, nil)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.ErrInvalidTransition
+		}
+		b.State = domain.BookingCompleted
+		b.Version++
+		if err := s.appendEvent(ctx, tx, newBookingLifecycleEvent(EventBookingCompleted, b, time.Now().UTC())); err != nil {
+			return err
+		}
+		return s.auditRecord(ctx, tx, AuditEntry{
+			ActorID:    callerID,
+			Action:     "mentoring.booking.complete",
+			TargetType: "booking",
+			TargetID:   bookingID,
+			Meta: map[string]any{
+				"mentorId":  b.MentorID.String(),
+				"studentId": b.StudentID.String(),
+			},
+		})
+	})
 	if err != nil {
 		return domain.Booking{}, err
-	}
-	if !ok {
-		return domain.Booking{}, domain.ErrInvalidTransition
 	}
 	return s.repo.GetBooking(ctx, bookingID)
 }
@@ -511,14 +653,72 @@ func (s *Service) NoShowBooking(ctx context.Context, callerID, bookingID uuid.UU
 	if !domain.CanTransition(b.State, domain.BookingNoShow) {
 		return domain.Booking{}, domain.ErrInvalidTransition
 	}
-	ok, err := s.repo.UpdateBookingState(ctx, bookingID, b.State, domain.BookingNoShow, nil)
+	err = s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		ok, err := s.repo.UpdateBookingStateTx(ctx, tx, bookingID, b.State, domain.BookingNoShow, nil)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.ErrInvalidTransition
+		}
+		b.State = domain.BookingNoShow
+		b.Version++
+		if err := s.appendEvent(ctx, tx, newBookingLifecycleEvent(EventBookingNoShow, b, time.Now().UTC())); err != nil {
+			return err
+		}
+		return s.auditRecord(ctx, tx, AuditEntry{
+			ActorID:    callerID,
+			Action:     "mentoring.booking.no_show",
+			TargetType: "booking",
+			TargetID:   bookingID,
+			Meta: map[string]any{
+				"mentorId":  b.MentorID.String(),
+				"studentId": b.StudentID.String(),
+			},
+		})
+	})
 	if err != nil {
 		return domain.Booking{}, err
 	}
-	if !ok {
+	return s.repo.GetBooking(ctx, bookingID)
+}
+
+// UpdateMeetingLink lets the mentor replace the generated meeting link with an
+// external one (for example a Google Meet link). The URL must be public HTTPS.
+func (s *Service) UpdateMeetingLink(ctx context.Context, callerID, bookingID uuid.UUID, rawURL string) (domain.Booking, error) {
+	if err := domain.ValidateMeetingURL(rawURL); err != nil {
+		return domain.Booking{}, apperr.Wrap(apperr.KindValidation, "invalid_meeting_url", "Enter a valid public HTTPS meeting link.", err)
+	}
+	b, err := s.repo.GetBooking(ctx, bookingID)
+	if err != nil {
+		return domain.Booking{}, err
+	}
+	if b.MentorID != callerID {
+		return domain.Booking{}, domain.ErrNotParticipant
+	}
+	if domain.IsTerminal(b.State) {
 		return domain.Booking{}, domain.ErrInvalidTransition
 	}
-	return s.repo.GetBooking(ctx, bookingID)
+	url := strings.TrimSpace(rawURL)
+	if err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		if err := s.repo.SetMeetingURLTx(ctx, tx, bookingID, url); err != nil {
+			return err
+		}
+		return s.auditRecord(ctx, tx, AuditEntry{
+			ActorID:    callerID,
+			Action:     "mentoring.booking.meeting_link.update",
+			TargetType: "booking",
+			TargetID:   bookingID,
+			Meta: map[string]any{
+				"mentorId":  b.MentorID.String(),
+				"studentId": b.StudentID.String(),
+			},
+		})
+	}); err != nil {
+		return domain.Booking{}, err
+	}
+	b.MeetingURL = &url
+	return b, nil
 }
 
 // GetBooking returns a booking if caller participates.
@@ -607,7 +807,19 @@ func (s *Service) CreateActionItem(ctx context.Context, callerID, bookingID uuid
 	if b.MentorID != callerID {
 		return domain.ActionItem{}, domain.ErrNotParticipant
 	}
-	id, err := s.repo.CreateActionItem(ctx, bookingID, b.StudentID, b.MentorID, title, dueAt, topicID)
+	title, err = domain.NormalizeActionItemTitle(title)
+	if err != nil {
+		return domain.ActionItem{}, err
+	}
+	var id uuid.UUID
+	err = s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		createdID, err := s.repo.CreateActionItemTx(ctx, tx, bookingID, b.StudentID, b.MentorID, title, dueAt, topicID)
+		if err != nil {
+			return err
+		}
+		id = createdID
+		return s.appendEvent(ctx, tx, newActionItemCreatedEvent(id, bookingID, b.StudentID, topicID, time.Now().UTC()))
+	})
 	if err != nil {
 		return domain.ActionItem{}, err
 	}
@@ -620,6 +832,9 @@ func (s *Service) CreateActionItem(ctx context.Context, callerID, bookingID uuid
 
 // UpdateActionItem updates state (participant).
 func (s *Service) UpdateActionItem(ctx context.Context, callerID, id uuid.UUID, state domain.ActionItemState) (domain.ActionItem, error) {
+	if !domain.ValidActionItemState(state) {
+		return domain.ActionItem{}, domain.ErrActionItemStateInvalid
+	}
 	ai, err := s.repo.GetActionItem(ctx, id)
 	if err != nil {
 		return domain.ActionItem{}, err
@@ -658,6 +873,12 @@ func (s *Service) CreateFeedback(ctx context.Context, callerID, bookingID uuid.U
 	if b.StudentID != callerID && b.MentorID != callerID {
 		return domain.ErrNotParticipant
 	}
+	if b.State != domain.BookingCompleted {
+		return domain.ErrBookingNotCompleted
+	}
+	if rating < 1 || rating > 5 {
+		return domain.ErrRatingInvalid
+	}
 	return s.repo.CreateFeedback(ctx, bookingID, callerID, rating, wouldRebook, comment)
 }
 
@@ -682,6 +903,14 @@ func MapError(err error) error {
 		return apperr.Wrap(apperr.KindPreconditionFailed, "version_conflict", err.Error(), err)
 	case errors.Is(err, domain.ErrDuplicateFeedback):
 		return apperr.Wrap(apperr.KindConflict, "duplicate_feedback", err.Error(), err)
+	case errors.Is(err, domain.ErrMeetingUnavailable):
+		return apperr.Wrap(apperr.KindUnavailable, "meeting_unavailable", err.Error(), err)
+	case errors.Is(err, domain.ErrBookingNotCompleted):
+		return apperr.Wrap(apperr.KindConflict, "invalid_state", err.Error(), err)
+	case errors.Is(err, domain.ErrRatingInvalid),
+		errors.Is(err, domain.ErrActionItemTitleInvalid),
+		errors.Is(err, domain.ErrActionItemStateInvalid):
+		return apperr.Wrap(apperr.KindValidation, "invalid_request", err.Error(), err)
 	}
 	return err
 }

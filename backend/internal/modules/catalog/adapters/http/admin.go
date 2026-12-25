@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/oapi-codegen/nullable"
 
 	"github.com/3laa-812/nex/backend/internal/modules/catalog/app"
 	"github.com/3laa-812/nex/backend/internal/modules/catalog/domain"
@@ -207,11 +206,8 @@ func callerID(ctx context.Context) uuid.UUID {
 	return p.UserID
 }
 
-func cursorOrNull(cursor *string) nullable.Nullable[string] {
-	if cursor == nil {
-		return nullable.NewNullNullable[string]()
-	}
-	return nullable.NewNullableWithValue(*cursor)
+func cursorOrNull(cursor *string) *string {
+	return cursor
 }
 
 // parseVersion reads the working-copy version from an If-Match header.
@@ -312,8 +308,8 @@ func toDomainTopic(in apigen.RoadmapTopicInput) domain.Topic {
 	if in.Outcome != nil {
 		out.Outcome = toDomainText(*in.Outcome)
 	}
-	if v, err := in.EstMinutes.Get(); err == nil {
-		minutes := v
+	if in.EstMinutes != nil {
+		minutes := *in.EstMinutes
 		out.EstMinutes = &minutes
 	}
 	if in.SkillIds != nil {
@@ -390,13 +386,16 @@ func toAdminRoadmap(r domain.Roadmap) apigen.RoadmapAdmin {
 		UpdatedAt:      r.UpdatedAt,
 	}
 	if r.ReviewedBy != nil {
-		out.ReviewedBy = nullable.NewNullableWithValue(*r.ReviewedBy)
+		v := *r.ReviewedBy
+		out.ReviewedBy = &v
 	}
 	if r.ReviewedAt != nil {
-		out.ReviewedAt = nullable.NewNullableWithValue(*r.ReviewedAt)
+		v := *r.ReviewedAt
+		out.ReviewedAt = &v
 	}
 	if r.ReviewExpiresAt != nil {
-		out.ReviewExpiresAt = nullable.NewNullableWithValue(*r.ReviewExpiresAt)
+		v := *r.ReviewExpiresAt
+		out.ReviewExpiresAt = &v
 	}
 	return out
 }

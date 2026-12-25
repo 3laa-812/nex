@@ -134,6 +134,9 @@ func (p StudentProfile) Apply(e StudentProfileEdit) (StudentProfile, error) {
 	if err := n.Validate(); err != nil {
 		return StudentProfile{}, err
 	}
+	if n.OnboardingDone && !n.OnboardingComplete() {
+		return StudentProfile{}, ErrOnboardingIncomplete
+	}
 	out := p
 	out.University = n.University
 	out.Faculty = n.Faculty

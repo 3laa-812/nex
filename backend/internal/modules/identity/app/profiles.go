@@ -118,6 +118,10 @@ func (s *Service) PublicUserByHandle(ctx context.Context, raw string) (PublicUse
 		if err != nil {
 			return err
 		}
+		// A suspended or deleted account has no public profile (domain rules §2).
+		if u.Status != domain.StatusActive || u.Handle == nil {
+			return domain.ErrUserNotFound
+		}
 		out.UserID = u.ID
 		if u.Handle != nil {
 			out.Handle = u.Handle.String()
@@ -125,9 +129,9 @@ func (s *Service) PublicUserByHandle(ctx context.Context, raw string) (PublicUse
 			out.Handle = string(h)
 		}
 		out.DisplayName = u.DisplayName
-		// A headline is optional: a mentor profile carries one, a student
-		// profile does not. Missing is not an error.
-		if mp, err := s.profiles.GetMentor(ctx, tx, u.ID); err == nil {
+		// A headline is optional: an approved mentor profile carries one, a
+		// student profile does not. Pending or rejected profiles stay private.
+		if mp, err := s.profiles.GetMentor(ctx, tx, u.ID); err == nil && mp.Status == domain.MentorApproved {
 			out.Headline = mp.Headline
 		}
 		return nil

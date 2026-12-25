@@ -28,6 +28,16 @@ type UserRepository interface {
 	SetHandle(ctx context.Context, tx db.Tx, id uuid.UUID, h domain.Handle, windowStart time.Time) (domain.User, error)
 	SetStatus(ctx context.Context, tx db.Tx, id uuid.UUID, s domain.Status) error
 	LinkIdentity(ctx context.Context, tx db.Tx, provider domain.Provider, subject string, userID uuid.UUID) error
+	// DeleteAccount marks the account deleted and removes its public handle.
+	DeleteAccount(ctx context.Context, tx db.Tx, id uuid.UUID) error
+	// RestoreDeletedUser cancels deletion inside the grace period. It returns
+	// false when the account is not deletable or the grace period passed.
+	RestoreDeletedUser(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error)
+	// ListDueForPurge lists deleted accounts whose grace period has ended.
+	ListDueForPurge(ctx context.Context, tx db.Tx, cutoff time.Time, limit int) ([]uuid.UUID, error)
+	MarkPurged(ctx context.Context, tx db.Tx, id uuid.UUID, at time.Time) error
+	// PurgeAccountData anonymizes the tombstone and erases identity data.
+	PurgeAccountData(ctx context.Context, tx db.Tx, id uuid.UUID, at time.Time) error
 }
 
 // RoleRepository stores role grants. Roles are additive and idempotent.
@@ -74,6 +84,26 @@ type ApplicationRepository interface {
 type Cursor struct {
 	CreatedAt time.Time
 	ID        uuid.UUID
+}
+
+// CredentialRepository stores email/password credentials and single-use
+// hashed email tokens. Google-only accounts have no credential row.
+type CredentialRepository interface {
+	GetCredential(ctx context.Context, tx db.Tx, userID uuid.UUID) (domain.EmailCredential, error)
+	UpsertCredential(ctx context.Context, tx db.Tx, c domain.EmailCredential) error
+	MarkEmailVerified(ctx context.Context, tx db.Tx, userID uuid.UUID, at time.Time) error
+	InsertEmailToken(ctx context.Context, tx db.Tx, t domain.EmailToken) error
+	// ConsumeEmailToken marks the token used and returns its owner. It returns
+	// domain.ErrEmailTokenInvalid when the token is unknown, used or expired.
+	ConsumeEmailToken(ctx context.Context, tx db.Tx, hash []byte, purpose string) (uuid.UUID, error)
+	DeleteEmailTokens(ctx context.Context, tx db.Tx, userID uuid.UUID, purpose string) error
+}
+
+// Mailer sends authentication emails (verification and password reset).
+// locale is the recipient's preferred language (ar or en).
+type Mailer interface {
+	SendVerification(ctx context.Context, to, locale, link string) error
+	SendPasswordReset(ctx context.Context, to, locale, link string) error
 }
 
 // EventAppender appends a domain event inside the caller's transaction.

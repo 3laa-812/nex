@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -132,9 +133,7 @@ func (s *Service) DeliverNotification(ctx context.Context, notificationID uuid.U
 				updates = append(updates, update{id: d.ID, state: "skipped", errMsg: "no email"})
 				continue
 			}
-			subject := "Nex notification: " + n.Type
-			body := fmt.Sprintf("You have a new notification (%s).\n\nView: %s/notifications\nUnsubscribe: %s/settings/notifications\n",
-				n.Type, s.cfg.AppURL, s.cfg.AppURL)
+			subject, body := notificationEmail(n, s.cfg.AppURL)
 			if err := s.email.SendNotification(ctx, to, subject, body); err != nil {
 				updates = append(updates, update{id: d.ID, state: "failed", errMsg: safeErr(err)})
 			} else {
@@ -176,6 +175,29 @@ func (s *Service) DeliverNotification(ctx context.Context, notificationID uuid.U
 		return &DeferError{Until: earliestDefer}
 	}
 	return nil
+}
+
+func notificationEmail(n domain.Notification, appURL string) (string, string) {
+	switch n.Type {
+	case domain.TypeBookingConfirmed:
+		var payload struct {
+			MeetingURL string `json:"meetingUrl"`
+		}
+		_ = json.Unmarshal(n.Payload, &payload)
+		if link := strings.TrimSpace(payload.MeetingURL); link != "" {
+			body := fmt.Sprintf("Your mentoring booking is confirmed.\n\nJoin: %s\n\nView: %s/bookings\nUnsubscribe: %s/settings/notifications\n",
+				link, appURL, appURL)
+			return "Nex: booking confirmed", body
+		}
+	case domain.TypeBookingCancelled:
+		body := fmt.Sprintf("Your mentoring booking was cancelled.\n\nView: %s/bookings\nUnsubscribe: %s/settings/notifications\n",
+			appURL, appURL)
+		return "Nex: booking cancelled", body
+	}
+	subject := "Nex notification: " + n.Type
+	body := fmt.Sprintf("You have a new notification (%s).\n\nView: %s/notifications\nUnsubscribe: %s/settings/notifications\n",
+		n.Type, appURL, appURL)
+	return subject, body
 }
 
 func (s *Service) online(ctx context.Context, userID uuid.UUID) (bool, error) {

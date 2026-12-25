@@ -17,6 +17,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	identitydb "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/postgres/gen"
@@ -32,6 +33,8 @@ type Store struct {
 	Tokens       *Tokens
 	Profiles     *Profiles
 	Applications *Applications
+	Credentials  *Credentials
+	Exports      *Exports
 }
 
 // New returns a Store of stateless repositories.
@@ -42,6 +45,8 @@ func New() *Store {
 		Tokens:       &Tokens{},
 		Profiles:     &Profiles{},
 		Applications: &Applications{},
+		Credentials:  &Credentials{},
+		Exports:      &Exports{},
 	}
 }
 
@@ -158,6 +163,44 @@ func (r *Users) LinkIdentity(ctx context.Context, tx db.Tx, provider domain.Prov
 	return nil
 }
 
+// DeleteAccount implements app.UserRepository.
+func (r *Users) DeleteAccount(ctx context.Context, tx db.Tx, id uuid.UUID) error {
+	if err := q(tx).DeleteAccount(ctx, id); err != nil {
+		return fmt.Errorf("identity: delete account: %w", err)
+	}
+	return nil
+}
+
+// RestoreDeletedUser implements app.UserRepository.
+func (r *Users) RestoreDeletedUser(ctx context.Context, tx db.Tx, id uuid.UUID) (bool, error) {
+	n, err := q(tx).RestoreDeletedUser(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("identity: restore deleted user: %w", err)
+	}
+	return n > 0, nil
+}
+
+// ListDueForPurge implements app.UserRepository.
+func (r *Users) ListDueForPurge(ctx context.Context, tx db.Tx, cutoff time.Time, limit int) ([]uuid.UUID, error) {
+	rows, err := q(tx).ListUsersDueForPurge(ctx, identitydb.ListUsersDueForPurgeParams{
+		Cutoff: cutoff.UTC(),
+		Lim:    int32(limit), // #nosec G115 -- the sweep clamps the page size
+	})
+	if err != nil {
+		return nil, fmt.Errorf("identity: list users due for purge: %w", err)
+	}
+	return rows, nil
+}
+
+// MarkPurged implements app.UserRepository.
+func (r *Users) MarkPurged(ctx context.Context, tx db.Tx, id uuid.UUID, at time.Time) error {
+	err := q(tx).MarkUserPurged(ctx, identitydb.MarkUserPurgedParams{ID: id, PurgedAt: at.UTC()})
+	if err != nil {
+		return fmt.Errorf("identity: mark user purged: %w", err)
+	}
+	return nil
+}
+
 // Roles implements app.RoleRepository.
 type Roles struct{}
 
@@ -262,8 +305,16 @@ func mapUserError(err error) error {
 	case errors.Is(err, pgx.ErrNoRows):
 		return domain.ErrUserNotFound
 	case db.IsCode(err, db.CodeUniqueViolation):
-		// The only unique columns a caller can collide on are email and handle.
-		return domain.ErrHandleTaken
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			switch pgErr.ConstraintName {
+			case "users_email_key":
+				return domain.ErrEmailTaken
+			case "users_handle_key":
+				return domain.ErrHandleTaken
+			}
+		}
+		return fmt.Errorf("identity: user: %w", err)
 	default:
 		return fmt.Errorf("identity: user: %w", err)
 	}

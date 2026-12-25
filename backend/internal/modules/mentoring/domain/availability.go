@@ -4,6 +4,7 @@ package domain
 import (
 	"errors"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -43,6 +44,40 @@ type Slot struct {
 
 // ErrInvalidAvailability is returned when a rule or input is malformed.
 var ErrInvalidAvailability = errors.New("mentoring: invalid availability input")
+
+// ValidateAvailability checks rules and time off before they are saved.
+func ValidateAvailability(rules []AvailabilityRule, offs []TimeOff) error {
+	for _, r := range rules {
+		if r.Weekday < 0 || r.Weekday > 6 {
+			return ErrInvalidAvailability
+		}
+		switch r.SlotMinutes {
+		case 30, 45, 60:
+		default:
+			return ErrInvalidAvailability
+		}
+		if strings.TrimSpace(r.TZ) == "" {
+			return ErrInvalidAvailability
+		}
+		if _, err := time.LoadLocation(r.TZ); err != nil {
+			return ErrInvalidAvailability
+		}
+		sh, sm, ss, errStart := parseClock(r.StartTime)
+		eh, em, es, errEnd := parseClock(r.EndTime)
+		if errStart != nil || errEnd != nil {
+			return ErrInvalidAvailability
+		}
+		if eh*3600+em*60+es <= sh*3600+sm*60+ss {
+			return ErrInvalidAvailability
+		}
+	}
+	for _, o := range offs {
+		if !o.Start.Before(o.End) {
+			return ErrInvalidAvailability
+		}
+	}
+	return nil
+}
 
 // parseClock parses "HH:MM" or "HH:MM:SS" into hour, minute, second.
 func parseClock(s string) (int, int, int, error) {

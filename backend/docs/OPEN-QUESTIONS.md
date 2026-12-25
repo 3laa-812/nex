@@ -4,7 +4,7 @@ Conflicts found while building, with the choice made. The precedence order is
 `11-adrs.md` > `01-architecture.md` > `05-domain-rules.md` > `03-database.md` >
 `04-api-contract.md` > `02-code-standards.md` > the rest.
 
-## 1. Optimistic-locking problem code (open)
+## 1. Optimistic-locking problem code (resolved 2026-12-25)
 
 - `docs/AGENT_BACKEND_PROMPT.md` says a stale version returns
   `412 precondition_failed`.
@@ -21,8 +21,7 @@ the first `If-Match` route lands (M4 learning). Confirm with the frontend team.
 - Prompt: `410 cursor_expired`.
 - `04-api-contract.md`: `410 sync_expired`.
 
-**Chosen (for now):** `sync_expired` when `GET /v1/sync` lands in M11. Revisit
-with the frontend before then.
+**Chosen (for now):** `sync_expired` when `GET /v1/sync` lands in M11. **Still open:** `/v1/sync` is in the contract but has no documented `410 sync_expired` response. Revisit with the frontend before release.
 
 ## 3. WebSocket ticket route (resolved by combining)
 
@@ -58,3 +57,19 @@ transaction. The design asks for the key and the effect to commit together.
 - Q4 (outbox partition interval): resolved; no change.
 - Q5 (idempotency transaction): keep mitigation (natural unique constraints); revisit on money-critical routes.
 - Security: upgrade Go toolchain to 1.27.5+ to clear stdlib advisories (GO-2026-7037 and others) before release.
+
+
+## Phase 0 backend revalidation (2026-12-25)
+
+Baseline and full findings: `docs/release/MVP-PHASE-0-BACKEND-AUDIT.md`.
+
+Open items found that are not product conflicts:
+
+- `user.purge` has no module consumers yet; only identity data is anonymized.
+- Two emitted event types lack JSON schema files (`booking.held`, `action_item.completed`); `Registry.Missing()` is not called at worker startup.
+- `search` uses raw pgx SQL without sqlc config/queries and has no integration test.
+- Per-action rate-limit policies are defined but only global IP and `/v1/auth/*` are mounted.
+- Production config does not require S3, VAPID, ClamAV, or Redis; uploads/Web Push/realtime can be disabled silently in production.
+- JWT signing uses one static key; no rotation/JWKS multi-key procedure exists.
+- 41 `CREATE INDEX` statements lack adjacent query comments and 38 FK columns need index review.
+- Identity SMTP mail templates are English-only.

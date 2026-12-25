@@ -10,6 +10,7 @@ test-results/
 .env
 .env.*
 !.env.example
+!.env.*.example
 # os / editors
 .DS_Store
 .idea/

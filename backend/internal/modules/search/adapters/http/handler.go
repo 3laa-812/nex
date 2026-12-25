@@ -45,22 +45,19 @@ func (h *Handler) SearchMentors(ctx context.Context, req apigen.SearchMentorsReq
 	if req.Params.Kind != nil {
 		kind = *req.Params.Kind
 	}
-	status := "approved"
-	if req.Params.Status != nil && *req.Params.Status != "" {
-		status = *req.Params.Status
-	}
-	docs, err := h.svc.SearchMentors(ctx, q, trackID, kind, status, limit)
+	// Mentor search always shows approved mentors only.
+	docs, err := h.svc.SearchMentors(ctx, q, trackID, kind, "approved", limit)
 	if err != nil {
 		return nil, err
 	}
 	out := apigen.SearchMentors200JSONResponse{Items: make([]struct {
-		Headline          *string               `json:"headline,omitempty"`
+		Headline          *string               `json:"headline"`
 		Id                openapi_types.UUID    `json:"id"`
 		Kind              *string               `json:"kind,omitempty"`
 		Languages         *[]string             `json:"languages,omitempty"`
-		Level             *string               `json:"level,omitempty"`
+		Level             *string               `json:"level"`
 		Name              string                `json:"name"`
-		RatingAvg         *float32              `json:"ratingAvg,omitempty"`
+		RatingAvg         *float32              `json:"ratingAvg"`
 		RatingCount       *int                  `json:"ratingCount,omitempty"`
 		Status            *string               `json:"status,omitempty"`
 		Topics            *string               `json:"topics,omitempty"`
@@ -69,13 +66,13 @@ func (h *Handler) SearchMentors(ctx context.Context, req apigen.SearchMentorsReq
 	}, 0, len(docs))}
 	for _, d := range docs {
 		item := struct {
-			Headline          *string               `json:"headline,omitempty"`
+			Headline          *string               `json:"headline"`
 			Id                openapi_types.UUID    `json:"id"`
 			Kind              *string               `json:"kind,omitempty"`
 			Languages         *[]string             `json:"languages,omitempty"`
-			Level             *string               `json:"level,omitempty"`
+			Level             *string               `json:"level"`
 			Name              string                `json:"name"`
-			RatingAvg         *float32              `json:"ratingAvg,omitempty"`
+			RatingAvg         *float32              `json:"ratingAvg"`
 			RatingCount       *int                  `json:"ratingCount,omitempty"`
 			Status            *string               `json:"status,omitempty"`
 			Topics            *string               `json:"topics,omitempty"`
