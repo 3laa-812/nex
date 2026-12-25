@@ -6,11 +6,10 @@ ARG BINARY=api
 RUN case "${BINARY}" in api|worker|ws|migrate) ;; *) echo "unsupported BINARY: ${BINARY}" >&2; exit 1 ;; esac
 WORKDIR /src
 COPY go.mod go.sum* ./
-RUN --mount=type=cache,id=gomod,target=/go/pkg/mod go mod download
+RUN go mod download
 COPY . .
 RUN test -d ./cmd/${BINARY}
-RUN --mount=type=cache,id=gomod,target=/go/pkg/mod --mount=type=cache,id=gobuild,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app ./cmd/${BINARY}
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app ./cmd/${BINARY}
 
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/app /app
