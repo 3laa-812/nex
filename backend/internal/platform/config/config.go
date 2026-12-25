@@ -19,9 +19,9 @@ type Config struct {
 	Env      string `env:"NEX_ENV" envDefault:"local"` // local | staging | production
 	LogLevel string `env:"NEX_LOG_LEVEL" envDefault:"info"`
 
-	HTTPAddr string `env:"NEX_HTTP_ADDR"` // api; empty falls back to PORT or :8080
-	WSAddr   string `env:"NEX_WS_ADDR"`   // ws; empty falls back to PORT or :8081
-	OpsAddr  string `env:"NEX_OPS_ADDR" envDefault:":9090"`  // worker health and metrics
+	HTTPAddr string `env:"NEX_HTTP_ADDR"`                   // api; empty falls back to PORT or :8080
+	WSAddr   string `env:"NEX_WS_ADDR"`                     // ws; empty falls back to PORT or :8081
+	OpsAddr  string `env:"NEX_OPS_ADDR" envDefault:":9090"` // worker health and metrics
 	// Port is supplied by Railway for public services. It is a fallback for
 	// HTTPAddr (api) and WSAddr (ws) when those are not set explicitly.
 	Port string `env:"PORT"`
@@ -103,6 +103,9 @@ type Config struct {
 	NotifySMTPFrom        string `env:"NEX_SMTP_FROM"`
 	NotifySMTPUsername    string `env:"NEX_SMTP_USERNAME"`
 	NotifySMTPPassword    string `env:"NEX_SMTP_PASSWORD"`
+	// Brevo HTTPS transactional API. Used on hosts that block outbound SMTP
+	// (e.g. Railway free plans). An empty key disables this transport.
+	NotifyBrevoAPIKey string `env:"NEX_BREVO_API_KEY"`
 }
 
 // Load parses the environment and validates the result.
@@ -123,6 +126,7 @@ func (c *Config) normalize() error {
 	c.AuthPrivateKeyFile = strings.TrimSpace(c.AuthPrivateKeyFile)
 	c.AuthPrivateKeyPEM = strings.TrimSpace(c.AuthPrivateKeyPEM)
 	c.AuthPublicKeysFile = strings.TrimSpace(c.AuthPublicKeysFile)
+	c.NotifyBrevoAPIKey = strings.TrimSpace(c.NotifyBrevoAPIKey)
 	if strings.TrimSpace(c.Port) != "" {
 		port, err := parsePort(c.Port)
 		if err != nil {
@@ -186,8 +190,11 @@ func (c Config) validate() error {
 	if c.IsDeployed() && c.GoogleClientID == "" {
 		return errors.New("config: NEX_GOOGLE_CLIENT_ID is required in staging and production")
 	}
-	if c.IsDeployed() && (c.NotifySMTPAddr == "" || c.NotifySMTPFrom == "") {
-		return errors.New("config: NEX_SMTP_ADDR and NEX_SMTP_FROM are required in staging and production (email verification)")
+	if c.IsDeployed() && c.NotifySMTPFrom == "" {
+		return errors.New("config: NEX_SMTP_FROM is required in staging and production (email verification)")
+	}
+	if c.IsDeployed() && c.NotifySMTPAddr == "" && c.NotifyBrevoAPIKey == "" {
+		return errors.New("config: NEX_SMTP_ADDR or NEX_BREVO_API_KEY is required in staging and production (email verification)")
 	}
 	if c.NotifySMTPAddr != "" {
 		if _, _, err := net.SplitHostPort(c.NotifySMTPAddr); err != nil {

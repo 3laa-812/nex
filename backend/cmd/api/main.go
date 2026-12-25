@@ -139,10 +139,15 @@ func run() error {
 	}
 	signer, err := auth.NewSigner(auth.SignerConfig{
 		PrivateKey: privKey,
-		KID:        func() string { if cfg.AuthActiveKID != "" { return cfg.AuthActiveKID }; return cfg.AuthKID }(),
-		Issuer:     cfg.AuthIssuer,
-		Audience:   cfg.AuthAudience,
-		TTL:        cfg.AuthAccessTTL,
+		KID: func() string {
+			if cfg.AuthActiveKID != "" {
+				return cfg.AuthActiveKID
+			}
+			return cfg.AuthKID
+		}(),
+		Issuer:   cfg.AuthIssuer,
+		Audience: cfg.AuthAudience,
+		TTL:      cfg.AuthAccessTTL,
 	}, clock.System{}, ids.V7{})
 	if err != nil {
 		return fmt.Errorf("api: auth signer: %w", err)
@@ -182,10 +187,13 @@ func run() error {
 		idExportJobs = nil
 	}
 	var identityMailer identityapp.Mailer
-	if cfg.NotifySMTPAddr != "" && cfg.NotifySMTPFrom != "" {
+	switch {
+	case cfg.NotifyBrevoAPIKey != "" && cfg.NotifySMTPFrom != "":
+		identityMailer = identitymailer.NewBrevo(cfg.NotifyBrevoAPIKey, cfg.NotifySMTPFrom)
+	case cfg.NotifySMTPAddr != "" && cfg.NotifySMTPFrom != "":
 		identityMailer = identitymailer.NewSMTP(cfg.NotifySMTPAddr, cfg.NotifySMTPFrom, cfg.NotifySMTPUsername, cfg.NotifySMTPPassword)
-	} else {
-		log.Warn("identity: NEX_SMTP_ADDR/NEX_SMTP_FROM empty, verification links are logged only")
+	default:
+		log.Warn("identity: no email transport configured (NEX_BREVO_API_KEY or NEX_SMTP_ADDR), verification links are logged only")
 	}
 	idSvc, err := identityapp.New(identityapp.Deps{
 		Tx:          txRunner,
