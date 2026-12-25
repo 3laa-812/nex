@@ -25,6 +25,23 @@ jobs:
       - name: test (race, testcontainers)
         run: go test -race -count=1 -tags=integration ./...
       - run: go build ./...
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v4
+      - name: build all backend binaries
+        run: |
+          docker build --build-arg BINARY=api -t nex-api ./backend
+          docker build --build-arg BINARY=worker -t nex-worker ./backend
+          docker build --build-arg BINARY=ws -t nex-ws ./backend
+          docker build --build-arg BINARY=migrate -t nex-migrate ./backend
+      - name: invalid binary fails
+        run: |
+          if docker build --build-arg BINARY=invalid -t nex-invalid ./backend; then
+            echo "invalid BINARY unexpectedly succeeded" >&2
+            exit 1
+          fi
   openapi:
     runs-on: ubuntu-latest
     defaults:
