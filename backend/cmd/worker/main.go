@@ -262,7 +262,10 @@ func run() error {
 		push = notifychannels.NewWebPush(cfg.NotifyVAPIDPublicKey, cfg.NotifyVAPIDPrivateKey, cfg.NotifyVAPIDSubject, nil)
 	}
 	var email notifyapp.EmailSender
-	if cfg.NotifySMTPAddr != "" && cfg.NotifySMTPFrom != "" {
+	switch {
+	case cfg.NotifyBrevoAPIKey != "" && cfg.NotifySMTPFrom != "":
+		email = notifychannels.NewBrevo(cfg.NotifyBrevoAPIKey, cfg.NotifySMTPFrom, cfg.AppURL)
+	case cfg.NotifySMTPAddr != "" && cfg.NotifySMTPFrom != "":
 		email = notifychannels.NewSMTP(cfg.NotifySMTPAddr, cfg.NotifySMTPFrom, cfg.NotifySMTPUsername, cfg.NotifySMTPPassword, cfg.AppURL)
 	}
 	notifySvc.SetDeliveryChannels(wsPub, sock, push, email)

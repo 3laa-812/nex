@@ -55,7 +55,7 @@ Required:
 - `NEX_AUTH_PRIVATE_KEY_PEM`
 - `NEX_AUTH_ACCESS_TTL`
 - `NEX_GOOGLE_CLIENT_ID`
-- `NEX_SMTP_ADDR`
+- `NEX_SMTP_ADDR` or `NEX_BREVO_API_KEY`
 - `NEX_SMTP_FROM`
 - `NEX_CORS_ALLOWED_ORIGINS`
 - `NEX_TRUSTED_PROXIES` (set to Railway proxy ranges or `*` only if required)
@@ -79,6 +79,7 @@ Optional or conditional:
 - `NEX_AUTH_PRIVATE_KEY_FILE` (file-based alternative)
 - `NEX_AUTH_PUBLIC_KEYS_FILE`
 - `NEX_SMTP_USERNAME`, `NEX_SMTP_PASSWORD`
+- `NEX_BREVO_API_KEY` (HTTPS alternative for hosts that block outbound SMTP)
 - `NEX_HTTP_ADDR`, `NEX_WS_ADDR`, `NEX_OPS_ADDR` (overrides)
 
 ## Worker variables
@@ -90,7 +91,7 @@ Required:
 - `NEX_APP_URL`
 - `NEX_AUTH_ISSUER`, `NEX_AUTH_AUDIENCE`, `NEX_AUTH_KID`, `NEX_AUTH_ACTIVE_KID`, and one of `NEX_AUTH_PRIVATE_KEY_PEM` or `NEX_AUTH_PRIVATE_KEY_FILE`
 - `NEX_GOOGLE_CLIENT_ID` if Google sign-in is used
-- `NEX_SMTP_ADDR`, `NEX_SMTP_FROM` for email delivery
+- `NEX_SMTP_ADDR` or `NEX_BREVO_API_KEY`, plus `NEX_SMTP_FROM`, for email delivery
 - `NEX_RATE_LIMIT_ENABLED=true`
 
 Conditional:
@@ -117,6 +118,13 @@ Optional or conditional:
 - `NEX_WS_ADDR` (override)
 - `NEX_OPS_ADDR`
 - JWT verification keys if the gateway needs them (it primarily uses Redis and Postgres)
+
+## Email delivery
+
+Railway blocks outbound SMTP on Free, Trial, and Hobby plans. On those plans, set
+`NEX_BREVO_API_KEY` and keep `NEX_SMTP_FROM`; the backend then sends through
+Brevo's HTTPS API. On Pro plans or other hosts, `NEX_SMTP_ADDR` (and optional
+`NEX_SMTP_USERNAME` / `NEX_SMTP_PASSWORD`) work as before.
 
 ## Migrations
 
