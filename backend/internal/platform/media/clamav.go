@@ -19,18 +19,20 @@ type ObjectReader interface {
 
 // ClamAVScanner sends an object to a ClamAV daemon over INSTREAM.
 type ClamAVScanner struct {
-	source ObjectReader
-	addr   string
-	dial   func(ctx context.Context, network, addr string) (net.Conn, error)
+	source   ObjectReader
+	addr     string
+	dial     func(ctx context.Context, network, addr string) (net.Conn, error)
+	maxBytes int64
 }
 
 // NewClamAVScanner builds a scanner over source.
 func NewClamAVScanner(source ObjectReader, addr string) *ClamAVScanner {
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	return &ClamAVScanner{
-		source: source,
-		addr:   addr,
-		dial:   dialer.DialContext,
+		source:   source,
+		addr:     addr,
+		dial:     dialer.DialContext,
+		maxBytes: 100 << 20,
 	}
 }
 
@@ -52,13 +54,15 @@ func (s *ClamAVScanner) Scan(ctx context.Context, key string) error {
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
 		deadline = d
 	}
-	_ = conn.SetDeadline(deadline)
+	if err := conn.SetDeadline(deadline); err != nil {
+		return fmt.Errorf("media: set clamav deadline: %w", err)
+	}
 
 	// INSTREAM sends the bytes as they are; zINSTREAM would expect zlib.
 	if _, err := conn.Write([]byte("INSTREAM\x00")); err != nil {
 		return fmt.Errorf("media: scan command: %w", err)
 	}
-	if err := streamChunks(conn, body); err != nil {
+	if err := streamChunks(conn, body, s.maxBytes); err != nil {
 		return fmt.Errorf("media: send %s to clamav: %w", key, err)
 	}
 
@@ -77,12 +81,17 @@ func (s *ClamAVScanner) Scan(ctx context.Context, key string) error {
 	}
 }
 
-func streamChunks(dst io.Writer, src io.Reader) error {
+func streamChunks(dst io.Writer, src io.Reader, maxBytes int64) error {
 	buf := make([]byte, 32*1024)
 	var size [4]byte
+	var total int64
 	for {
 		n, err := src.Read(buf)
 		if n > 0 {
+			total += int64(n)
+			if maxBytes > 0 && total > maxBytes {
+				return fmt.Errorf("media: object exceeds maximum scan size of %d bytes", maxBytes)
+			}
 			binary.BigEndian.PutUint32(size[:], uint32(n)) //nolint:gosec // n is at most the 32 KiB buffer
 			if _, werr := dst.Write(size[:]); werr != nil {
 				return werr

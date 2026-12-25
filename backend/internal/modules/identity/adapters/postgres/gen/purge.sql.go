@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const anonymizeUserForPurge = `-- name: AnonymizeUserForPurge :exec
+const anonymizeUserForPurge = `-- name: AnonymizeUserForPurge :execrows
 UPDATE identity.users
 SET email = ('deleted+' || id::text || '@invalid.local')::citext,
     display_name = 'Deleted user',
@@ -22,6 +22,9 @@ SET email = ('deleted+' || id::text || '@invalid.local')::citext,
     timezone = 'UTC',
     deletion_purged_at = $1::timestamptz
 WHERE id = $2
+  AND status = 'deleted'
+  AND deletion_purged_at IS NULL
+  AND deleted_at <= $1::timestamptz - interval '30 days'
 `
 
 type AnonymizeUserForPurgeParams struct {
@@ -29,9 +32,12 @@ type AnonymizeUserForPurgeParams struct {
 	UserID   uuid.UUID `json:"user_id"`
 }
 
-func (q *Queries) AnonymizeUserForPurge(ctx context.Context, arg AnonymizeUserForPurgeParams) error {
-	_, err := q.db.Exec(ctx, anonymizeUserForPurge, arg.PurgedAt, arg.UserID)
-	return err
+func (q *Queries) AnonymizeUserForPurge(ctx context.Context, arg AnonymizeUserForPurgeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, anonymizeUserForPurge, arg.PurgedAt, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const clearApplicationReviewer = `-- name: ClearApplicationReviewer :exec

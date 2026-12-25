@@ -79,7 +79,10 @@ func (w *PurgeWorker) Work(ctx context.Context, _ *river.Job[PurgeArgs]) error {
 			}); err != nil {
 				return err
 			}
-			return w.users.PurgeAccountData(ctx, tx, userID, now)
+			if _, err := w.users.PurgeAccountData(ctx, tx, userID, now); err != nil {
+				return err
+			}
+			return nil
 		}); err != nil {
 			return err
 		}

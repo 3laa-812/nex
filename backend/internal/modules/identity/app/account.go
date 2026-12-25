@@ -275,16 +275,24 @@ func (s *Service) PurgeDueAccounts(ctx context.Context, limit int) (int, error) 
 		return 0, Translate(err)
 	}
 	for _, id := range due {
+		purged := false
 		err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
-			if err := s.appendEvent(ctx, tx, UserPurge(s.ids.New(), id, now)); err != nil {
+			ok, err := s.users.PurgeAccountData(ctx, tx, id, now)
+			if err != nil {
 				return err
 			}
-			return s.users.PurgeAccountData(ctx, tx, id, now)
+			if !ok {
+				return nil
+			}
+			purged = true
+			return s.appendEvent(ctx, tx, UserPurge(s.ids.New(), id, now))
 		})
 		if err != nil {
 			return count, err
 		}
-		count++
+		if purged {
+			count++
+		}
 	}
 	return count, nil
 }
@@ -350,9 +358,12 @@ func (s *Service) RequestAccountExport(ctx context.Context, userID uuid.UUID) (A
 		if err := s.GenerateAccountExport(ctx, id, userID); err != nil {
 			return AccountExportStatus{}, Translate(err)
 		}
+		return AccountExportStatus{ID: id, Status: "ready", CreatedAt: now, ExpiresAt: ptrTime(now.Add(24 * time.Hour))}, nil
 	}
 	return AccountExportStatus{ID: id, Status: "queued", CreatedAt: now}, nil
 }
+
+func ptrTime(t time.Time) *time.Time { return &t }
 
 // GetAccountExport returns the status of one export owned by the user.
 func (s *Service) GetAccountExport(ctx context.Context, userID, id uuid.UUID) (AccountExportStatus, error) {
@@ -415,44 +426,43 @@ func (s *Service) DownloadAccountExport(ctx context.Context, userID, id uuid.UUI
 func (s *Service) GenerateAccountExport(ctx context.Context, exportID, userID uuid.UUID) error {
 	now := s.clock.Now().UTC()
 	if s.exportStore != nil {
-		_ = s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		if err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
 			return s.exportStore.MarkRunning(ctx, tx, exportID)
-		})
+		}); err != nil {
+			s.log.WarnContext(ctx, "identity: mark export running failed", "export_id", exportID, "err", err)
+		}
 	}
 	exp, err := s.ExportAccountData(ctx, userID)
 	if err != nil {
 		if s.exportStore != nil {
-			_ = s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+			if merr := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
 				return s.exportStore.MarkFailed(ctx, tx, exportID, err.Error())
-			})
+			}); merr != nil {
+				s.log.WarnContext(ctx, "identity: mark export failed failed", "export_id", exportID, "err", merr)
+			}
 		}
 		return err
 	}
 	data, err := json.Marshal(exp)
 	if err != nil {
 		if s.exportStore != nil {
-			_ = s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+			if merr := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
 				return s.exportStore.MarkFailed(ctx, tx, exportID, err.Error())
-			})
+			}); merr != nil {
+				s.log.WarnContext(ctx, "identity: mark export failed failed", "export_id", exportID, "err", merr)
+			}
 		}
 		return err
 	}
-	tokenBytes := make([]byte, 32)
-	// Use ids generator for a random token string.
-	token := s.ids.New().String()
-	sum := sha256.Sum256([]byte(token))
-	tokenHash := hex.EncodeToString(sum[:])
 	expires := now.Add(24 * time.Hour)
 	if s.exportStore != nil {
 		err = s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
-			return s.exportStore.MarkReady(ctx, tx, exportID, data, tokenHash, expires)
+			return s.exportStore.MarkReady(ctx, tx, exportID, data, "", expires)
 		})
 		if err != nil {
 			return err
 		}
 	}
 	// Token is not returned through status; the endpoint is protected by auth.
-	_ = tokenBytes
-	_ = token
 	return nil
 }

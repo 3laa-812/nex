@@ -26,6 +26,7 @@ type Config struct {
 	DBStatementTO   time.Duration `env:"NEX_DB_STATEMENT_TIMEOUT" envDefault:"5s"` // API: 5s, workers: longer
 	DBLockTO        time.Duration `env:"NEX_DB_LOCK_TIMEOUT" envDefault:"2s"`
 	RedisURL        string        `env:"NEX_REDIS_URL" envDefault:"redis://localhost:6379/0"`
+	TrustedProxies  []string      `env:"NEX_TRUSTED_PROXIES" envSeparator:","`
 	RequestTimeout  time.Duration `env:"NEX_REQUEST_TIMEOUT" envDefault:"10s"`
 	ShutdownTimeout time.Duration `env:"NEX_SHUTDOWN_TIMEOUT" envDefault:"30s"`
 
@@ -43,6 +44,8 @@ type Config struct {
 	// key file; local development falls back to an ephemeral key.
 	AuthPrivateKeyFile string        `env:"NEX_AUTH_PRIVATE_KEY_FILE"`
 	AuthKID            string        `env:"NEX_AUTH_KID" envDefault:"local-1"`
+	AuthActiveKID      string        `env:"NEX_AUTH_ACTIVE_KID"`
+	AuthPublicKeysFile string        `env:"NEX_AUTH_PUBLIC_KEYS_FILE"`
 	AuthIssuer         string        `env:"NEX_AUTH_ISSUER" envDefault:"nex"`
 	AuthAudience       string        `env:"NEX_AUTH_AUDIENCE" envDefault:"nex-app"`
 	AuthAccessTTL      time.Duration `env:"NEX_AUTH_ACCESS_TTL" envDefault:"15m"`
@@ -125,6 +128,12 @@ func (c Config) validate() error {
 	}
 	if c.IsDeployed() && c.AuthPrivateKeyFile == "" {
 		return errors.New("config: NEX_AUTH_PRIVATE_KEY_FILE is required in staging and production")
+	}
+	if c.IsDeployed() && !c.RateLimitEnabled {
+		return errors.New("config: NEX_RATE_LIMIT_ENABLED must be true in staging and production")
+	}
+	if c.IsDeployed() && c.S3Endpoint != "" && c.ClamAVAddr == "" {
+		return errors.New("config: NEX_CLAMAV_ADDR is required in staging and production when media uploads are enabled")
 	}
 	if c.IsDeployed() && c.GoogleClientID == "" {
 		return errors.New("config: NEX_GOOGLE_CLIENT_ID is required in staging and production")

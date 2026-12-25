@@ -167,8 +167,8 @@ func (r *fakeUsers) ListDueForPurge(context.Context, db.Tx, time.Time, int) ([]u
 
 func (r *fakeUsers) MarkPurged(context.Context, db.Tx, uuid.UUID, time.Time) error { return nil }
 
-func (r *fakeUsers) PurgeAccountData(context.Context, db.Tx, uuid.UUID, time.Time) error {
-	return nil
+func (r *fakeUsers) PurgeAccountData(context.Context, db.Tx, uuid.UUID, time.Time) (bool, error) {
+	return true, nil
 }
 
 type fakeRoles struct {

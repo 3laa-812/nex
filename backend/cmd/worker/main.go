@@ -137,6 +137,9 @@ func run() error {
 	} else {
 		plog.Warn("media: NEX_S3_ENDPOINT is empty, media processing and the sweep are disabled")
 	}
+	if cfg.IsDeployed() && store != nil && cfg.ClamAVAddr == "" {
+		return fmt.Errorf("worker: NEX_CLAMAV_ADDR is required in staging and production when media is enabled")
+	}
 
 	// The catalog jobs read the published snapshots and the roadmap review
 	// dates; they need no cache and no other module.
@@ -303,6 +306,7 @@ func run() error {
 			} else {
 				plog.Warn("media: NEX_CLAMAV_ADDR is empty, upload scans are skipped")
 			}
+			proc.WithScanRequired(cfg.IsDeployed())
 			proc.WithImageProcessor(media.NewImageProcessor(repo, store))
 			river.AddWorker(w, proc)
 			river.AddWorker(w, media.NewSweeper(repo, store, plog))
@@ -362,6 +366,13 @@ func run() error {
 			}
 			err = runner.Run(context.Background(), func(ctx context.Context, tx db.Tx) error {
 				for _, m := range page.Items {
+					var exists bool
+					if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM platform.outbox WHERE type = 'mission.published' AND aggregate_id = $1)`, m.ID).Scan(&exists); err != nil {
+						return err
+					}
+					if exists {
+						continue
+					}
 					data, _ := json.Marshal(map[string]any{"missionId": m.ID})
 					ev := events.Event{
 						ID:          uuid.New(),
@@ -416,6 +427,17 @@ func run() error {
 		if sub.err != nil {
 			return fmt.Errorf("worker: %s purge consumer: %w", sub.name, sub.err)
 		}
+	}
+
+	requiredProducedEvents := []string{
+		"user.registered", "mentor.application.submitted", "mentor.approved", "profile.updated", "user.purge",
+		"booking.confirmed", "booking.cancelled", "booking.completed", "booking.no_show", "action_item.created",
+		"simulation.run.completed", "career_fit.updated", "room.created", "room.session.ended",
+		"evidence.added", "skill_confidence.updated", "submission.created", "review.assigned", "review.unassigned",
+		"verification.completed", "mission.published", "roadmap.published",
+	}
+	if missing := registry.Missing(requiredProducedEvents); len(missing) > 0 {
+		return fmt.Errorf("worker: required produced events have no consumer: %v", missing)
 	}
 
 	if err := jobs.AddPeriodic(client, periodicJobs(store != nil)); err != nil {

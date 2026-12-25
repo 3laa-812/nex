@@ -78,9 +78,10 @@ type Processor struct {
 
 	repo      ObjectRepo
 	store     ObjectStore
-	verifier  Verifier
-	scanner   Scanner
-	imageProc ImageProcessor
+	verifier     Verifier
+	scanner      Scanner
+	scanRequired bool
+	imageProc    ImageProcessor
 	log       *slog.Logger
 }
 
@@ -92,9 +93,17 @@ func NewProcessor(repo ObjectRepo, store ObjectStore, verifier Verifier, log *sl
 	return &Processor{repo: repo, store: store, verifier: verifier, log: log}
 }
 
-// WithScanner attaches a malware scanner. Without one, scan state is skipped.
+// WithScanner attaches a malware scanner. Without one, scan state is skipped in
+// local development; deployed environments must configure one.
 func (p *Processor) WithScanner(s Scanner) *Processor {
 	p.scanner = s
+	return p
+}
+
+// WithScanRequired makes a missing scanner a permanent rejection instead of a
+// skipped scan. Use it in deployed environments.
+func (p *Processor) WithScanRequired(required bool) *Processor {
+	p.scanRequired = required
 	return p
 }
 
@@ -150,6 +159,8 @@ func (p *Processor) Work(ctx context.Context, job *river.Job[ProcessArgs]) error
 			return fmt.Errorf("media: scan %s: %w", id, err)
 		}
 		scan = ScanPassed
+	} else if p.scanRequired {
+		return p.reject(ctx, id, "malware scanner is required")
 	}
 
 	// Image uploads get their metadata stripped and a thumbnail written next

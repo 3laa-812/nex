@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -53,6 +54,9 @@ func Middleware(lim Limiter, p Policy, log *slog.Logger) func(http.Handler) http
 	}
 }
 
+// SubjectFor exports subjectFor for callers that need to check a limiter directly.
+func SubjectFor(r *http.Request) string { return subjectFor(r) }
+
 // subjectFor keys the bucket on the signed-in user, else on the client IP.
 // The IP comes from RemoteAddr only: forwarded headers are not trusted here,
 // and the edge sets them.
@@ -63,10 +67,49 @@ func subjectFor(r *http.Request) string {
 	return "ip:" + clientIP(r)
 }
 
+var trustedProxyNets []net.IPNet
+
+// SetTrustedProxies configures the proxy ranges whose X-Forwarded-For header
+// may be trusted. It must be called before serving traffic.
+func SetTrustedProxies(cidrs []string) {
+	trustedProxyNets = nil
+	for _, cidr := range cidrs {
+		cidr = strings.TrimSpace(cidr)
+		if cidr == "" {
+			continue
+		}
+		if !strings.Contains(cidr, "/") {
+			cidr += "/32"
+		}
+		_, network, err := net.ParseCIDR(cidr)
+		if err != nil {
+			continue
+		}
+		trustedProxyNets = append(trustedProxyNets, *network)
+	}
+}
+
 func clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	if ip != nil {
+		for _, network := range trustedProxyNets {
+			if network.Contains(ip) {
+				if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+					parts := strings.Split(xff, ",")
+					if len(parts) > 0 {
+						candidate := strings.TrimSpace(parts[0])
+						if net.ParseIP(candidate) != nil {
+							return candidate
+						}
+					}
+				}
+				break
+			}
+		}
 	}
 	return host
 }

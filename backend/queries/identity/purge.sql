@@ -25,7 +25,7 @@ DELETE FROM identity.mentor_applications WHERE user_id = sqlc.arg('user_id');
 -- name: PurgeUserRoles :exec
 DELETE FROM identity.user_roles WHERE user_id = sqlc.arg('user_id');
 
--- name: AnonymizeUserForPurge :exec
+-- name: AnonymizeUserForPurge :execrows
 UPDATE identity.users
 SET email = ('deleted+' || id::text || '@invalid.local')::citext,
     display_name = 'Deleted user',
@@ -34,4 +34,7 @@ SET email = ('deleted+' || id::text || '@invalid.local')::citext,
     locale = 'ar',
     timezone = 'UTC',
     deletion_purged_at = sqlc.arg('purged_at')::timestamptz
-WHERE id = sqlc.arg('user_id');
+WHERE id = sqlc.arg('user_id')
+  AND status = 'deleted'
+  AND deletion_purged_at IS NULL
+  AND deleted_at <= sqlc.arg('purged_at')::timestamptz - interval '30 days';

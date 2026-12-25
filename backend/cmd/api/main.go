@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/pprof"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -138,7 +139,7 @@ func run() error {
 	}
 	signer, err := auth.NewSigner(auth.SignerConfig{
 		PrivateKey: privKey,
-		KID:        cfg.AuthKID,
+		KID:        func() string { if cfg.AuthActiveKID != "" { return cfg.AuthActiveKID }; return cfg.AuthKID }(),
 		Issuer:     cfg.AuthIssuer,
 		Audience:   cfg.AuthAudience,
 		TTL:        cfg.AuthAccessTTL,
@@ -161,6 +162,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	ratelimit.SetTrustedProxies(cfg.TrustedProxies)
 
 	// Flags are read from a snapshot that is refreshed in the background, so a
 	// flag check never touches the database on the request path.
@@ -480,6 +482,10 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 					authLimit(next).ServeHTTP(w, r)
 					return
 				}
+				if isPublicPath(r.URL.Path) && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+					ratelimit.Middleware(limiter, ratelimit.PublicRead, log)(next).ServeHTTP(w, r)
+					return
+				}
 				next.ServeHTTP(w, r)
 			})
 		})
@@ -502,6 +508,31 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 				return
 			}
 			authMW(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if limiter != nil {
+					policy := routeRateLimitPolicy(r)
+					decision, err := limiter.Allow(r.Context(), ratelimit.SubjectFor(r), policy)
+					if err == nil {
+						w.Header().Set("RateLimit-Limit", strconv.Itoa(decision.Limit))
+						w.Header().Set("RateLimit-Remaining", strconv.Itoa(max(decision.Remaining, 0)))
+						if !decision.Allowed {
+							retry := int(decision.RetryAfter.Seconds()) + 1
+							w.Header().Set("Retry-After", strconv.Itoa(retry))
+							httpx.WriteProblem(w, r, httpx.Problem{
+								Status: http.StatusTooManyRequests,
+								Code:   "rate_limited",
+								Detail: "Too many requests. Try again later.",
+							})
+							return
+						}
+					} else if policy.FailClosed {
+						httpx.WriteProblem(w, r, httpx.Problem{
+							Status: http.StatusTooManyRequests,
+							Code:   "rate_limited",
+							Detail: "Too many requests. Try again later.",
+						})
+						return
+					}
+				}
 				// Read-only mode: block writes for non-admins. Admins can still
 				// toggle the flag off.
 				if flagManager != nil {
@@ -1341,6 +1372,9 @@ func newLimiter(cfg config.Config, log *slog.Logger, client *redis.Client) (rate
 		return nil, nil
 	}
 	if client == nil {
+		if cfg.IsDeployed() {
+			return nil, fmt.Errorf("api: redis is required for distributed rate limiting in staging and production")
+		}
 		log.Warn("ratelimit: no redis client, using the in-process limiter")
 		return ratelimit.NewMemory(10_000, nil), nil
 	}
@@ -1358,6 +1392,13 @@ func newLimiter(cfg config.Config, log *slog.Logger, client *redis.Client) (rate
 // publish. Locally, with no key file set, it makes an ephemeral key so
 // `make run-api` works; production requires NEX_AUTH_PRIVATE_KEY_FILE.
 func authKeys(cfg config.Config, log *slog.Logger) (ed25519.PrivateKey, map[string]ed25519.PublicKey, error) {
+	activeKID := cfg.AuthActiveKID
+	if activeKID == "" {
+		activeKID = cfg.AuthKID
+	}
+	if activeKID == "" {
+		return nil, nil, errors.New("api: auth active key id is required")
+	}
 	if path := cfg.AuthPrivateKeyFile; path != "" {
 		raw, err := os.ReadFile(path) // #nosec G304 -- operator-supplied config path
 		if err != nil {
@@ -1367,14 +1408,31 @@ func authKeys(cfg config.Config, log *slog.Logger) (ed25519.PrivateKey, map[stri
 		if err != nil {
 			return nil, nil, fmt.Errorf("api: auth key: %w", err)
 		}
-		return priv, map[string]ed25519.PublicKey{cfg.AuthKID: priv.Public().(ed25519.PublicKey)}, nil
+		pubKeys := map[string]ed25519.PublicKey{activeKID: priv.Public().(ed25519.PublicKey)}
+		if cfg.AuthPublicKeysFile != "" {
+			rawKeys, err := os.ReadFile(cfg.AuthPublicKeysFile) // #nosec G304 -- operator-supplied config path
+			if err != nil {
+				return nil, nil, fmt.Errorf("api: read auth public keys: %w", err)
+			}
+			extra, err := auth.ParsePublicKeysJSON(rawKeys)
+			if err != nil {
+				return nil, nil, fmt.Errorf("api: auth public keys: %w", err)
+			}
+			for kid, key := range extra {
+				pubKeys[kid] = key
+			}
+		}
+		if err := auth.ValidateKeyRing(activeKID, priv, pubKeys); err != nil {
+			return nil, nil, fmt.Errorf("api: auth key ring: %w", err)
+		}
+		return priv, pubKeys, nil
 	}
 	pub, priv, err := auth.GenerateKey()
 	if err != nil {
 		return nil, nil, err
 	}
 	log.Warn("auth: using an ephemeral development key; set NEX_AUTH_PRIVATE_KEY_FILE to keep tokens valid across restarts")
-	return priv, map[string]ed25519.PublicKey{cfg.AuthKID: pub}, nil
+	return priv, map[string]ed25519.PublicKey{activeKID: pub}, nil
 }
 
 // jwksDocument renders the public keys in the shape of the OpenAPI Jwks schema.
@@ -1405,6 +1463,16 @@ func newIdentityProvider(cfg config.Config) identityapp.IdentityProvider {
 		return &identityprovider.Google{ClientID: cfg.GoogleClientID}
 	}
 	return identityprovider.Noop{}
+}
+
+func routeRateLimitPolicy(r *http.Request) ratelimit.Policy {
+	if strings.HasPrefix(r.URL.Path, "/v1/uploads") || strings.HasPrefix(r.URL.Path, "/v1/submissions") {
+		return ratelimit.Upload
+	}
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return ratelimit.AuthenticatedRead
+	}
+	return ratelimit.Write
 }
 
 func isPublicPath(p string) bool {

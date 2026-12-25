@@ -37,7 +37,7 @@ type UserRepository interface {
 	ListDueForPurge(ctx context.Context, tx db.Tx, cutoff time.Time, limit int) ([]uuid.UUID, error)
 	MarkPurged(ctx context.Context, tx db.Tx, id uuid.UUID, at time.Time) error
 	// PurgeAccountData anonymizes the tombstone and erases identity data.
-	PurgeAccountData(ctx context.Context, tx db.Tx, id uuid.UUID, at time.Time) error
+	PurgeAccountData(ctx context.Context, tx db.Tx, id uuid.UUID, at time.Time) (bool, error)
 }
 
 // RoleRepository stores role grants. Roles are additive and idempotent.
