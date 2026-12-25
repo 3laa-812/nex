@@ -1,3 +1,4 @@
+// Package jobs provides purge consumers for the admin module.
 package jobs
 
 import (

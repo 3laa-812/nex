@@ -77,9 +77,6 @@ func (s *SMTP) send(ctx context.Context, to, subject, body string) error {
 	if s == nil || s.Addr == "" || s.From == "" {
 		return errors.New("smtp is not configured")
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	timeout := s.Timeout
 	if timeout <= 0 {
 		timeout = defaultSMTPTimeout
@@ -101,7 +98,7 @@ func (s *SMTP) send(ctx context.Context, to, subject, body string) error {
 	dialer := &net.Dialer{Timeout: timeout}
 	conn, err := dialer.DialContext(ctx, "tcp", s.Addr)
 	if err != nil {
-		return smtpError(ctx, err)
+		return smtpError(ctx, deadline, err)
 	}
 	defer func() { _ = conn.Close() }()
 	if err := conn.SetDeadline(deadline); err != nil {
@@ -114,15 +111,15 @@ func (s *SMTP) send(ctx context.Context, to, subject, body string) error {
 
 	c, err := smtp.NewClient(conn, host)
 	if err != nil {
-		return smtpError(ctx, err)
+		return smtpError(ctx, deadline, err)
 	}
 	defer func() { _ = c.Close() }()
 	if err := c.Hello("localhost"); err != nil {
-		return smtpError(ctx, err)
+		return smtpError(ctx, deadline, err)
 	}
 	if ok, _ := c.Extension("STARTTLS"); ok {
 		if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
-			return smtpError(ctx, err)
+			return smtpError(ctx, deadline, err)
 		}
 	}
 	if s.Username != "" {
@@ -130,36 +127,40 @@ func (s *SMTP) send(ctx context.Context, to, subject, body string) error {
 			return errors.New("smtp: server does not support AUTH")
 		}
 		if err := c.Auth(smtp.PlainAuth("", s.Username, s.Password, host)); err != nil {
-			return smtpError(ctx, err)
+			return smtpError(ctx, deadline, err)
 		}
 	}
 	if err := c.Mail(s.From); err != nil {
-		return smtpError(ctx, err)
+		return smtpError(ctx, deadline, err)
 	}
 	if err := c.Rcpt(to); err != nil {
-		return smtpError(ctx, err)
+		return smtpError(ctx, deadline, err)
 	}
 	w, err := c.Data()
 	if err != nil {
-		return smtpError(ctx, err)
+		return smtpError(ctx, deadline, err)
 	}
 	if _, err := w.Write([]byte(msg)); err != nil {
-		return smtpError(ctx, err)
+		return smtpError(ctx, deadline, err)
 	}
 	if err := w.Close(); err != nil {
-		return smtpError(ctx, err)
+		return smtpError(ctx, deadline, err)
 	}
-	return smtpError(ctx, c.Quit())
+	return smtpError(ctx, deadline, c.Quit())
 }
 
 // smtpError reports the context failure when cancellation or the deadline
 // ended the conversation, so callers can tell it apart from a server error.
-func smtpError(ctx context.Context, err error) error {
+func smtpError(ctx context.Context, deadline time.Time, err error) error {
 	if err == nil {
 		return nil
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return fmt.Errorf("smtp: %w", ctxErr)
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() && !deadline.IsZero() && time.Now().After(deadline) {
+		return fmt.Errorf("smtp: %w", context.DeadlineExceeded)
 	}
 	return err
 }

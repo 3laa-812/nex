@@ -85,7 +85,7 @@ func TestEmailLoginRequiresVerificationAndTokenIsSingleUse(t *testing.T) {
 	token := registerTestEmail(t, env, "verify@example.com", "")
 
 	_, err := env.svc.LoginEmail(ctx, EmailLoginCommand{Email: "verify@example.com", Password: "Str0ngPass!"})
-	requireAppErr(t, err, apperr.KindForbidden, "email_not_verified")
+	_ = requireAppErr(t, err, apperr.KindForbidden, "email_not_verified")
 
 	session, err := env.svc.VerifyEmail(ctx, token, "agent")
 	require.NoError(t, err)
@@ -94,10 +94,10 @@ func TestEmailLoginRequiresVerificationAndTokenIsSingleUse(t *testing.T) {
 	require.Equal(t, "verify@example.com", session.User.Email)
 
 	_, err = env.svc.VerifyEmail(ctx, token, "agent")
-	requireAppErr(t, err, apperr.KindValidation, "token_invalid")
+	_ = requireAppErr(t, err, apperr.KindValidation, "token_invalid")
 
 	_, err = env.svc.LoginEmail(ctx, EmailLoginCommand{Email: "verify@example.com", Password: "wrong-password"})
-	requireAppErr(t, err, apperr.KindUnauthorized, "invalid_credentials")
+	_ = requireAppErr(t, err, apperr.KindUnauthorized, "invalid_credentials")
 
 	login, err := env.svc.LoginEmail(ctx, EmailLoginCommand{Email: "verify@example.com", Password: "Str0ngPass!"})
 	require.NoError(t, err)
@@ -110,7 +110,7 @@ func TestVerifyEmailRejectsExpiredToken(t *testing.T) {
 	env.clock.now = env.clock.now.Add(domain.VerifyTokenTTL + time.Second)
 
 	_, err := env.svc.VerifyEmail(context.Background(), token, "")
-	requireAppErr(t, err, apperr.KindValidation, "token_invalid")
+	_ = requireAppErr(t, err, apperr.KindValidation, "token_invalid")
 	for _, c := range env.creds.creds {
 		require.Nil(t, c.EmailVerifiedAt)
 	}
@@ -129,7 +129,7 @@ func TestResendVerificationReplacesOldToken(t *testing.T) {
 	require.NotEqual(t, oldToken, newToken)
 
 	_, err := env.svc.VerifyEmail(ctx, oldToken, "")
-	requireAppErr(t, err, apperr.KindValidation, "token_invalid")
+	_ = requireAppErr(t, err, apperr.KindValidation, "token_invalid")
 	_, err = env.svc.VerifyEmail(ctx, newToken, "")
 	require.NoError(t, err)
 
@@ -159,14 +159,14 @@ func TestForgotPasswordResetRevokesSessionsAndIsSingleUse(t *testing.T) {
 
 	require.NoError(t, env.svc.ResetPassword(ctx, resetToken, "NewPassw0rd!"))
 	err = env.svc.ResetPassword(ctx, resetToken, "AnotherPass1!")
-	requireAppErr(t, err, apperr.KindValidation, "token_invalid")
+	_ = requireAppErr(t, err, apperr.KindValidation, "token_invalid")
 
 	_, err = env.svc.LoginEmail(ctx, EmailLoginCommand{Email: "reset@example.com", Password: "Str0ngPass!"})
-	requireAppErr(t, err, apperr.KindUnauthorized, "invalid_credentials")
+	_ = requireAppErr(t, err, apperr.KindUnauthorized, "invalid_credentials")
 	_, err = env.svc.LoginEmail(ctx, EmailLoginCommand{Email: "reset@example.com", Password: "NewPassw0rd!"})
 	require.NoError(t, err)
 	_, err = env.svc.Refresh(ctx, RefreshCommand{Token: session.RefreshToken})
-	requireAppErr(t, err, apperr.KindUnauthorized, CodeTokenReused)
+	_ = requireAppErr(t, err, apperr.KindUnauthorized, CodeTokenReused)
 
 	// Unknown accounts and passwordless accounts get no enumeration signal.
 	require.NoError(t, env.svc.ForgotPassword(ctx, "missing@example.com"))
@@ -186,7 +186,7 @@ func TestResetPasswordExpiresAndVerifiesUnverifiedAccount(t *testing.T) {
 	// An expired reset link changes nothing.
 	env.clock.now = env.clock.now.Add(domain.ResetTokenTTL + time.Second)
 	err := env.svc.ResetPassword(ctx, token, "NewPassw0rd!")
-	requireAppErr(t, err, apperr.KindValidation, "token_invalid")
+	_ = requireAppErr(t, err, apperr.KindValidation, "token_invalid")
 
 	require.NoError(t, env.svc.ForgotPassword(ctx, "unverified-reset@example.com"))
 	require.Len(t, env.mailer.resets, 2)

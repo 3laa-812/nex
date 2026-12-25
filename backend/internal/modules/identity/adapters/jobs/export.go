@@ -30,7 +30,6 @@ type ExportWorker struct {
 	river.WorkerDefaults[ExportArgs]
 
 	svc *identityapp.Service
-	log interface{ InfoContext(context.Context, string, ...any) }
 }
 
 // NewExportWorker builds the worker.

@@ -142,7 +142,11 @@ func (s *Store) UpdateBookingState(ctx context.Context, id uuid.UUID, from, to d
 // UpdateBookingStateTx is UpdateBookingState inside the caller's transaction,
 // so the state change and its outbox event commit together.
 func (s *Store) UpdateBookingStateTx(ctx context.Context, tx db.Tx, id uuid.UUID, from, to domain.BookingState, cancelledBy *uuid.UUID) (bool, error) {
-	n, err := s.q.WithTx(tx).UpdateBookingState(ctx, mentoringdb.UpdateBookingStateParams{
+	q := s.q
+	if tx != nil {
+		q = q.WithTx(tx)
+	}
+	n, err := q.UpdateBookingState(ctx, mentoringdb.UpdateBookingStateParams{
 		ID:          id,
 		State:       string(to),
 		FromState:   string(from),
@@ -164,7 +168,11 @@ func (s *Store) FlipExpiredHolds(ctx context.Context, tx db.Tx) error {
 
 // CountMentorBookingsInWeek counts held/confirmed bookings in [weekStart, weekEnd).
 func (s *Store) CountMentorBookingsInWeek(ctx context.Context, tx db.Tx, mentorID uuid.UUID, weekStart, weekEnd time.Time) (int, error) {
-	n, err := s.q.WithTx(tx).CountMentorBookingsInWeek(ctx, mentoringdb.CountMentorBookingsInWeekParams{
+	q := s.q
+	if tx != nil {
+		q = q.WithTx(tx)
+	}
+	n, err := q.CountMentorBookingsInWeek(ctx, mentoringdb.CountMentorBookingsInWeekParams{
 		MentorID:  mentorID,
 		WeekStart: weekStart.UTC(),
 		WeekEnd:   weekEnd.UTC(),
@@ -174,7 +182,11 @@ func (s *Store) CountMentorBookingsInWeek(ctx context.Context, tx db.Tx, mentorI
 
 // LockMentor acquires an advisory lock for a mentor.
 func (s *Store) LockMentor(ctx context.Context, tx db.Tx, mentorID uuid.UUID) error {
-	return s.q.WithTx(tx).LockMentor(ctx, mentorID.String())
+	q := s.q
+	if tx != nil {
+		q = q.WithTx(tx)
+	}
+	return q.LockMentor(ctx, mentorID.String())
 }
 
 // SetMeetingURL stores a meeting URL on a booking.
@@ -184,7 +196,11 @@ func (s *Store) SetMeetingURL(ctx context.Context, id uuid.UUID, url string) err
 
 // SetMeetingURLTx stores a meeting URL inside the caller's transaction.
 func (s *Store) SetMeetingURLTx(ctx context.Context, tx db.Tx, id uuid.UUID, url string) error {
-	return s.q.WithTx(tx).SetMeetingURL(ctx, mentoringdb.SetMeetingURLParams{ID: id, Url: &url})
+	q := s.q
+	if tx != nil {
+		q = q.WithTx(tx)
+	}
+	return q.SetMeetingURL(ctx, mentoringdb.SetMeetingURLParams{ID: id, Url: &url})
 }
 
 // SweepNoShow marks confirmed bookings past cutoff as no-show.

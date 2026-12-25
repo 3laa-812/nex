@@ -16,6 +16,7 @@ import (
 // Exports implements identityapp.ExportStore.
 type Exports struct{}
 
+// Create inserts a new account export row.
 func (Exports) Create(ctx context.Context, tx db.Tx, rec identityapp.AccountExportRecord) error {
 	_, err := tx.Exec(ctx, `
 		INSERT INTO identity.account_exports (id, user_id, status, created_at)
@@ -24,6 +25,7 @@ func (Exports) Create(ctx context.Context, tx db.Tx, rec identityapp.AccountExpo
 	return err
 }
 
+// Get returns an account export row owned by the user.
 func (Exports) Get(ctx context.Context, tx db.Tx, id, userID uuid.UUID) (identityapp.AccountExportRecord, error) {
 	var rec identityapp.AccountExportRecord
 	var readyAt, expiresAt *time.Time
@@ -55,6 +57,7 @@ func (Exports) Get(ctx context.Context, tx db.Tx, id, userID uuid.UUID) (identit
 	return rec, nil
 }
 
+// MarkRunning marks an export as running.
 func (Exports) MarkRunning(ctx context.Context, tx db.Tx, id uuid.UUID) error {
 	_, err := tx.Exec(ctx, `
 		UPDATE identity.account_exports SET status = 'running' WHERE id = $1 AND status = 'queued'
@@ -62,6 +65,7 @@ func (Exports) MarkRunning(ctx context.Context, tx db.Tx, id uuid.UUID) error {
 	return err
 }
 
+// MarkReady stores the generated export payload.
 func (Exports) MarkReady(ctx context.Context, tx db.Tx, id uuid.UUID, data []byte, tokenHash string, expiresAt time.Time) error {
 	_, err := tx.Exec(ctx, `
 		UPDATE identity.account_exports
@@ -71,6 +75,7 @@ func (Exports) MarkReady(ctx context.Context, tx db.Tx, id uuid.UUID, data []byt
 	return err
 }
 
+// MarkFailed records an export failure.
 func (Exports) MarkFailed(ctx context.Context, tx db.Tx, id uuid.UUID, errMsg string) error {
 	_, err := tx.Exec(ctx, `
 		UPDATE identity.account_exports SET status = 'failed', error = $2 WHERE id = $1

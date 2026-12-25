@@ -381,8 +381,8 @@ func (r *fakeApps) LatestForUser(_ context.Context, _ db.Tx, userID uuid.UUID) (
 		}
 		if out == nil || a.CreatedAt.After(out.CreatedAt) ||
 			(a.CreatedAt.Equal(out.CreatedAt) && a.ID.String() > out.ID.String()) {
-			copy := a
-			out = &copy
+			latest := a
+			out = &latest
 		}
 	}
 	if out == nil {

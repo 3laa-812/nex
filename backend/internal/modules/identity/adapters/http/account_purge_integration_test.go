@@ -11,16 +11,17 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"github.com/3laa-812/nex/backend/internal/platform/api"
-	identityapp "github.com/3laa-812/nex/backend/internal/modules/identity/app"
 	identitypg "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/postgres"
+	identityapp "github.com/3laa-812/nex/backend/internal/modules/identity/app"
+	"github.com/3laa-812/nex/backend/internal/platform/api"
 	"github.com/3laa-812/nex/backend/internal/platform/auth"
+	"github.com/3laa-812/nex/backend/internal/platform/clock"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
 	"github.com/3laa-812/nex/backend/internal/platform/ids"
-	"github.com/3laa-812/nex/backend/internal/platform/clock"
 	"github.com/3laa-812/nex/backend/internal/platform/testkit"
 	"net/http/httptest"
 )
@@ -106,19 +107,26 @@ func TestAccountPurgeEndToEndIntegration(t *testing.T) {
 	resp, _ = doJSON(t, client, "POST", ts.URL+"/v1/me/deletion", nil, tp.AccessToken, nil)
 	require.Equal(t, http.StatusAccepted, resp.StatusCode)
 
+	// Remember the account id; purge anonymizes the email, so it cannot be
+	// looked up by the original address afterwards.
+	var userID uuid.UUID
+	err := pool.QueryRow(context.Background(), "SELECT id FROM identity.users WHERE email = $1", "purge-me@example.com").Scan(&userID)
+	require.NoError(t, err)
+
 	// Move the account past the 30-day grace period.
-	_, err := pool.Exec(context.Background(), "UPDATE identity.users SET deleted_at = now() - interval '31 days' WHERE email = $1", "purge-me@example.com")
+	_, err = pool.Exec(context.Background(), "UPDATE identity.users SET deleted_at = now() - interval '31 days' WHERE email = $1", "purge-me@example.com")
 	require.NoError(t, err)
 
 	count, err := svc.PurgeDueAccounts(context.Background(), 10)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, count, 1)
 
-	// The account is now purged in identity.
-	var status string
-	err = pool.QueryRow(context.Background(), "SELECT status FROM identity.users WHERE email = $1", "purge-me@example.com").Scan(&status)
+	// The account is now purged in identity. The email is anonymized, so look
+	// it up by id and check the purge marker instead of a status string.
+	var purgedAt *time.Time
+	err = pool.QueryRow(context.Background(), "SELECT deletion_purged_at FROM identity.users WHERE id = $1", userID).Scan(&purgedAt)
 	require.NoError(t, err)
-	require.Equal(t, "purged", status)
+	require.NotNil(t, purgedAt)
 
 	// PurgeDueAccounts emitted a user.purge outbox event for module consumers.
 	var eventType string

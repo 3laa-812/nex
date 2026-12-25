@@ -181,7 +181,11 @@ func (s *Store) CreateActionItemTx(ctx context.Context, tx db.Tx, bookingID, stu
 		t := *topicID
 		topicArg = &t
 	}
-	_, err := s.q.WithTx(tx).InsertActionItem(ctx, mentoringdb.InsertActionItemParams{
+	q := s.q
+	if tx != nil {
+		q = q.WithTx(tx)
+	}
+	_, err := q.InsertActionItem(ctx, mentoringdb.InsertActionItemParams{
 		ID:        id,
 		BookingID: bookingID,
 		StudentID: studentID,

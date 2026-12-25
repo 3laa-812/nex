@@ -51,18 +51,19 @@ func TestUnconfiguredSMTPFails(t *testing.T) {
 }
 
 func TestSMTPRespectsContextCancellation(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	lc := net.ListenConfig{}
+	ln, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	// Accept and stay silent, like a stalled SMTP server.
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		time.Sleep(time.Second)
 	}()
 
@@ -80,18 +81,19 @@ func TestSMTPRespectsContextCancellation(t *testing.T) {
 }
 
 func TestSMTPSendsVerificationMessage(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	lc := net.ListenConfig{}
+	ln, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	data := make(chan string, 1)
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		r := bufio.NewReader(conn)
 		write := func(line string) { _, _ = conn.Write([]byte(line + "\r\n")) }
 		write("220 fake ESMTP")

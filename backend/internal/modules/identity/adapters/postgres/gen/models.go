@@ -12,6 +12,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type IdentityAccountExport struct {
+	ID                uuid.UUID          `json:"id"`
+	UserID            uuid.UUID          `json:"user_id"`
+	Status            string             `json:"status"`
+	Data              []byte             `json:"data"`
+	DownloadTokenHash *string            `json:"download_token_hash"`
+	CreatedAt         time.Time          `json:"created_at"`
+	ReadyAt           pgtype.Timestamptz `json:"ready_at"`
+	ExpiresAt         pgtype.Timestamptz `json:"expires_at"`
+	Error             *string            `json:"error"`
+}
+
 type IdentityAuthIdentity struct {
 	Provider  string    `json:"provider"`
 	Subject   string    `json:"subject"`
