@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/shared/i18n/navigation";
+import { landingPath, localeLessPath, safeReturnTo } from "@/shared/auth/roles";
 import { Button, Field } from "@/shared/ui";
 
 type Mode = "login" | "register" | "forgot" | "restore";
@@ -39,8 +40,16 @@ async function postJSON<T>(url: string, body: unknown): Promise<{ ok: boolean; s
   return { ok: res.ok, status: res.status, data };
 }
 
-export function AuthForm({ googleClientId }: { googleClientId: string }) {
+export function AuthForm({
+  googleClientId,
+  returnTo,
+}: {
+  googleClientId: string;
+  /** A safe, locale-prefixed path the guard that sent the user here wanted. */
+  returnTo?: string | null;
+}) {
   const t = useTranslations("auth");
+  const locale = useLocale();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
@@ -51,11 +60,25 @@ export function AuthForm({ googleClientId }: { googleClientId: string }) {
   const [error, setError] = useState("");
   const [needResend, setNeedResend] = useState(false);
   const googleRef = useRef<HTMLDivElement>(null);
-
-  	const goHome = useCallback(() => {
-		router.replace("/home");
-		router.refresh();
-	}, [router]);
+  // Land where the guard wanted the user, else where their role and onboarding
+  // state say they belong. Bootstrap is the only extra round trip.
+  const goHome = useCallback(async () => {
+    let onboardingDone = true;
+    let roles: string[] = [];
+    try {
+      const res = await fetch("/api/v1/me/bootstrap");
+      if (res.ok) {
+        const body = (await res.json()) as { onboardingDone?: boolean; user?: { roles?: string[] } };
+        onboardingDone = body.onboardingDone ?? true;
+        roles = body.user?.roles ?? [];
+      }
+    } catch {
+      // A failed bootstrap still lands somewhere safe.
+    }
+    const target = safeReturnTo(returnTo, locale) ?? landingPath(locale, roles, onboardingDone);
+    router.replace(localeLessPath(target, locale));
+    router.refresh();
+  }, [locale, returnTo, router]);
 
   useEffect(() => {
     if (!googleClientId || !googleRef.current || mode !== "login") return;

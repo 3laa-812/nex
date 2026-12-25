@@ -1,6 +1,6 @@
 -- name: GetStudentProfile :one
 SELECT user_id, university, faculty, study_year, goal, weekly_hours, bio, links,
-       track_interest, onboarding_done, version, updated_at
+       track_interest, onboarding_done, version, updated_at, graduation_year, target_role_id
 FROM identity.student_profiles
 WHERE user_id = sqlc.arg('user_id');
 
@@ -9,14 +9,16 @@ WHERE user_id = sqlc.arg('user_id');
 -- caller's version is current, so a stale editor cannot overwrite a newer one.
 -- The first write (no row yet) is accepted with version 0.
 INSERT INTO identity.student_profiles (
-  user_id, university, faculty, study_year, goal, weekly_hours, bio, links,
-  track_interest, onboarding_done
+  user_id, university, faculty, study_year, graduation_year, goal, target_role_id,
+  weekly_hours, bio, links, track_interest, onboarding_done
 ) VALUES (
   sqlc.arg('user_id'),
   sqlc.narg('university'),
   sqlc.narg('faculty'),
   sqlc.narg('study_year'),
+  sqlc.narg('graduation_year'),
   sqlc.narg('goal'),
+  sqlc.narg('target_role_id'),
   sqlc.narg('weekly_hours'),
   sqlc.narg('bio'),
   sqlc.arg('links'),
@@ -27,7 +29,9 @@ ON CONFLICT (user_id) DO UPDATE SET
   university      = EXCLUDED.university,
   faculty         = EXCLUDED.faculty,
   study_year      = EXCLUDED.study_year,
+  graduation_year = EXCLUDED.graduation_year,
   goal            = EXCLUDED.goal,
+  target_role_id  = EXCLUDED.target_role_id,
   weekly_hours    = EXCLUDED.weekly_hours,
   bio             = EXCLUDED.bio,
   links           = EXCLUDED.links,
@@ -36,7 +40,7 @@ ON CONFLICT (user_id) DO UPDATE SET
   version         = identity.student_profiles.version + 1
 WHERE identity.student_profiles.version = sqlc.arg('expected_version')
 RETURNING user_id, university, faculty, study_year, goal, weekly_hours, bio, links,
-          track_interest, onboarding_done, version, updated_at;
+          track_interest, onboarding_done, version, updated_at, graduation_year, target_role_id;
 
 -- name: GetMentorProfile :one
 SELECT user_id, kind, headline, bio, years_experience, level, company, hide_company,

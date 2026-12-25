@@ -499,9 +499,19 @@ func (h *Handler) PutStudentProfile(ctx context.Context, req apigen.PutStudentPr
 		University:     nullableStringPtr(req.Body.University),
 		Faculty:        nullableStringPtr(req.Body.Faculty),
 		StudyYear:      nullableIntPtr(req.Body.StudyYear),
+		GraduationYear: nullableIntPtr(req.Body.GraduationYear),
 		WeeklyHours:    nullableIntPtr(req.Body.WeeklyHours),
 		Bio:            nullableStringPtr(req.Body.Bio),
 		OnboardingDone: boolPtr(req.Body.OnboardingDone),
+	}
+	// The catalog owns job roles; the id is parsed here so a malformed one is a
+	// 400 and not a database error.
+	if req.Body.TargetRoleId != nil {
+		roleID, err := uuid.Parse(req.Body.TargetRoleId.String())
+		if err != nil {
+			return nil, apperr.BadRequest("bad targetRoleId")
+		}
+		edit.TargetRoleID = &roleID
 	}
 	if req.Body.Goal != nil {
 		g := domain.Goal(*req.Body.Goal)
@@ -822,6 +832,14 @@ func toStudentProfile(v app.StudentProfileView) apigen.StudentProfile {
 	if p.StudyYear != nil {
 		v := *p.StudyYear
 		out.StudyYear = &v
+	}
+	if p.GraduationYear != nil {
+		v := *p.GraduationYear
+		out.GraduationYear = &v
+	}
+	if p.TargetRoleID != nil {
+		v := openapi_types.UUID(*p.TargetRoleID)
+		out.TargetRoleId = &v
 	}
 	if p.Goal != nil {
 		v := apigen.Goal(*p.Goal)

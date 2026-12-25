@@ -3052,7 +3052,10 @@ export interface components {
             university?: string | null;
             faculty?: string | null;
             studyYear?: number | null;
+            graduationYear?: number | null;
             goal?: components["schemas"]["Goal"] | null;
+            /** Format: uuid */
+            targetRoleId?: string | null;
             weeklyHours?: number | null;
             bio?: string | null;
             links: components["schemas"]["ProfileLink"][];
@@ -3066,7 +3069,10 @@ export interface components {
             university?: string | null;
             faculty?: string | null;
             studyYear?: number | null;
+            graduationYear?: number | null;
             goal?: components["schemas"]["Goal"] | null;
+            /** Format: uuid */
+            targetRoleId?: string | null;
             weeklyHours?: number | null;
             bio?: string | null;
             links?: components["schemas"]["ProfileLink"][];

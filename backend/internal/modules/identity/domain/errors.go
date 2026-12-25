@@ -31,6 +31,7 @@ var (
 	ErrProfileNotFound      = errors.New("identity: profile not found")
 	ErrVersionConflict      = errors.New("identity: profile version is stale")
 	ErrStudyYearInvalid     = errors.New("identity: study year must be 1-7")
+	ErrGraduationYearInvalid = errors.New("identity: graduation year must be 2000-2100")
 	ErrWeeklyHoursInvalid   = errors.New("identity: weekly hours must be 1-80")
 	ErrGoalInvalid          = errors.New("identity: unknown study goal")
 	ErrBioTooLong           = errors.New("identity: bio is longer than 1000 characters")
