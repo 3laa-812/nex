@@ -222,6 +222,9 @@ func (c Config) validate() error {
 			return errors.New("config: NEX_CLAMAV_ADDR must be host:port")
 		}
 	}
+	if c.OpsAddr != "" && (c.OpsAddr == c.HTTPAddr || c.OpsAddr == c.WSAddr) {
+		return errors.New("config: NEX_OPS_ADDR must differ from NEX_HTTP_ADDR and NEX_WS_ADDR")
+	}
 	return nil
 }
 
