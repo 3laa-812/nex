@@ -136,6 +136,12 @@ Run migrations before enabling API and worker services:
 
 Do not run migrations on every API replica startup. Do not run destructive database commands.
 
+## API documentation
+
+Swagger UI is served at `/docs` on the public API and reads the embedded OpenAPI
+contract from `/docs/openapi.yaml`. Both paths are public. The page loads the
+UI assets from unpkg, so the browser needs internet access.
+
 ## Health checks
 
 - Liveness: `GET /healthz` returns process health and does not check dependencies.

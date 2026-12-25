@@ -605,6 +605,7 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 		srv.SetUploads(mediaHandler)
 	}
 	srv.Mount(r)
+	api.MountDocs(r)
 
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
 		httpx.WriteProblem(w, req, httpx.ProblemNotFound)
@@ -1486,7 +1487,8 @@ func routeRateLimitPolicy(r *http.Request) ratelimit.Policy {
 
 func isPublicPath(p string) bool {
 	switch p {
-	case "/healthz", "/readyz", "/metrics", "/v1/ping", "/.well-known/jwks.json":
+	case "/healthz", "/readyz", "/metrics", "/v1/ping", "/.well-known/jwks.json",
+		"/docs", "/docs/", "/docs/openapi.yaml":
 		return true
 	case "/v1/auth/exchange", "/v1/auth/refresh",
 		"/v1/auth/email/register", "/v1/auth/email/verify", "/v1/auth/email/login",

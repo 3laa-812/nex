@@ -46,3 +46,6 @@ http://localhost:3000/en/design-system (and `/ar/design-system`).
 `backend/api/openapi.yaml` is the single API contract. Backend generates
 server types from it (`make api-gen`); the frontend generates its client
 types from it (`pnpm api:gen`). CI fails if either side drifts.
+
+The API serves Swagger UI at `/docs` and the raw contract at
+`/docs/openapi.yaml`. Both are public and read from the embedded spec.
