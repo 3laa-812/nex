@@ -106,8 +106,10 @@ export function OnboardingFlow({
       return;
     }
     if (await persist(true)) {
+      // The student group reads cookies on every request (instant = false), so
+      // the push alone renders the dashboard with the finished profile. A
+      // refresh() here cancels the push that is still in flight.
       router.push("/home");
-      router.refresh();
     }
   }
 
@@ -192,7 +194,7 @@ export function OnboardingFlow({
                 value={draft.goal ?? ""}
                 onChange={(e) => setDraft({ ...draft, goal: (e.target.value || null) as Goal | null })}
               >
-                <option value="">{t("rolePlaceholder")}</option>
+                <option value="">{t("goalPlaceholder")}</option>
                 {goals.map((goal) => (
                   <option key={goal} value={goal}>
                     {g(goal)}

@@ -169,7 +169,7 @@ export function ProfileForm({
               value={draft.goal ?? ""}
               onChange={(e) => setDraft({ ...draft, goal: (e.target.value || null) as Goal | null })}
             >
-              <option value="">{t("goal")}</option>
+              <option value="">{t("goalPlaceholder")}</option>
               {GOALS.map((goal) => (
                 <option key={goal} value={goal}>
                   {g(goal)}

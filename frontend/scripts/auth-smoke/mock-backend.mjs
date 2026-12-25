@@ -13,6 +13,26 @@ import { createServer } from "node:http";
 const port = Number(process.argv[2] ?? 8080);
 const iso = (ms) => new Date(Date.now() + ms).toISOString();
 const LIVE = ["at-2", "at-3"];
+const TRACK_IDS = ["00000000-0000-7000-8000-0000000000c1", "00000000-0000-7000-8000-0000000000c2"];
+const ROLE_IDS = ["00000000-0000-7000-8000-0000000000d1", "00000000-0000-7000-8000-0000000000d2"];
+
+// The profile is stateful on purpose: a PUT has to be visible to the next GET,
+// otherwise "the answer was saved" cannot be checked.
+let profileState = {
+  userId: "00000000-0000-7000-8000-000000000001",
+  university: null,
+  faculty: "Computer science",
+  studyYear: 3,
+  graduationYear: null,
+  goal: "internship",
+  targetRoleId: null,
+  weeklyHours: null,
+  bio: null,
+  links: [],
+  trackInterest: [],
+  onboardingDone: false,
+  version: 1,
+};
 
 const me = (roles) => ({
   id: "00000000-0000-7000-8000-000000000001",
@@ -78,24 +98,17 @@ const server = createServer(async (req, res) => {
 
   if (req.method === "GET" && url.pathname === "/v1/me/student-profile") {
     if (!LIVE.includes(bearer)) return json(res, 401, { code: "unauthenticated" });
-    res.writeHead(200, { "content-type": "application/json", etag: 'W/"1"' });
-    return res.end(
-      JSON.stringify({
-        userId: "00000000-0000-7000-8000-000000000001",
-        university: null,
-        faculty: "Computer science",
-        studyYear: 3,
-        graduationYear: null,
-        goal: "internship",
-        targetRoleId: null,
-        weeklyHours: null,
-        bio: null,
-        links: [],
-        trackInterest: [],
-        onboardingDone: false,
-        version: 1,
-      }),
-    );
+    res.writeHead(200, { "content-type": "application/json", etag: `W/"${profileState.version}"` });
+    return res.end(JSON.stringify(profileState));
+  }
+
+  if (req.method === "PUT" && url.pathname === "/v1/me/student-profile") {
+    if (!LIVE.includes(bearer)) return json(res, 401, { code: "unauthenticated" });
+    const current = Number((req.headers["if-match"] ?? `"${profileState.version}"`).replace(/[^0-9]/g, "")) || 0;
+    if (current !== profileState.version) return json(res, 412, { code: "version_conflict" });
+    profileState = { ...profileState, ...body, version: current + 1 };
+    res.writeHead(200, { "content-type": "application/json", etag: `W/"${profileState.version}"` });
+    return res.end(JSON.stringify(profileState));
   }
 
   if (req.method === "GET" && url.pathname === "/v1/me/dashboard") {
@@ -108,39 +121,24 @@ const server = createServer(async (req, res) => {
     });
   }
 
-  if (req.method === "PUT" && url.pathname === "/v1/me/student-profile") {
-    if (!LIVE.includes(bearer)) return json(res, 401, { code: "unauthenticated" });
-    const current = Number((req.headers["if-match"] ?? '"1"').replace(/[^0-9]/g, "")) || 1;
-    res.writeHead(200, { "content-type": "application/json", etag: `W/"${current + 1}"` });
-    return res.end(
-      JSON.stringify({
-        userId: "00000000-0000-7000-8000-000000000001",
-        university: body.university ?? null,
-        faculty: body.faculty ?? null,
-        studyYear: body.studyYear ?? null,
-        graduationYear: body.graduationYear ?? null,
-        goal: body.goal ?? null,
-        targetRoleId: body.targetRoleId ?? null,
-        weeklyHours: body.weeklyHours ?? null,
-        bio: body.bio ?? null,
-        links: body.links ?? [],
-        trackInterest: body.trackInterest ?? [],
-        onboardingDone: Boolean(body.onboardingDone),
-        version: current + 1,
-      }),
-    );
-  }
-
   if (req.method === "GET" && url.pathname === "/v1/tracks") {
     return json(res, 200, {
       items: [
-        { id: "00000000-0000-7000-8000-0000000000t1".replace("t1", "11"), slug: "frontend", name: { ar: "الواجهات", en: "Frontend" }, family: "engineering", position: 1 },
+        { id: TRACK_IDS[0], slug: "frontend", name: { ar: "الواجهات", en: "Frontend" }, family: "engineering", position: 1 },
+        { id: TRACK_IDS[1], slug: "data", name: { ar: "البيانات", en: "Data" }, family: "engineering", position: 2 },
       ],
     });
   }
 
   if (req.method === "GET" && url.pathname === "/v1/job-roles") {
-    return json(res, 200, { items: [], nextCursor: null });
+    const trackId = url.searchParams.get("trackId") ?? TRACK_IDS[0];
+    return json(res, 200, {
+      items: [
+        { id: ROLE_IDS[0], trackId, slug: "frontend-developer", name: { ar: "مطوّر واجهات", en: "Frontend developer" }, level: "junior", skills: [] },
+        { id: ROLE_IDS[1], trackId, slug: "qa-engineer", name: { ar: "مهندس اختبار", en: "QA engineer" }, level: "mid", skills: [] },
+      ],
+      nextCursor: null,
+    });
   }
 
   if (!LIVE.includes(bearer)) return json(res, 401, { code: "unauthenticated" });

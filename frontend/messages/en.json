@@ -177,7 +177,8 @@
     "loading": "Loading...",
     "emptyTracks": "No tracks are available yet.",
     "emptyRoles": "No roles for this track yet.",
-    "chooseOne": "Pick an answer to continue."
+    "chooseOne": "Pick an answer to continue.",
+    "goalPlaceholder": "Choose a goal"
   },
   "profile": {
     "title": "Your profile",
@@ -202,6 +203,7 @@
     "saved": "Your profile is saved.",
     "failed": "Could not save. Try again.",
     "conflict": "The profile changed somewhere else. Reload the page.",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "goalPlaceholder": "Choose a goal"
   }
 }
