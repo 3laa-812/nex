@@ -1399,40 +1399,41 @@ func authKeys(cfg config.Config, log *slog.Logger) (ed25519.PrivateKey, map[stri
 	if activeKID == "" {
 		return nil, nil, errors.New("api: auth active key id is required")
 	}
-	if path := cfg.AuthPrivateKeyFile; path != "" {
-		raw, err := os.ReadFile(path) // #nosec G304 -- operator-supplied config path
-		if err != nil {
-			return nil, nil, fmt.Errorf("api: read auth key: %w", err)
-		}
-		priv, err := auth.ParsePrivateKeyPEM(raw)
-		if err != nil {
+	priv, both, err := auth.LoadPrivateKey(cfg.AuthPrivateKeyPEM, cfg.AuthPrivateKeyFile)
+	if err != nil {
+		// Local and test environments may fall back to an ephemeral key only
+		// when no key is configured at all. A configured invalid key must fail.
+		if cfg.IsDeployed() || cfg.AuthPrivateKeyPEM != "" || cfg.AuthPrivateKeyFile != "" {
 			return nil, nil, fmt.Errorf("api: auth key: %w", err)
 		}
-		pubKeys := map[string]ed25519.PublicKey{activeKID: priv.Public().(ed25519.PublicKey)}
-		if cfg.AuthPublicKeysFile != "" {
-			rawKeys, err := os.ReadFile(cfg.AuthPublicKeysFile) // #nosec G304 -- operator-supplied config path
-			if err != nil {
-				return nil, nil, fmt.Errorf("api: read auth public keys: %w", err)
-			}
-			extra, err := auth.ParsePublicKeysJSON(rawKeys)
-			if err != nil {
-				return nil, nil, fmt.Errorf("api: auth public keys: %w", err)
-			}
-			for kid, key := range extra {
-				pubKeys[kid] = key
-			}
+		pub, priv2, genErr := auth.GenerateKey()
+		if genErr != nil {
+			return nil, nil, genErr
 		}
-		if err := auth.ValidateKeyRing(activeKID, priv, pubKeys); err != nil {
-			return nil, nil, fmt.Errorf("api: auth key ring: %w", err)
+		log.Warn("auth: using an ephemeral development key; set NEX_AUTH_PRIVATE_KEY_PEM or NEX_AUTH_PRIVATE_KEY_FILE to keep tokens valid across restarts")
+		return priv2, map[string]ed25519.PublicKey{activeKID: pub}, nil
+	}
+	if both {
+		log.Warn("auth: both NEX_AUTH_PRIVATE_KEY_PEM and NEX_AUTH_PRIVATE_KEY_FILE are set; using the environment PEM")
+	}
+	pubKeys := map[string]ed25519.PublicKey{activeKID: priv.Public().(ed25519.PublicKey)}
+	if cfg.AuthPublicKeysFile != "" {
+		rawKeys, err := os.ReadFile(cfg.AuthPublicKeysFile) // #nosec G304 -- operator-supplied config path
+		if err != nil {
+			return nil, nil, fmt.Errorf("api: read auth public keys: %w", err)
 		}
-		return priv, pubKeys, nil
+		extra, err := auth.ParsePublicKeysJSON(rawKeys)
+		if err != nil {
+			return nil, nil, fmt.Errorf("api: auth public keys: %w", err)
+		}
+		for kid, key := range extra {
+			pubKeys[kid] = key
+		}
 	}
-	pub, priv, err := auth.GenerateKey()
-	if err != nil {
-		return nil, nil, err
+	if err := auth.ValidateKeyRing(activeKID, priv, pubKeys); err != nil {
+		return nil, nil, fmt.Errorf("api: auth key ring: %w", err)
 	}
-	log.Warn("auth: using an ephemeral development key; set NEX_AUTH_PRIVATE_KEY_FILE to keep tokens valid across restarts")
-	return priv, map[string]ed25519.PublicKey{activeKID: pub}, nil
+	return priv, pubKeys, nil
 }
 
 // jwksDocument renders the public keys in the shape of the OpenAPI Jwks schema.

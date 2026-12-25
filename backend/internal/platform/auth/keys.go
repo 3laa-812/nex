@@ -9,6 +9,8 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"os"
+	"strings"
 )
 
 // Errors from key handling.
@@ -52,6 +54,34 @@ func ParsePrivateKeyPEM(data []byte) (ed25519.PrivateKey, error) {
 		return nil, fmt.Errorf("%w: not an ed25519 key", ErrInvalidPrivateKey)
 	}
 	return edKey, nil
+}
+
+// LoadPrivateKey resolves the signing key from configuration. A non-empty PEM
+// value takes precedence over a key file. The bool result reports that both
+// sources were configured, so the caller can warn without logging key data.
+func LoadPrivateKey(pemValue, filePath string) (ed25519.PrivateKey, bool, error) {
+	pemValue = strings.TrimSpace(pemValue)
+	filePath = strings.TrimSpace(filePath)
+	both := pemValue != "" && filePath != ""
+	if pemValue != "" {
+		priv, err := ParsePrivateKeyPEM([]byte(pemValue))
+		if err != nil {
+			return nil, both, fmt.Errorf("auth: NEX_AUTH_PRIVATE_KEY_PEM: %w", err)
+		}
+		return priv, both, nil
+	}
+	if filePath != "" {
+		raw, err := os.ReadFile(filePath) // #nosec G304 -- operator-supplied config path
+		if err != nil {
+			return nil, false, fmt.Errorf("auth: read key file: %w", err)
+		}
+		priv, err := ParsePrivateKeyPEM(raw)
+		if err != nil {
+			return nil, false, fmt.Errorf("auth: NEX_AUTH_PRIVATE_KEY_FILE: %w", err)
+		}
+		return priv, false, nil
+	}
+	return nil, false, errors.New("auth: no private key configured")
 }
 
 // JWK is one key in a JSON Web Key Set (RFC 7517).

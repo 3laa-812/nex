@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -17,9 +19,12 @@ type Config struct {
 	Env      string `env:"NEX_ENV" envDefault:"local"` // local | staging | production
 	LogLevel string `env:"NEX_LOG_LEVEL" envDefault:"info"`
 
-	HTTPAddr string `env:"NEX_HTTP_ADDR" envDefault:":8080"` // api
-	WSAddr   string `env:"NEX_WS_ADDR" envDefault:":8081"`   // ws
+	HTTPAddr string `env:"NEX_HTTP_ADDR"` // api; empty falls back to PORT or :8080
+	WSAddr   string `env:"NEX_WS_ADDR"`   // ws; empty falls back to PORT or :8081
 	OpsAddr  string `env:"NEX_OPS_ADDR" envDefault:":9090"`  // worker health and metrics
+	// Port is supplied by Railway for public services. It is a fallback for
+	// HTTPAddr (api) and WSAddr (ws) when those are not set explicitly.
+	Port string `env:"PORT"`
 
 	DatabaseURL     string        `env:"NEX_DATABASE_URL,required"`
 	DBMaxConns      int32         `env:"NEX_DB_MAX_CONNS" envDefault:"20"`
@@ -43,6 +48,7 @@ type Config struct {
 	// Auth (backend design §16, ADR-0007). Staging and production must set the
 	// key file; local development falls back to an ephemeral key.
 	AuthPrivateKeyFile string        `env:"NEX_AUTH_PRIVATE_KEY_FILE"`
+	AuthPrivateKeyPEM  string        `env:"NEX_AUTH_PRIVATE_KEY_PEM"`
 	AuthKID            string        `env:"NEX_AUTH_KID" envDefault:"local-1"`
 	AuthActiveKID      string        `env:"NEX_AUTH_ACTIVE_KID"`
 	AuthPublicKeysFile string        `env:"NEX_AUTH_PUBLIC_KEYS_FILE"`
@@ -105,7 +111,49 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
 	}
+	if err := cfg.normalize(); err != nil {
+		return Config{}, err
+	}
 	return cfg, cfg.validate()
+}
+
+// normalize applies Railway PORT fallbacks and trims auth key inputs. It runs
+// before validation so empty values become clear configuration errors.
+func (c *Config) normalize() error {
+	c.AuthPrivateKeyFile = strings.TrimSpace(c.AuthPrivateKeyFile)
+	c.AuthPrivateKeyPEM = strings.TrimSpace(c.AuthPrivateKeyPEM)
+	c.AuthPublicKeysFile = strings.TrimSpace(c.AuthPublicKeysFile)
+	if strings.TrimSpace(c.Port) != "" {
+		port, err := parsePort(c.Port)
+		if err != nil {
+			return err
+		}
+		railwayAddr := ":" + strconv.Itoa(port)
+		if strings.TrimSpace(c.HTTPAddr) == "" {
+			c.HTTPAddr = railwayAddr
+		}
+		if strings.TrimSpace(c.WSAddr) == "" {
+			c.WSAddr = railwayAddr
+		}
+	}
+	if strings.TrimSpace(c.HTTPAddr) == "" {
+		c.HTTPAddr = ":8080"
+	}
+	if strings.TrimSpace(c.WSAddr) == "" {
+		c.WSAddr = ":8081"
+	}
+	return nil
+}
+
+// parsePort validates a Railway PORT value and returns its numeric value.
+func parsePort(raw string) (int, error) {
+	s := strings.TrimSpace(raw)
+	s = strings.TrimPrefix(s, ":")
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 1 || n > 65535 {
+		return 0, fmt.Errorf("config: PORT must be a valid TCP port (1-65535), got %q", raw)
+	}
+	return n, nil
 }
 
 func (c Config) validate() error {
@@ -126,8 +174,8 @@ func (c Config) validate() error {
 	if c.QueueCritical < 1 || c.QueueDefault < 1 || c.QueueBulk < 1 {
 		return errors.New("config: every NEX_WORKER_QUEUE_* value must be at least 1")
 	}
-	if c.IsDeployed() && c.AuthPrivateKeyFile == "" {
-		return errors.New("config: NEX_AUTH_PRIVATE_KEY_FILE is required in staging and production")
+	if c.IsDeployed() && c.AuthPrivateKeyPEM == "" && c.AuthPrivateKeyFile == "" {
+		return errors.New("config: NEX_AUTH_PRIVATE_KEY_PEM or NEX_AUTH_PRIVATE_KEY_FILE is required in staging and production")
 	}
 	if c.IsDeployed() && !c.RateLimitEnabled {
 		return errors.New("config: NEX_RATE_LIMIT_ENABLED must be true in staging and production")
