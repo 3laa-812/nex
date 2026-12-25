@@ -10,7 +10,10 @@ import (
 
 // EraseUser deletes mentoring data for the purged mentor or student.
 func (s *Store) EraseUser(ctx context.Context, tx db.Tx, userID uuid.UUID) error {
-	q := s.q.WithTx(tx)
+	q := s.q
+	if tx != nil {
+		q = q.WithTx(tx)
+	}
 	if err := q.PurgeMentoringFeedback(ctx, userID); err != nil {
 		return err
 	}
