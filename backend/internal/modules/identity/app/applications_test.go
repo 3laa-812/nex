@@ -40,7 +40,7 @@ func TestSubmitApplicationValidatesPayloadAndQueue(t *testing.T) {
 	require.True(t, env.events.has(EventMentorApplicationSubmitted))
 
 	_, err = env.svc.SubmitApplication(ctx, SubmitApplicationCommand{UserID: u.ID, Payload: careerPayload()})
-	requireAppErr(t, err, apperr.KindConflict, CodeInvalidState)
+	_ = requireAppErr(t, err, apperr.KindConflict, CodeInvalidState)
 
 	_, err = env.svc.DecideApplication(ctx, DecideApplicationCommand{
 		ApplicationID: first.Application.ID,
@@ -72,7 +72,7 @@ func TestSubmitApplicationValidatesPayloadAndQueue(t *testing.T) {
 		ReviewerID:    uuid.New(),
 		Approve:       true,
 	})
-	requireAppErr(t, err, apperr.KindConflict, CodeInvalidState)
+	_ = requireAppErr(t, err, apperr.KindConflict, CodeInvalidState)
 }
 
 func TestApproveApplicationGrantsMentorProfileAndPermissions(t *testing.T) {
@@ -121,7 +121,7 @@ func TestApproveApplicationGrantsMentorProfileAndPermissions(t *testing.T) {
 		ReviewerID:    uuid.New(),
 		Approve:       true,
 	})
-	requireAppErr(t, err, apperr.KindConflict, CodeInvalidState)
+	_ = requireAppErr(t, err, apperr.KindConflict, CodeInvalidState)
 }
 
 func TestSubmitApplicationBlocksInactiveUser(t *testing.T) {
@@ -133,7 +133,7 @@ func TestSubmitApplicationBlocksInactiveUser(t *testing.T) {
 	env.users.put(u)
 
 	_, err = env.svc.SubmitApplication(ctx, SubmitApplicationCommand{UserID: u.ID, Payload: careerPayload()})
-	requireAppErr(t, err, apperr.KindForbidden, CodeAccountBlocked)
+	_ = requireAppErr(t, err, apperr.KindForbidden, CodeAccountBlocked)
 }
 
 func hasRoleForTest(env *testEnv, userID uuid.UUID, role domain.Role) bool {

@@ -77,9 +77,6 @@ func (s *SMTP) send(ctx context.Context, to, subject, body string) error {
 	if s == nil || s.Addr == "" || s.From == "" {
 		return errors.New("smtp is not configured")
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	timeout := s.Timeout
 	if timeout <= 0 {
 		timeout = defaultSMTPTimeout

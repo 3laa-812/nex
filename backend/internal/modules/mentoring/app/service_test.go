@@ -102,8 +102,8 @@ func (r *fakeRepo) GetBooking(_ context.Context, id uuid.UUID) (domain.Booking, 
 	return b, nil
 }
 
-func (r *fakeRepo) UpdateBookingState(_ context.Context, id uuid.UUID, from, to domain.BookingState, cancelledBy *uuid.UUID) (bool, error) {
-	return r.UpdateBookingStateTx(context.Background(), nil, id, from, to, cancelledBy)
+func (r *fakeRepo) UpdateBookingState(ctx context.Context, id uuid.UUID, from, to domain.BookingState, cancelledBy *uuid.UUID) (bool, error) {
+	return r.UpdateBookingStateTx(ctx, nil, id, from, to, cancelledBy)
 }
 
 func (r *fakeRepo) UpdateBookingStateTx(_ context.Context, _ db.Tx, id uuid.UUID, from, to domain.BookingState, cancelledBy *uuid.UUID) (bool, error) {
@@ -128,8 +128,8 @@ func (r *fakeRepo) CountMentorBookingsInWeek(context.Context, db.Tx, uuid.UUID, 
 	return 0, nil
 }
 
-func (r *fakeRepo) SetMeetingURL(_ context.Context, id uuid.UUID, url string) error {
-	return r.SetMeetingURLTx(context.Background(), nil, id, url)
+func (r *fakeRepo) SetMeetingURL(ctx context.Context, id uuid.UUID, url string) error {
+	return r.SetMeetingURLTx(ctx, nil, id, url)
 }
 
 func (r *fakeRepo) SetMeetingURLTx(_ context.Context, _ db.Tx, id uuid.UUID, url string) error {
@@ -142,13 +142,14 @@ func (r *fakeRepo) SetMeetingURLTx(_ context.Context, _ db.Tx, id uuid.UUID, url
 func (r *fakeRepo) ListActionItemsForUser(context.Context, uuid.UUID, string, int) ([]domain.ActionItem, error) {
 	return nil, nil
 }
+
 func (r *fakeRepo) LastSessionSummary(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*domain.BriefLastSession, error) {
 	return nil, nil
 }
 func (r *fakeRepo) SetBookingBrief(context.Context, uuid.UUID, []byte) error { return nil }
 
-func (r *fakeRepo) CreateActionItem(_ context.Context, bookingID, studentID, mentorID uuid.UUID, title string, dueAt *time.Time, topicID *uuid.UUID) (uuid.UUID, error) {
-	return r.CreateActionItemTx(context.Background(), nil, bookingID, studentID, mentorID, title, dueAt, topicID)
+func (r *fakeRepo) CreateActionItem(ctx context.Context, bookingID, studentID, mentorID uuid.UUID, title string, dueAt *time.Time, topicID *uuid.UUID) (uuid.UUID, error) {
+	return r.CreateActionItemTx(ctx, nil, bookingID, studentID, mentorID, title, dueAt, topicID)
 }
 
 func (r *fakeRepo) CreateActionItemTx(_ context.Context, _ db.Tx, bookingID, studentID, mentorID uuid.UUID, title string, dueAt *time.Time, topicID *uuid.UUID) (uuid.UUID, error) {
@@ -180,7 +181,7 @@ func (r *fakeRepo) CreateFeedback(_ context.Context, bookingID, authorID uuid.UU
 	return nil
 }
 
-func testBooking(t *testing.T, state domain.BookingState) (uuid.UUID, uuid.UUID, uuid.UUID, time.Time) {
+func testBooking(t *testing.T, _ domain.BookingState) (uuid.UUID, uuid.UUID, uuid.UUID, time.Time) {
 	t.Helper()
 	mentor, student, id := uuid.New(), uuid.New(), uuid.New()
 	start := time.Now().UTC().Add(3 * time.Hour)

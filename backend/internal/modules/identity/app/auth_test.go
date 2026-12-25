@@ -30,7 +30,7 @@ func TestExchangeRejectsUnverifiedProviderEmail(t *testing.T) {
 
 	_, err := env.svc.Exchange(context.Background(), ExchangeCommand{Proof: "token"})
 
-	requireAppErr(t, err, apperr.KindUnauthorized, CodeInvalidProof)
+	_ = requireAppErr(t, err, apperr.KindUnauthorized, CodeInvalidProof)
 	require.Empty(t, env.users.byID, "an unverified identity must not create an account")
 	require.Empty(t, env.tokens.byHash, "an unverified identity must not receive a session")
 	require.Empty(t, env.events.events)
@@ -79,9 +79,9 @@ func TestExchangeCreatesAccountAndRotatesRefresh(t *testing.T) {
 	// Replaying the old token after the grace window revokes the whole family.
 	env.clock.now = env.clock.now.Add(domain.RefreshGraceWindow + time.Second)
 	_, err = env.svc.Refresh(ctx, RefreshCommand{Token: session.RefreshToken})
-	requireAppErr(t, err, apperr.KindUnauthorized, CodeTokenReused)
+	_ = requireAppErr(t, err, apperr.KindUnauthorized, CodeTokenReused)
 	_, err = env.svc.Refresh(ctx, RefreshCommand{Token: rotated.RefreshToken})
-	requireAppErr(t, err, apperr.KindUnauthorized, CodeTokenReused)
+	_ = requireAppErr(t, err, apperr.KindUnauthorized, CodeTokenReused)
 }
 
 func TestExchangeLinksExistingEmailAccount(t *testing.T) {
@@ -111,7 +111,7 @@ func TestExchangeBlocksSuspendedAccount(t *testing.T) {
 	require.NoError(t, env.users.SetStatus(ctx, nil, session.User.ID, domain.StatusSuspended))
 
 	_, err = env.svc.Exchange(ctx, ExchangeCommand{Proof: "token"})
-	requireAppErr(t, err, apperr.KindForbidden, CodeAccountBlocked)
+	_ = requireAppErr(t, err, apperr.KindForbidden, CodeAccountBlocked)
 }
 
 func TestRefreshBlocksSuspendedAccount(t *testing.T) {
@@ -123,7 +123,7 @@ func TestRefreshBlocksSuspendedAccount(t *testing.T) {
 	require.NoError(t, env.users.SetStatus(ctx, nil, session.User.ID, domain.StatusSuspended))
 
 	_, err = env.svc.Refresh(ctx, RefreshCommand{Token: session.RefreshToken})
-	requireAppErr(t, err, apperr.KindForbidden, CodeAccountBlocked)
+	_ = requireAppErr(t, err, apperr.KindForbidden, CodeAccountBlocked)
 }
 
 func TestLogoutRevokesOnlyTheOwnersFamily(t *testing.T) {
@@ -140,7 +140,7 @@ func TestLogoutRevokesOnlyTheOwnersFamily(t *testing.T) {
 
 	// Presenting another user's refresh token must not log them out.
 	err = env.svc.Logout(ctx, LogoutCommand{RefreshToken: owner.RefreshToken, UserID: other.User.ID})
-	requireAppErr(t, err, apperr.KindUnauthorized, CodeTokenReused)
+	_ = requireAppErr(t, err, apperr.KindUnauthorized, CodeTokenReused)
 	_, err = env.svc.Refresh(ctx, RefreshCommand{Token: owner.RefreshToken})
 	require.NoError(t, err, "an unrelated user must not revoke the owner's session")
 
@@ -153,5 +153,5 @@ func TestLogoutRevokesOnlyTheOwnersFamily(t *testing.T) {
 	err = env.svc.Logout(ctx, LogoutCommand{RefreshToken: fresh.RefreshToken, UserID: fresh.User.ID})
 	require.NoError(t, err)
 	_, err = env.svc.Refresh(ctx, RefreshCommand{Token: fresh.RefreshToken})
-	requireAppErr(t, err, apperr.KindUnauthorized, CodeTokenReused)
+	_ = requireAppErr(t, err, apperr.KindUnauthorized, CodeTokenReused)
 }

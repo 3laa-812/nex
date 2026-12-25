@@ -32,8 +32,8 @@ import (
 	evidenceapp "github.com/3laa-812/nex/backend/internal/modules/evidence/app"
 	evidencedomain "github.com/3laa-812/nex/backend/internal/modules/evidence/domain"
 	identityhttp "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/http"
-	identitymailer "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/mailer"
 	identityjobs "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/jobs"
+	identitymailer "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/mailer"
 	identitypg "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/postgres"
 	identityprovider "github.com/3laa-812/nex/backend/internal/modules/identity/adapters/provider"
 	identityapp "github.com/3laa-812/nex/backend/internal/modules/identity/app"
@@ -199,18 +199,18 @@ func run() error {
 		Provider:    newIdentityProvider(cfg),
 		Audit:       identitypg.NewAuditor(),
 		Flags:       flagResolver{manager: flagManager},
-		WSTickets:    ticketAdapter{issuer: ticketIssuer},
-		ExportStore:  store.Exports,
+		WSTickets:   ticketAdapter{issuer: ticketIssuer},
+		ExportStore: store.Exports,
 		ExportEnqueuer: func() identityapp.ExportJobEnqueuer {
 			if idExportJobs == nil {
 				return nil
 			}
 			return identityExportEnqueuer{client: idExportJobs}
 		}(),
-		Clock:       clock.System{},
-		IDs:         ids.V7{},
-		Config:      identityapp.Config{AppURL: cfg.AppURL},
-		Log:         log,
+		Clock:  clock.System{},
+		IDs:    ids.V7{},
+		Config: identityapp.Config{AppURL: cfg.AppURL},
+		Log:    log,
 	})
 	if err != nil {
 		return fmt.Errorf("api: identity service: %w", err)
@@ -1551,9 +1551,9 @@ func (p evidenceExportProvider) Export(ctx context.Context, tx db.Tx, userID uui
 	settings, _ := p.store.GetProfileSettings(ctx, tx, userID)
 	_ = settings
 	return map[string]any{
-		"evidenceItems":      items,
-		"skillConfidence":    confidence,
-		"profileSettings":    settings,
+		"evidenceItems":   items,
+		"skillConfidence": confidence,
+		"profileSettings": settings,
 	}, nil
 }
 
@@ -1561,7 +1561,7 @@ type mentoringExportProvider struct{ store *mentoringpg.Store }
 
 func (mentoringExportProvider) Name() string { return "mentoring" }
 
-func (p mentoringExportProvider) Export(ctx context.Context, tx db.Tx, userID uuid.UUID) (any, error) {
+func (p mentoringExportProvider) Export(ctx context.Context, _ db.Tx, userID uuid.UUID) (any, error) {
 	bookings, err := p.store.ListBookingsForUser(ctx, userID, "", time.Time{}, uuid.Nil, false, 100)
 	if err != nil {
 		return nil, err

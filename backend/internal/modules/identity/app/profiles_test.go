@@ -67,7 +67,7 @@ func TestPutStudentProfileRequiresOnboardingFields(t *testing.T) {
 		},
 		ExpectedVersion: 0,
 	})
-	requireAppErr(t, err, apperr.KindPreconditionFailed, CodeVersionConflict)
+	_ = requireAppErr(t, err, apperr.KindPreconditionFailed, CodeVersionConflict)
 
 	// Onboarding progress survives a fresh refresh of bootstrap.
 	env.clock.now = env.clock.now.Add(24 * 60 * 60 * 1e9)
@@ -129,10 +129,10 @@ func TestPublicUserByHandleHidesSuspendedAndUnapprovedMentorHeadlines(t *testing
 
 	require.NoError(t, env.users.SetStatus(ctx, nil, u.ID, domain.StatusSuspended))
 	_, err = env.svc.PublicUserByHandle(ctx, handle)
-	requireAppErr(t, err, apperr.KindNotFound, "not_found")
+	_ = requireAppErr(t, err, apperr.KindNotFound, "not_found")
 
 	_, err = env.svc.PublicUserByHandle(ctx, "missing-handle")
-	requireAppErr(t, err, apperr.KindNotFound, "not_found")
+	_ = requireAppErr(t, err, apperr.KindNotFound, "not_found")
 }
 
 func TestMentorProfileRequiresMentorRoleAndKeepsAdminStatus(t *testing.T) {
@@ -141,7 +141,7 @@ func TestMentorProfileRequiresMentorRoleAndKeepsAdminStatus(t *testing.T) {
 	u := activeStudent(t, env, "mentor@example.com", "Mentor User")
 
 	_, err := env.svc.GetMentorProfile(ctx, u.ID)
-	requireAppErr(t, err, apperr.KindNotFound, "not_found")
+	_ = requireAppErr(t, err, apperr.KindNotFound, "not_found")
 	_, err = env.svc.PutMentorProfile(ctx, PutMentorProfileCommand{
 		UserID: u.ID,
 		Edit: domain.MentorProfileEdit{
@@ -149,7 +149,7 @@ func TestMentorProfileRequiresMentorRoleAndKeepsAdminStatus(t *testing.T) {
 			Headline: "Backend mentor",
 		},
 	})
-	requireAppErr(t, err, apperr.KindNotFound, "not_found")
+	_ = requireAppErr(t, err, apperr.KindNotFound, "not_found")
 
 	require.NoError(t, env.roles.Grant(ctx, nil, u.ID, domain.RoleMentor))
 	level := domain.LevelSenior

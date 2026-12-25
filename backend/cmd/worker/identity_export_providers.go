@@ -6,13 +6,13 @@ import (
 
 	"github.com/google/uuid"
 
+	evidencepg "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/postgres"
 	identityapp "github.com/3laa-812/nex/backend/internal/modules/identity/app"
 	"github.com/3laa-812/nex/backend/internal/modules/identity/domain"
 	learningpg "github.com/3laa-812/nex/backend/internal/modules/learning/adapters/postgres"
-	evidencepg "github.com/3laa-812/nex/backend/internal/modules/evidence/adapters/postgres"
 	mentoringpg "github.com/3laa-812/nex/backend/internal/modules/mentoring/adapters/postgres"
-	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
 	notifypg "github.com/3laa-812/nex/backend/internal/modules/notify/adapters/postgres"
+	simpg "github.com/3laa-812/nex/backend/internal/modules/sim/adapters/postgres"
 	"github.com/3laa-812/nex/backend/internal/platform/auth"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
 )
@@ -62,7 +62,7 @@ type workerMentoringExportProvider struct{ store *mentoringpg.Store }
 
 func (workerMentoringExportProvider) Name() string { return "mentoring" }
 
-func (p workerMentoringExportProvider) Export(ctx context.Context, tx db.Tx, userID uuid.UUID) (any, error) {
+func (p workerMentoringExportProvider) Export(ctx context.Context, _ db.Tx, userID uuid.UUID) (any, error) {
 	bookings, err := p.store.ListBookingsForUser(ctx, userID, "", time.Time{}, uuid.Nil, false, 100)
 	if err != nil {
 		return nil, err
@@ -113,4 +113,3 @@ func (p workerNotifyExportProvider) Export(ctx context.Context, tx db.Tx, userID
 	}
 	return map[string]any{"notifications": notifications, "devices": devices, "preferences": prefs}, nil
 }
-
