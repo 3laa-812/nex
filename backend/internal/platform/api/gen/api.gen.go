@@ -2993,9 +2993,11 @@ type StudentProfile struct {
 	Bio            *string              `json:"bio"`
 	Faculty        *string              `json:"faculty"`
 	Goal           *Goal                `json:"goal"`
+	GraduationYear *int                 `json:"graduationYear"`
 	Links          []ProfileLink        `json:"links"`
 	OnboardingDone bool                 `json:"onboardingDone"`
 	StudyYear      *int                 `json:"studyYear"`
+	TargetRoleId   *openapi_types.UUID  `json:"targetRoleId"`
 	TrackInterest  []openapi_types.UUID `json:"trackInterest"`
 	University     *string              `json:"university"`
 	UpdatedAt      *time.Time           `json:"updatedAt"`
@@ -3009,9 +3011,11 @@ type StudentProfileInput struct {
 	Bio            *string               `json:"bio"`
 	Faculty        *string               `json:"faculty"`
 	Goal           *Goal                 `json:"goal"`
+	GraduationYear *int                  `json:"graduationYear"`
 	Links          *[]ProfileLink        `json:"links,omitempty"`
 	OnboardingDone *bool                 `json:"onboardingDone,omitempty"`
 	StudyYear      *int                  `json:"studyYear"`
+	TargetRoleId   *openapi_types.UUID   `json:"targetRoleId"`
 	TrackInterest  *[]openapi_types.UUID `json:"trackInterest,omitempty"`
 	University     *string               `json:"university"`
 	WeeklyHours    *int                  `json:"weeklyHours"`

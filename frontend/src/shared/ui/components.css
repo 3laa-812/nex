@@ -120,6 +120,9 @@
     padding-inline: 14px; font: var(--nex-weight-regular) var(--nex-text-md) var(--nex-font-sans); /* 16px: no iOS zoom */
     text-align: start;
   }
+  /* A select and a textarea inherit the input skin, but the browser's own
+     sizing is shorter than a text input's, so they set their own block padding. */
+  select.nex-input, textarea.nex-input { min-block-size: 52px; padding-block: 12px; }
   .nex-input::placeholder { color: var(--nex-color-text-muted); opacity: .8; }
   .nex-input[aria-invalid="true"] { border-color: var(--nex-color-danger); border-width: var(--nex-border); }
   .nex-help { font-size: var(--nex-text-xs); color: var(--nex-color-text-muted); }

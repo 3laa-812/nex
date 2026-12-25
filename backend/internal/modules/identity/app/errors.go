@@ -98,6 +98,9 @@ func Translate(err error) error {
 	case errors.Is(err, domain.ErrStudyYearInvalid):
 		return fieldError("studyYear", "Study year must be between 1 and 7.", err)
 
+	case errors.Is(err, domain.ErrGraduationYearInvalid):
+		return fieldError("graduationYear", "Graduation year must be between 2000 and 2100.", err)
+
 	case errors.Is(err, domain.ErrWeeklyHoursInvalid):
 		return fieldError("weeklyHours", "Weekly hours must be between 1 and 80.", err)
 

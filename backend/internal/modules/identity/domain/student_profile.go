@@ -34,6 +34,8 @@ func (g Goal) Valid() bool {
 const (
 	MinStudyYear      = 1
 	MaxStudyYear      = 7
+	MinGraduationYear = 2000
+	MaxGraduationYear = 2100
 	MinWeeklyHours    = 1
 	MaxWeeklyHours    = 80
 	MaxBioLength      = 1000
@@ -50,11 +52,16 @@ type Link struct {
 // StudentProfile is the onboarding and profile data of a student.
 // Version is the ETag source: a PUT must send the version it read.
 type StudentProfile struct {
-	UserID         uuid.UUID
-	University     *string
-	Faculty        *string
-	StudyYear      *int
+	UserID     uuid.UUID
+	University *string
+	Faculty    *string
+	StudyYear  *int
+	// GraduationYear answers "where are you now?" for a graduate, who has no
+	// study year.
+	GraduationYear *int
 	Goal           *Goal
+	// TargetRoleID is the job role the student aims at (catalog.job_roles.id).
+	TargetRoleID   *uuid.UUID
 	WeeklyHours    *int
 	Bio            *string
 	Links          []Link
@@ -69,7 +76,9 @@ type StudentProfileEdit struct {
 	University     *string
 	Faculty        *string
 	StudyYear      *int
+	GraduationYear *int
 	Goal           *Goal
+	TargetRoleID   *uuid.UUID
 	WeeklyHours    *int
 	Bio            *string
 	Links          []Link
@@ -97,6 +106,9 @@ func (e StudentProfileEdit) Normalize() StudentProfileEdit {
 func (e StudentProfileEdit) Validate() error {
 	if e.StudyYear != nil && (*e.StudyYear < MinStudyYear || *e.StudyYear > MaxStudyYear) {
 		return ErrStudyYearInvalid
+	}
+	if e.GraduationYear != nil && (*e.GraduationYear < MinGraduationYear || *e.GraduationYear > MaxGraduationYear) {
+		return ErrGraduationYearInvalid
 	}
 	if e.WeeklyHours != nil && (*e.WeeklyHours < MinWeeklyHours || *e.WeeklyHours > MaxWeeklyHours) {
 		return ErrWeeklyHoursInvalid
@@ -141,7 +153,9 @@ func (p StudentProfile) Apply(e StudentProfileEdit) (StudentProfile, error) {
 	out.University = n.University
 	out.Faculty = n.Faculty
 	out.StudyYear = n.StudyYear
+	out.GraduationYear = n.GraduationYear
 	out.Goal = n.Goal
+	out.TargetRoleID = n.TargetRoleID
 	out.WeeklyHours = n.WeeklyHours
 	out.Bio = n.Bio
 	out.Links = n.Links

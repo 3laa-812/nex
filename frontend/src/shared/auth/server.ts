@@ -25,6 +25,18 @@ export async function getMe(): Promise<Me | null> {
   }
 }
 
+/** Server-side read that keeps the response, for endpoints whose headers the
+ *  page needs (the student profile's ETag). */
+export async function getSessionResponse(path: string): Promise<Response | null> {
+  const token = (await cookies()).get("nex_at")?.value;
+  if (!token) return null;
+  try {
+    return await serverFetch(path, token);
+  } catch {
+    return null;
+  }
+}
+
 /** Server-side read against the Go API with the current access token. */
 export async function getWithSession<T>(path: string): Promise<T | null> {
   const token = (await cookies()).get("nex_at")?.value;

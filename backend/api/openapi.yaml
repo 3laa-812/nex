@@ -4142,10 +4142,12 @@ components:
         university: { type: [string, "null"] }
         faculty: { type: [string, "null"] }
         studyYear: { type: [integer, "null"], minimum: 1, maximum: 7 }
+        graduationYear: { type: [integer, "null"], minimum: 2000, maximum: 2100 }
         goal:
           oneOf:
             - { $ref: "#/components/schemas/Goal" }
             - { type: "null" }
+        targetRoleId: { type: [string, "null"], format: uuid }
         weeklyHours: { type: [integer, "null"], minimum: 1, maximum: 80 }
         bio: { type: [string, "null"], maxLength: 1000 }
         links:
@@ -4165,10 +4167,12 @@ components:
         university: { type: [string, "null"], maxLength: 120 }
         faculty: { type: [string, "null"], maxLength: 120 }
         studyYear: { type: [integer, "null"], minimum: 1, maximum: 7 }
+        graduationYear: { type: [integer, "null"], minimum: 2000, maximum: 2100 }
         goal:
           oneOf:
             - { $ref: "#/components/schemas/Goal" }
             - { type: "null" }
+        targetRoleId: { type: [string, "null"], format: uuid }
         weeklyHours: { type: [integer, "null"], minimum: 1, maximum: 80 }
         bio: { type: [string, "null"], maxLength: 1000 }
         links:
