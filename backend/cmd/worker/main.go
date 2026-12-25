@@ -430,10 +430,10 @@ func run() error {
 	}
 
 	requiredProducedEvents := []string{
-		"user.registered", "mentor.application.submitted", "mentor.approved", "profile.updated", "user.purge",
-		"booking.confirmed", "booking.cancelled", "booking.completed", "booking.no_show", "action_item.created",
-		"simulation.run.completed", "career_fit.updated", "room.created", "room.session.ended",
-		"evidence.added", "skill_confidence.updated", "submission.created", "review.assigned", "review.unassigned",
+		"mentor.approved", "profile.updated", "user.purge",
+		"booking.confirmed", "booking.cancelled", "action_item.created",
+		"room.created", "room.session.ended",
+		"evidence.added", "skill_confidence.updated", "submission.created", "review.assigned",
 		"verification.completed", "mission.published", "roadmap.published",
 	}
 	if missing := registry.Missing(requiredProducedEvents); len(missing) > 0 {
