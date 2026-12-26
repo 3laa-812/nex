@@ -70,6 +70,7 @@ already required by the module (`v0.25.0`); it is not a new pin.
 | eslint / prettier | 10.16.0 / 3.10.2 |
 | @fontsource-variable/bricolage-grotesque, cairo, caveat, jetbrains-mono | 5.3.1 |
 | @fontsource/lalezar, aref-ruqaa | 5.3.1 |
+| swagger-ui-dist (CDN on `/docs`) | 5.36.0 |
 
 ## Deliberate exceptions
 

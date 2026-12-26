@@ -8,6 +8,10 @@ import (
 	apidoc "github.com/3laa-812/nex/backend/api"
 )
 
+// swaggerUIVersion pins the Swagger UI assets served from unpkg. Upgrade it
+// on purpose and update docs/VERSIONS.md in the same change.
+const swaggerUIVersion = "5.36.0"
+
 // docsCSP opens the strict global policy only for the Swagger UI page. The UI
 // loads its scripts and styles from unpkg and calls the API on this origin.
 const docsCSP = "default-src 'self'; " +
@@ -24,12 +28,12 @@ const swaggerHTML = `<!DOCTYPE html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NEX API - Swagger UI</title>
-  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css">
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@` + swaggerUIVersion + `/swagger-ui.css">
 </head>
 <body>
   <div id="swagger-ui"></div>
-  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js" crossorigin></script>
-  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-standalone-preset.js" crossorigin></script>
+  <script src="https://unpkg.com/swagger-ui-dist@` + swaggerUIVersion + `/swagger-ui-bundle.js" crossorigin></script>
+  <script src="https://unpkg.com/swagger-ui-dist@` + swaggerUIVersion + `/swagger-ui-standalone-preset.js" crossorigin></script>
   <script>
     window.onload = function () {
       window.ui = SwaggerUIBundle({
