@@ -104,6 +104,8 @@ type IdentityStudentProfile struct {
 	OnboardingDone bool            `json:"onboarding_done"`
 	Version        int32           `json:"version"`
 	UpdatedAt      time.Time       `json:"updated_at"`
+	GraduationYear *int16          `json:"graduation_year"`
+	TargetRoleID   *uuid.UUID      `json:"target_role_id"`
 }
 
 type IdentityUser struct {

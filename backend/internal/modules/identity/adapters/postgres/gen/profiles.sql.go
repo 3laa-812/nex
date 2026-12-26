@@ -46,7 +46,7 @@ func (q *Queries) GetMentorProfile(ctx context.Context, userID uuid.UUID) (Ident
 
 const getStudentProfile = `-- name: GetStudentProfile :one
 SELECT user_id, university, faculty, study_year, goal, weekly_hours, bio, links,
-       track_interest, onboarding_done, version, updated_at
+       track_interest, onboarding_done, version, updated_at, graduation_year, target_role_id
 FROM identity.student_profiles
 WHERE user_id = $1
 `
@@ -67,6 +67,8 @@ func (q *Queries) GetStudentProfile(ctx context.Context, userID uuid.UUID) (Iden
 		&i.OnboardingDone,
 		&i.Version,
 		&i.UpdatedAt,
+		&i.GraduationYear,
+		&i.TargetRoleID,
 	)
 	return i, err
 }
@@ -185,8 +187,8 @@ func (q *Queries) UpsertMentorProfile(ctx context.Context, arg UpsertMentorProfi
 
 const upsertStudentProfile = `-- name: UpsertStudentProfile :one
 INSERT INTO identity.student_profiles (
-  user_id, university, faculty, study_year, goal, weekly_hours, bio, links,
-  track_interest, onboarding_done
+  user_id, university, faculty, study_year, graduation_year, goal, target_role_id,
+  weekly_hours, bio, links, track_interest, onboarding_done
 ) VALUES (
   $1,
   $2,
@@ -197,22 +199,26 @@ INSERT INTO identity.student_profiles (
   $7,
   $8,
   $9,
-  $10
+  $10,
+  $11,
+  $12
 )
 ON CONFLICT (user_id) DO UPDATE SET
   university      = EXCLUDED.university,
   faculty         = EXCLUDED.faculty,
   study_year      = EXCLUDED.study_year,
+  graduation_year = EXCLUDED.graduation_year,
   goal            = EXCLUDED.goal,
+  target_role_id  = EXCLUDED.target_role_id,
   weekly_hours    = EXCLUDED.weekly_hours,
   bio             = EXCLUDED.bio,
   links           = EXCLUDED.links,
   track_interest  = EXCLUDED.track_interest,
   onboarding_done = EXCLUDED.onboarding_done,
   version         = identity.student_profiles.version + 1
-WHERE identity.student_profiles.version = $11
+WHERE identity.student_profiles.version = $13
 RETURNING user_id, university, faculty, study_year, goal, weekly_hours, bio, links,
-          track_interest, onboarding_done, version, updated_at
+          track_interest, onboarding_done, version, updated_at, graduation_year, target_role_id
 `
 
 type UpsertStudentProfileParams struct {
@@ -220,7 +226,9 @@ type UpsertStudentProfileParams struct {
 	University      *string         `json:"university"`
 	Faculty         *string         `json:"faculty"`
 	StudyYear       *int16          `json:"study_year"`
+	GraduationYear  *int16          `json:"graduation_year"`
 	Goal            *string         `json:"goal"`
+	TargetRoleID    *uuid.UUID      `json:"target_role_id"`
 	WeeklyHours     *int16          `json:"weekly_hours"`
 	Bio             *string         `json:"bio"`
 	Links           json.RawMessage `json:"links"`
@@ -238,7 +246,9 @@ func (q *Queries) UpsertStudentProfile(ctx context.Context, arg UpsertStudentPro
 		arg.University,
 		arg.Faculty,
 		arg.StudyYear,
+		arg.GraduationYear,
 		arg.Goal,
+		arg.TargetRoleID,
 		arg.WeeklyHours,
 		arg.Bio,
 		arg.Links,
@@ -260,6 +270,8 @@ func (q *Queries) UpsertStudentProfile(ctx context.Context, arg UpsertStudentPro
 		&i.OnboardingDone,
 		&i.Version,
 		&i.UpdatedAt,
+		&i.GraduationYear,
+		&i.TargetRoleID,
 	)
 	return i, err
 }
