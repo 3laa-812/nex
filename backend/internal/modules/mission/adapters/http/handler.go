@@ -21,6 +21,7 @@ type Handler struct {
 	svc    *app.Service
 	tx     db.TxRunner
 	policy PolicyStore
+	cms    CMSStore
 }
 
 // New returns a handler over the mission service.

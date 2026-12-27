@@ -1373,6 +1373,96 @@ func (e ListMentorApplicationsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListAdminMissionsParamsStatus.
+const (
+	ListAdminMissionsParamsStatusArchived  ListAdminMissionsParamsStatus = "archived"
+	ListAdminMissionsParamsStatusDraft     ListAdminMissionsParamsStatus = "draft"
+	ListAdminMissionsParamsStatusPublished ListAdminMissionsParamsStatus = "published"
+	ListAdminMissionsParamsStatusReview    ListAdminMissionsParamsStatus = "review"
+)
+
+// Valid indicates whether the value is a known member of the ListAdminMissionsParamsStatus enum.
+func (e ListAdminMissionsParamsStatus) Valid() bool {
+	switch e {
+	case ListAdminMissionsParamsStatusArchived:
+		return true
+	case ListAdminMissionsParamsStatusDraft:
+		return true
+	case ListAdminMissionsParamsStatusPublished:
+		return true
+	case ListAdminMissionsParamsStatusReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAdminMissions200JSONResponseBodyItemsStatus.
+const (
+	ListAdminMissions200JSONResponseBodyItemsStatusArchived  ListAdminMissions200JSONResponseBodyItemsStatus = "archived"
+	ListAdminMissions200JSONResponseBodyItemsStatusDraft     ListAdminMissions200JSONResponseBodyItemsStatus = "draft"
+	ListAdminMissions200JSONResponseBodyItemsStatusPublished ListAdminMissions200JSONResponseBodyItemsStatus = "published"
+	ListAdminMissions200JSONResponseBodyItemsStatusReview    ListAdminMissions200JSONResponseBodyItemsStatus = "review"
+)
+
+// Valid indicates whether the value is a known member of the ListAdminMissions200JSONResponseBodyItemsStatus enum.
+func (e ListAdminMissions200JSONResponseBodyItemsStatus) Valid() bool {
+	switch e {
+	case ListAdminMissions200JSONResponseBodyItemsStatusArchived:
+		return true
+	case ListAdminMissions200JSONResponseBodyItemsStatusDraft:
+		return true
+	case ListAdminMissions200JSONResponseBodyItemsStatusPublished:
+		return true
+	case ListAdminMissions200JSONResponseBodyItemsStatusReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateAdminMissionJSONBodyKind.
+const (
+	CreateAdminMissionJSONBodyKindIndividual CreateAdminMissionJSONBodyKind = "individual"
+	CreateAdminMissionJSONBodyKindTeam       CreateAdminMissionJSONBodyKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the CreateAdminMissionJSONBodyKind enum.
+func (e CreateAdminMissionJSONBodyKind) Valid() bool {
+	switch e {
+	case CreateAdminMissionJSONBodyKindIndividual:
+		return true
+	case CreateAdminMissionJSONBodyKindTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateAdminMission201JSONResponseBodyStatus.
+const (
+	CreateAdminMission201JSONResponseBodyStatusArchived  CreateAdminMission201JSONResponseBodyStatus = "archived"
+	CreateAdminMission201JSONResponseBodyStatusDraft     CreateAdminMission201JSONResponseBodyStatus = "draft"
+	CreateAdminMission201JSONResponseBodyStatusPublished CreateAdminMission201JSONResponseBodyStatus = "published"
+	CreateAdminMission201JSONResponseBodyStatusReview    CreateAdminMission201JSONResponseBodyStatus = "review"
+)
+
+// Valid indicates whether the value is a known member of the CreateAdminMission201JSONResponseBodyStatus enum.
+func (e CreateAdminMission201JSONResponseBodyStatus) Valid() bool {
+	switch e {
+	case CreateAdminMission201JSONResponseBodyStatusArchived:
+		return true
+	case CreateAdminMission201JSONResponseBodyStatusDraft:
+		return true
+	case CreateAdminMission201JSONResponseBodyStatusPublished:
+		return true
+	case CreateAdminMission201JSONResponseBodyStatusReview:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAdminReportsParamsState.
 const (
 	ListAdminReportsParamsStateActioned  ListAdminReportsParamsState = "actioned"
@@ -1391,6 +1481,69 @@ func (e ListAdminReportsParamsState) Valid() bool {
 	case ListAdminReportsParamsStateOpen:
 		return true
 	case ListAdminReportsParamsStateReviewing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAdminSimulationsParamsStatus.
+const (
+	ListAdminSimulationsParamsStatusArchived  ListAdminSimulationsParamsStatus = "archived"
+	ListAdminSimulationsParamsStatusDraft     ListAdminSimulationsParamsStatus = "draft"
+	ListAdminSimulationsParamsStatusPublished ListAdminSimulationsParamsStatus = "published"
+)
+
+// Valid indicates whether the value is a known member of the ListAdminSimulationsParamsStatus enum.
+func (e ListAdminSimulationsParamsStatus) Valid() bool {
+	switch e {
+	case ListAdminSimulationsParamsStatusArchived:
+		return true
+	case ListAdminSimulationsParamsStatusDraft:
+		return true
+	case ListAdminSimulationsParamsStatusPublished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAdminSimulations200JSONResponseBodyItemsStatus.
+const (
+	ListAdminSimulations200JSONResponseBodyItemsStatusArchived  ListAdminSimulations200JSONResponseBodyItemsStatus = "archived"
+	ListAdminSimulations200JSONResponseBodyItemsStatusDraft     ListAdminSimulations200JSONResponseBodyItemsStatus = "draft"
+	ListAdminSimulations200JSONResponseBodyItemsStatusPublished ListAdminSimulations200JSONResponseBodyItemsStatus = "published"
+)
+
+// Valid indicates whether the value is a known member of the ListAdminSimulations200JSONResponseBodyItemsStatus enum.
+func (e ListAdminSimulations200JSONResponseBodyItemsStatus) Valid() bool {
+	switch e {
+	case ListAdminSimulations200JSONResponseBodyItemsStatusArchived:
+		return true
+	case ListAdminSimulations200JSONResponseBodyItemsStatusDraft:
+		return true
+	case ListAdminSimulations200JSONResponseBodyItemsStatusPublished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateAdminSimulation201JSONResponseBodyStatus.
+const (
+	CreateAdminSimulation201JSONResponseBodyStatusArchived  CreateAdminSimulation201JSONResponseBodyStatus = "archived"
+	CreateAdminSimulation201JSONResponseBodyStatusDraft     CreateAdminSimulation201JSONResponseBodyStatus = "draft"
+	CreateAdminSimulation201JSONResponseBodyStatusPublished CreateAdminSimulation201JSONResponseBodyStatus = "published"
+)
+
+// Valid indicates whether the value is a known member of the CreateAdminSimulation201JSONResponseBodyStatus enum.
+func (e CreateAdminSimulation201JSONResponseBodyStatus) Valid() bool {
+	switch e {
+	case CreateAdminSimulation201JSONResponseBodyStatusArchived:
+		return true
+	case CreateAdminSimulation201JSONResponseBodyStatusDraft:
+		return true
+	case CreateAdminSimulation201JSONResponseBodyStatusPublished:
 		return true
 	default:
 		return false
@@ -3568,6 +3721,39 @@ type ListMentorApplicationsParams struct {
 // ListMentorApplicationsParamsState defines parameters for ListMentorApplications.
 type ListMentorApplicationsParamsState string
 
+// ListAdminMissionsParams defines parameters for ListAdminMissions.
+type ListAdminMissionsParams struct {
+	Status *ListAdminMissionsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// ListAdminMissionsParamsStatus defines parameters for ListAdminMissions.
+type ListAdminMissionsParamsStatus string
+
+// ListAdminMissions200JSONResponseBodyItemsStatus defines model for ListAdminMissions200JSONResponseBody.Items.Status.
+type ListAdminMissions200JSONResponseBodyItemsStatus string
+
+// CreateAdminMissionJSONBody defines body for CreateAdminMission for application/json ContentType.
+type CreateAdminMissionJSONBody struct {
+	// Brief Authored content in both supported languages.
+	Brief      LocalizedText                  `json:"brief"`
+	Difficulty int                            `json:"difficulty"`
+	EstHours   int                            `json:"estHours"`
+	Kind       CreateAdminMissionJSONBodyKind `json:"kind"`
+	RubricId   openapi_types.UUID             `json:"rubricId"`
+	SkillIds   []openapi_types.UUID           `json:"skillIds"`
+	Slug       string                         `json:"slug"`
+
+	// Title Authored content in both supported languages.
+	Title   LocalizedText       `json:"title"`
+	TrackId *openapi_types.UUID `json:"trackId"`
+}
+
+// CreateAdminMissionJSONBodyKind defines model for CreateAdminMissionJSONBody.Kind.
+type CreateAdminMissionJSONBodyKind string
+
+// CreateAdminMission201JSONResponseBodyStatus defines model for CreateAdminMission201JSONResponseBody.Status.
+type CreateAdminMission201JSONResponseBodyStatus string
+
 // AdminSetMissionPolicyJSONBody defines body for AdminSetMissionPolicy for application/json ContentType.
 type AdminSetMissionPolicyJSONBody struct {
 	DeadlineAt  *time.Time `json:"deadlineAt"`
@@ -3627,6 +3813,32 @@ type PutAdminRubricParams struct {
 	// IfMatch ETag from the last read, e.g. "3". A resource that does not exist yet is at version 0. Stale -> 412 version_conflict.
 	IfMatch IfMatch `json:"If-Match"`
 }
+
+// ListAdminSimulationsParams defines parameters for ListAdminSimulations.
+type ListAdminSimulationsParams struct {
+	Status *ListAdminSimulationsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// ListAdminSimulationsParamsStatus defines parameters for ListAdminSimulations.
+type ListAdminSimulationsParamsStatus string
+
+// ListAdminSimulations200JSONResponseBodyItemsStatus defines model for ListAdminSimulations200JSONResponseBody.Items.Status.
+type ListAdminSimulations200JSONResponseBodyItemsStatus string
+
+// CreateAdminSimulationJSONBody defines body for CreateAdminSimulation for application/json ContentType.
+type CreateAdminSimulationJSONBody struct {
+	Slug string `json:"slug"`
+
+	// Summary Authored content in both supported languages.
+	Summary LocalizedText `json:"summary"`
+
+	// Title Authored content in both supported languages.
+	Title   LocalizedText       `json:"title"`
+	TrackId *openapi_types.UUID `json:"trackId"`
+}
+
+// CreateAdminSimulation201JSONResponseBodyStatus defines model for CreateAdminSimulation201JSONResponseBody.Status.
+type CreateAdminSimulation201JSONResponseBodyStatus string
 
 // AdminAdjudicateSubmissionJSONBody defines body for AdminAdjudicateSubmission for application/json ContentType.
 type AdminAdjudicateSubmissionJSONBody struct {
@@ -4025,6 +4237,9 @@ type UpdateAdminFlagJSONRequestBody = UpdateFlagRequest
 // RejectMentorApplicationJSONRequestBody defines body for RejectMentorApplication for application/json ContentType.
 type RejectMentorApplicationJSONRequestBody = RejectRequest
 
+// CreateAdminMissionJSONRequestBody defines body for CreateAdminMission for application/json ContentType.
+type CreateAdminMissionJSONRequestBody CreateAdminMissionJSONBody
+
 // AdminSetMissionPolicyJSONRequestBody defines body for AdminSetMissionPolicy for application/json ContentType.
 type AdminSetMissionPolicyJSONRequestBody AdminSetMissionPolicyJSONBody
 
@@ -4045,6 +4260,9 @@ type CreateRubricJSONRequestBody = RubricInput
 
 // PutAdminRubricJSONRequestBody defines body for PutAdminRubric for application/json ContentType.
 type PutAdminRubricJSONRequestBody = RubricInput
+
+// CreateAdminSimulationJSONRequestBody defines body for CreateAdminSimulation for application/json ContentType.
+type CreateAdminSimulationJSONRequestBody CreateAdminSimulationJSONBody
 
 // AdminAdjudicateSubmissionJSONRequestBody defines body for AdminAdjudicateSubmission for application/json ContentType.
 type AdminAdjudicateSubmissionJSONRequestBody AdminAdjudicateSubmissionJSONBody
@@ -4264,9 +4482,21 @@ type ServerInterface interface {
 	// RejectMentorApplication Reject a mentor application.
 	// (POST /v1/admin/mentor-applications/{id}/reject)
 	RejectMentorApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListAdminMissions List missions across all CMS states (D-14).
+	// (GET /v1/admin/missions)
+	ListAdminMissions(w http.ResponseWriter, r *http.Request, params ListAdminMissionsParams)
+	// CreateAdminMission Create a draft mission in the CMS (D-14).
+	// (POST /v1/admin/missions)
+	CreateAdminMission(w http.ResponseWriter, r *http.Request)
+	// ArchiveAdminMission Archive a mission (D-14).
+	// (POST /v1/admin/missions/{id}/archive)
+	ArchiveAdminMission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// AdminSetMissionPolicy Configure per-mission attempt limit and optional deadline (D-39, D-40).
 	// (PUT /v1/admin/missions/{id}/policy)
 	AdminSetMissionPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// PublishAdminMission Publish a mission and emit mission.published atomically (D-14, D-44).
+	// (POST /v1/admin/missions/{id}/publish)
+	PublishAdminMission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListAdminReports List moderation reports.
 	// (GET /v1/admin/reports)
 	ListAdminReports(w http.ResponseWriter, r *http.Request, params ListAdminReportsParams)
@@ -4306,6 +4536,18 @@ type ServerInterface interface {
 	// PublishRubric Publish a rubric.
 	// (POST /v1/admin/rubrics/{id}/publish)
 	PublishRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListAdminSimulations List simulations across all CMS states (D-14).
+	// (GET /v1/admin/simulations)
+	ListAdminSimulations(w http.ResponseWriter, r *http.Request, params ListAdminSimulationsParams)
+	// CreateAdminSimulation Create a draft simulation in the CMS (D-14).
+	// (POST /v1/admin/simulations)
+	CreateAdminSimulation(w http.ResponseWriter, r *http.Request)
+	// ArchiveAdminSimulation Archive a simulation (D-14).
+	// (POST /v1/admin/simulations/{id}/archive)
+	ArchiveAdminSimulation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// PublishAdminSimulation Publish a simulation (D-14, D-44).
+	// (POST /v1/admin/simulations/{id}/publish)
+	PublishAdminSimulation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// AdminAdjudicateSubmission Record the final admin adjudication for reviewer disagreement (D-36).
 	// (POST /v1/admin/submissions/{id}/adjudicate)
 	AdminAdjudicateSubmission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -4779,9 +5021,33 @@ func (_ Unimplemented) RejectMentorApplication(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAdminMissions List missions across all CMS states (D-14).
+// (GET /v1/admin/missions)
+func (_ Unimplemented) ListAdminMissions(w http.ResponseWriter, r *http.Request, params ListAdminMissionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAdminMission Create a draft mission in the CMS (D-14).
+// (POST /v1/admin/missions)
+func (_ Unimplemented) CreateAdminMission(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ArchiveAdminMission Archive a mission (D-14).
+// (POST /v1/admin/missions/{id}/archive)
+func (_ Unimplemented) ArchiveAdminMission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AdminSetMissionPolicy Configure per-mission attempt limit and optional deadline (D-39, D-40).
 // (PUT /v1/admin/missions/{id}/policy)
 func (_ Unimplemented) AdminSetMissionPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PublishAdminMission Publish a mission and emit mission.published atomically (D-14, D-44).
+// (POST /v1/admin/missions/{id}/publish)
+func (_ Unimplemented) PublishAdminMission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4860,6 +5126,30 @@ func (_ Unimplemented) PutAdminRubric(w http.ResponseWriter, r *http.Request, id
 // PublishRubric Publish a rubric.
 // (POST /v1/admin/rubrics/{id}/publish)
 func (_ Unimplemented) PublishRubric(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAdminSimulations List simulations across all CMS states (D-14).
+// (GET /v1/admin/simulations)
+func (_ Unimplemented) ListAdminSimulations(w http.ResponseWriter, r *http.Request, params ListAdminSimulationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAdminSimulation Create a draft simulation in the CMS (D-14).
+// (POST /v1/admin/simulations)
+func (_ Unimplemented) CreateAdminSimulation(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ArchiveAdminSimulation Archive a simulation (D-14).
+// (POST /v1/admin/simulations/{id}/archive)
+func (_ Unimplemented) ArchiveAdminSimulation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PublishAdminSimulation Publish a simulation (D-14, D-44).
+// (POST /v1/admin/simulations/{id}/publish)
+func (_ Unimplemented) PublishAdminSimulation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5955,6 +6245,79 @@ func (siw *ServerInterfaceWrapper) RejectMentorApplication(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ListAdminMissions operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminMissions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminMissionsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminMissions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAdminMission operation middleware
+func (siw *ServerInterfaceWrapper) CreateAdminMission(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAdminMission(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArchiveAdminMission operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveAdminMission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArchiveAdminMission(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AdminSetMissionPolicy operation middleware
 func (siw *ServerInterfaceWrapper) AdminSetMissionPolicy(w http.ResponseWriter, r *http.Request) {
 
@@ -5972,6 +6335,32 @@ func (siw *ServerInterfaceWrapper) AdminSetMissionPolicy(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminSetMissionPolicy(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishAdminMission operation middleware
+func (siw *ServerInterfaceWrapper) PublishAdminMission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishAdminMission(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6503,6 +6892,105 @@ func (siw *ServerInterfaceWrapper) PublishRubric(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PublishRubric(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminSimulations operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminSimulations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminSimulationsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminSimulations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAdminSimulation operation middleware
+func (siw *ServerInterfaceWrapper) CreateAdminSimulation(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAdminSimulation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArchiveAdminSimulation operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveAdminSimulation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArchiveAdminSimulation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishAdminSimulation operation middleware
+func (siw *ServerInterfaceWrapper) PublishAdminSimulation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishAdminSimulation(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10911,6 +11399,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/submissions/{id}/reviews", wrapper.SubmitReview)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/admin/missions", wrapper.ListAdminMissions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/missions", wrapper.CreateAdminMission)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/missions/{id}/publish", wrapper.PublishAdminMission)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/missions/{id}/archive", wrapper.ArchiveAdminMission)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/admin/simulations", wrapper.ListAdminSimulations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/simulations", wrapper.CreateAdminSimulation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/simulations/{id}/publish", wrapper.PublishAdminSimulation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/admin/simulations/{id}/archive", wrapper.ArchiveAdminSimulation)
+	})
+	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/admin/missions/{id}/policy", wrapper.AdminSetMissionPolicy)
 	})
 	r.Group(func(r chi.Router) {
@@ -11846,6 +12358,248 @@ func (response RejectMentorApplicationdefaultApplicationProblemPlusJSONResponse)
 	return err
 }
 
+type ListAdminMissionsRequestObject struct {
+	Params ListAdminMissionsParams
+}
+
+type ListAdminMissionsResponseObject interface {
+	VisitListAdminMissionsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminMissions200JSONResponse struct {
+	Items []struct {
+		Difficulty *int                                            `json:"difficulty,omitempty"`
+		Id         openapi_types.UUID                              `json:"id"`
+		Slug       string                                          `json:"slug"`
+		Status     ListAdminMissions200JSONResponseBodyItemsStatus `json:"status"`
+		Version    int                                             `json:"version"`
+	} `json:"items"`
+}
+
+func (response ListAdminMissions200JSONResponse) VisitListAdminMissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminMissions401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAdminMissions401ApplicationProblemPlusJSONResponse) VisitListAdminMissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminMissions403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAdminMissions403ApplicationProblemPlusJSONResponse) VisitListAdminMissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminMissionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAdminMissionsdefaultApplicationProblemPlusJSONResponse) VisitListAdminMissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminMissionRequestObject struct {
+	Body *CreateAdminMissionJSONRequestBody
+}
+
+type CreateAdminMissionResponseObject interface {
+	VisitCreateAdminMissionResponse(w http.ResponseWriter) error
+}
+
+type CreateAdminMission201JSONResponse struct {
+	Id      openapi_types.UUID                          `json:"id"`
+	Slug    string                                      `json:"slug"`
+	Status  CreateAdminMission201JSONResponseBodyStatus `json:"status"`
+	Version int                                         `json:"version"`
+}
+
+func (response CreateAdminMission201JSONResponse) VisitCreateAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminMission401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAdminMission401ApplicationProblemPlusJSONResponse) VisitCreateAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminMission403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateAdminMission403ApplicationProblemPlusJSONResponse) VisitCreateAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminMission409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateAdminMission409ApplicationProblemPlusJSONResponse) VisitCreateAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminMissiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateAdminMissiondefaultApplicationProblemPlusJSONResponse) VisitCreateAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveAdminMissionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ArchiveAdminMissionResponseObject interface {
+	VisitArchiveAdminMissionResponse(w http.ResponseWriter) error
+}
+
+type ArchiveAdminMission204Response struct {
+}
+
+func (response ArchiveAdminMission204Response) VisitArchiveAdminMissionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ArchiveAdminMission401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ArchiveAdminMission401ApplicationProblemPlusJSONResponse) VisitArchiveAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveAdminMission403ApplicationProblemPlusJSONResponse Problem
+
+func (response ArchiveAdminMission403ApplicationProblemPlusJSONResponse) VisitArchiveAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveAdminMission404ApplicationProblemPlusJSONResponse Problem
+
+func (response ArchiveAdminMission404ApplicationProblemPlusJSONResponse) VisitArchiveAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveAdminMissiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ArchiveAdminMissiondefaultApplicationProblemPlusJSONResponse) VisitArchiveAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AdminSetMissionPolicyRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *AdminSetMissionPolicyJSONRequestBody
@@ -11899,6 +12653,83 @@ type AdminSetMissionPolicydefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AdminSetMissionPolicydefaultApplicationProblemPlusJSONResponse) VisitAdminSetMissionPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAdminMissionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type PublishAdminMissionResponseObject interface {
+	VisitPublishAdminMissionResponse(w http.ResponseWriter) error
+}
+
+type PublishAdminMission204Response struct {
+}
+
+func (response PublishAdminMission204Response) VisitPublishAdminMissionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PublishAdminMission401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PublishAdminMission401ApplicationProblemPlusJSONResponse) VisitPublishAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAdminMission403ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishAdminMission403ApplicationProblemPlusJSONResponse) VisitPublishAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAdminMission404ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishAdminMission404ApplicationProblemPlusJSONResponse) VisitPublishAdminMissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAdminMissiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PublishAdminMissiondefaultApplicationProblemPlusJSONResponse) VisitPublishAdminMissionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -13236,6 +14067,324 @@ type PublishRubricdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response PublishRubricdefaultApplicationProblemPlusJSONResponse) VisitPublishRubricResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminSimulationsRequestObject struct {
+	Params ListAdminSimulationsParams
+}
+
+type ListAdminSimulationsResponseObject interface {
+	VisitListAdminSimulationsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminSimulations200JSONResponse struct {
+	Items []struct {
+		Id      openapi_types.UUID                                 `json:"id"`
+		Slug    string                                             `json:"slug"`
+		Status  ListAdminSimulations200JSONResponseBodyItemsStatus `json:"status"`
+		Version int                                                `json:"version"`
+	} `json:"items"`
+}
+
+func (response ListAdminSimulations200JSONResponse) VisitListAdminSimulationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminSimulations401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAdminSimulations401ApplicationProblemPlusJSONResponse) VisitListAdminSimulationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminSimulations403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAdminSimulations403ApplicationProblemPlusJSONResponse) VisitListAdminSimulationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminSimulationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAdminSimulationsdefaultApplicationProblemPlusJSONResponse) VisitListAdminSimulationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminSimulationRequestObject struct {
+	Body *CreateAdminSimulationJSONRequestBody
+}
+
+type CreateAdminSimulationResponseObject interface {
+	VisitCreateAdminSimulationResponse(w http.ResponseWriter) error
+}
+
+type CreateAdminSimulation201JSONResponse struct {
+	Id      openapi_types.UUID                             `json:"id"`
+	Slug    string                                         `json:"slug"`
+	Status  CreateAdminSimulation201JSONResponseBodyStatus `json:"status"`
+	Version int                                            `json:"version"`
+}
+
+func (response CreateAdminSimulation201JSONResponse) VisitCreateAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminSimulation401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAdminSimulation401ApplicationProblemPlusJSONResponse) VisitCreateAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminSimulation403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateAdminSimulation403ApplicationProblemPlusJSONResponse) VisitCreateAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminSimulation409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateAdminSimulation409ApplicationProblemPlusJSONResponse) VisitCreateAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminSimulationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateAdminSimulationdefaultApplicationProblemPlusJSONResponse) VisitCreateAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveAdminSimulationRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ArchiveAdminSimulationResponseObject interface {
+	VisitArchiveAdminSimulationResponse(w http.ResponseWriter) error
+}
+
+type ArchiveAdminSimulation204Response struct {
+}
+
+func (response ArchiveAdminSimulation204Response) VisitArchiveAdminSimulationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ArchiveAdminSimulation401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ArchiveAdminSimulation401ApplicationProblemPlusJSONResponse) VisitArchiveAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveAdminSimulation403ApplicationProblemPlusJSONResponse Problem
+
+func (response ArchiveAdminSimulation403ApplicationProblemPlusJSONResponse) VisitArchiveAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveAdminSimulation404ApplicationProblemPlusJSONResponse Problem
+
+func (response ArchiveAdminSimulation404ApplicationProblemPlusJSONResponse) VisitArchiveAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveAdminSimulationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ArchiveAdminSimulationdefaultApplicationProblemPlusJSONResponse) VisitArchiveAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAdminSimulationRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type PublishAdminSimulationResponseObject interface {
+	VisitPublishAdminSimulationResponse(w http.ResponseWriter) error
+}
+
+type PublishAdminSimulation204Response struct {
+}
+
+func (response PublishAdminSimulation204Response) VisitPublishAdminSimulationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PublishAdminSimulation401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PublishAdminSimulation401ApplicationProblemPlusJSONResponse) VisitPublishAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAdminSimulation403ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishAdminSimulation403ApplicationProblemPlusJSONResponse) VisitPublishAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAdminSimulation404ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishAdminSimulation404ApplicationProblemPlusJSONResponse) VisitPublishAdminSimulationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAdminSimulationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PublishAdminSimulationdefaultApplicationProblemPlusJSONResponse) VisitPublishAdminSimulationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -23431,9 +24580,21 @@ type StrictServerInterface interface {
 	// RejectMentorApplication Reject a mentor application.
 	// (POST /v1/admin/mentor-applications/{id}/reject)
 	RejectMentorApplication(ctx context.Context, request RejectMentorApplicationRequestObject) (RejectMentorApplicationResponseObject, error)
+	// ListAdminMissions List missions across all CMS states (D-14).
+	// (GET /v1/admin/missions)
+	ListAdminMissions(ctx context.Context, request ListAdminMissionsRequestObject) (ListAdminMissionsResponseObject, error)
+	// CreateAdminMission Create a draft mission in the CMS (D-14).
+	// (POST /v1/admin/missions)
+	CreateAdminMission(ctx context.Context, request CreateAdminMissionRequestObject) (CreateAdminMissionResponseObject, error)
+	// ArchiveAdminMission Archive a mission (D-14).
+	// (POST /v1/admin/missions/{id}/archive)
+	ArchiveAdminMission(ctx context.Context, request ArchiveAdminMissionRequestObject) (ArchiveAdminMissionResponseObject, error)
 	// AdminSetMissionPolicy Configure per-mission attempt limit and optional deadline (D-39, D-40).
 	// (PUT /v1/admin/missions/{id}/policy)
 	AdminSetMissionPolicy(ctx context.Context, request AdminSetMissionPolicyRequestObject) (AdminSetMissionPolicyResponseObject, error)
+	// PublishAdminMission Publish a mission and emit mission.published atomically (D-14, D-44).
+	// (POST /v1/admin/missions/{id}/publish)
+	PublishAdminMission(ctx context.Context, request PublishAdminMissionRequestObject) (PublishAdminMissionResponseObject, error)
 	// ListAdminReports List moderation reports.
 	// (GET /v1/admin/reports)
 	ListAdminReports(ctx context.Context, request ListAdminReportsRequestObject) (ListAdminReportsResponseObject, error)
@@ -23473,6 +24634,18 @@ type StrictServerInterface interface {
 	// PublishRubric Publish a rubric.
 	// (POST /v1/admin/rubrics/{id}/publish)
 	PublishRubric(ctx context.Context, request PublishRubricRequestObject) (PublishRubricResponseObject, error)
+	// ListAdminSimulations List simulations across all CMS states (D-14).
+	// (GET /v1/admin/simulations)
+	ListAdminSimulations(ctx context.Context, request ListAdminSimulationsRequestObject) (ListAdminSimulationsResponseObject, error)
+	// CreateAdminSimulation Create a draft simulation in the CMS (D-14).
+	// (POST /v1/admin/simulations)
+	CreateAdminSimulation(ctx context.Context, request CreateAdminSimulationRequestObject) (CreateAdminSimulationResponseObject, error)
+	// ArchiveAdminSimulation Archive a simulation (D-14).
+	// (POST /v1/admin/simulations/{id}/archive)
+	ArchiveAdminSimulation(ctx context.Context, request ArchiveAdminSimulationRequestObject) (ArchiveAdminSimulationResponseObject, error)
+	// PublishAdminSimulation Publish a simulation (D-14, D-44).
+	// (POST /v1/admin/simulations/{id}/publish)
+	PublishAdminSimulation(ctx context.Context, request PublishAdminSimulationRequestObject) (PublishAdminSimulationResponseObject, error)
 	// AdminAdjudicateSubmission Record the final admin adjudication for reviewer disagreement (D-36).
 	// (POST /v1/admin/submissions/{id}/adjudicate)
 	AdminAdjudicateSubmission(ctx context.Context, request AdminAdjudicateSubmissionRequestObject) (AdminAdjudicateSubmissionResponseObject, error)
@@ -24216,6 +25389,89 @@ func (sh *strictHandler) RejectMentorApplication(w http.ResponseWriter, r *http.
 	}
 }
 
+// ListAdminMissions operation middleware
+func (sh *strictHandler) ListAdminMissions(w http.ResponseWriter, r *http.Request, params ListAdminMissionsParams) {
+	var request ListAdminMissionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminMissions(ctx, request.(ListAdminMissionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminMissions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminMissionsResponseObject); ok {
+		if err := validResponse.VisitListAdminMissionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAdminMission operation middleware
+func (sh *strictHandler) CreateAdminMission(w http.ResponseWriter, r *http.Request) {
+	var request CreateAdminMissionRequestObject
+
+	var body CreateAdminMissionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAdminMission(ctx, request.(CreateAdminMissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAdminMission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAdminMissionResponseObject); ok {
+		if err := validResponse.VisitCreateAdminMissionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ArchiveAdminMission operation middleware
+func (sh *strictHandler) ArchiveAdminMission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ArchiveAdminMissionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ArchiveAdminMission(ctx, request.(ArchiveAdminMissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArchiveAdminMission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArchiveAdminMissionResponseObject); ok {
+		if err := validResponse.VisitArchiveAdminMissionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // AdminSetMissionPolicy operation middleware
 func (sh *strictHandler) AdminSetMissionPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request AdminSetMissionPolicyRequestObject
@@ -24242,6 +25498,32 @@ func (sh *strictHandler) AdminSetMissionPolicy(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminSetMissionPolicyResponseObject); ok {
 		if err := validResponse.VisitAdminSetMissionPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PublishAdminMission operation middleware
+func (sh *strictHandler) PublishAdminMission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request PublishAdminMissionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PublishAdminMission(ctx, request.(PublishAdminMissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PublishAdminMission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PublishAdminMissionResponseObject); ok {
+		if err := validResponse.VisitPublishAdminMissionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -24624,6 +25906,115 @@ func (sh *strictHandler) PublishRubric(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PublishRubricResponseObject); ok {
 		if err := validResponse.VisitPublishRubricResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminSimulations operation middleware
+func (sh *strictHandler) ListAdminSimulations(w http.ResponseWriter, r *http.Request, params ListAdminSimulationsParams) {
+	var request ListAdminSimulationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminSimulations(ctx, request.(ListAdminSimulationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminSimulations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminSimulationsResponseObject); ok {
+		if err := validResponse.VisitListAdminSimulationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAdminSimulation operation middleware
+func (sh *strictHandler) CreateAdminSimulation(w http.ResponseWriter, r *http.Request) {
+	var request CreateAdminSimulationRequestObject
+
+	var body CreateAdminSimulationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAdminSimulation(ctx, request.(CreateAdminSimulationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAdminSimulation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAdminSimulationResponseObject); ok {
+		if err := validResponse.VisitCreateAdminSimulationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ArchiveAdminSimulation operation middleware
+func (sh *strictHandler) ArchiveAdminSimulation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ArchiveAdminSimulationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ArchiveAdminSimulation(ctx, request.(ArchiveAdminSimulationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArchiveAdminSimulation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArchiveAdminSimulationResponseObject); ok {
+		if err := validResponse.VisitArchiveAdminSimulationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PublishAdminSimulation operation middleware
+func (sh *strictHandler) PublishAdminSimulation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request PublishAdminSimulationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PublishAdminSimulation(ctx, request.(PublishAdminSimulationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PublishAdminSimulation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PublishAdminSimulationResponseObject); ok {
+		if err := validResponse.VisitPublishAdminSimulationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

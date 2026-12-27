@@ -117,6 +117,10 @@ type Server struct {
 		CompleteSimulationRun(context.Context, apigen.CompleteSimulationRunRequestObject) (apigen.CompleteSimulationRunResponseObject, error)
 		SubmitSimulationReflection(context.Context, apigen.SubmitSimulationReflectionRequestObject) (apigen.SubmitSimulationReflectionResponseObject, error)
 		GetCareerFit(context.Context, apigen.GetCareerFitRequestObject) (apigen.GetCareerFitResponseObject, error)
+		ListAdminSimulations(context.Context, apigen.ListAdminSimulationsRequestObject) (apigen.ListAdminSimulationsResponseObject, error)
+		CreateAdminSimulation(context.Context, apigen.CreateAdminSimulationRequestObject) (apigen.CreateAdminSimulationResponseObject, error)
+		PublishAdminSimulation(context.Context, apigen.PublishAdminSimulationRequestObject) (apigen.PublishAdminSimulationResponseObject, error)
+		ArchiveAdminSimulation(context.Context, apigen.ArchiveAdminSimulationRequestObject) (apigen.ArchiveAdminSimulationResponseObject, error)
 	}
 	mission interface {
 		ListMissions(context.Context, apigen.ListMissionsRequestObject) (apigen.ListMissionsResponseObject, error)
@@ -124,6 +128,10 @@ type Server struct {
 		EnrollMission(context.Context, apigen.EnrollMissionRequestObject) (apigen.EnrollMissionResponseObject, error)
 		CreateTeam(context.Context, apigen.CreateTeamRequestObject) (apigen.CreateTeamResponseObject, error)
 		AdminSetMissionPolicy(context.Context, apigen.AdminSetMissionPolicyRequestObject) (apigen.AdminSetMissionPolicyResponseObject, error)
+		ListAdminMissions(context.Context, apigen.ListAdminMissionsRequestObject) (apigen.ListAdminMissionsResponseObject, error)
+		CreateAdminMission(context.Context, apigen.CreateAdminMissionRequestObject) (apigen.CreateAdminMissionResponseObject, error)
+		PublishAdminMission(context.Context, apigen.PublishAdminMissionRequestObject) (apigen.PublishAdminMissionResponseObject, error)
+		ArchiveAdminMission(context.Context, apigen.ArchiveAdminMissionRequestObject) (apigen.ArchiveAdminMissionResponseObject, error)
 		JoinTeam(context.Context, apigen.JoinTeamRequestObject) (apigen.JoinTeamResponseObject, error)
 		LeaveTeam(context.Context, apigen.LeaveTeamRequestObject) (apigen.LeaveTeamResponseObject, error)
 		CreateSubmission(context.Context, apigen.CreateSubmissionRequestObject) (apigen.CreateSubmissionResponseObject, error)
@@ -333,6 +341,10 @@ func (s *Server) SetSim(h any) {
 		CompleteSimulationRun(context.Context, apigen.CompleteSimulationRunRequestObject) (apigen.CompleteSimulationRunResponseObject, error)
 		SubmitSimulationReflection(context.Context, apigen.SubmitSimulationReflectionRequestObject) (apigen.SubmitSimulationReflectionResponseObject, error)
 		GetCareerFit(context.Context, apigen.GetCareerFitRequestObject) (apigen.GetCareerFitResponseObject, error)
+		ListAdminSimulations(context.Context, apigen.ListAdminSimulationsRequestObject) (apigen.ListAdminSimulationsResponseObject, error)
+		CreateAdminSimulation(context.Context, apigen.CreateAdminSimulationRequestObject) (apigen.CreateAdminSimulationResponseObject, error)
+		PublishAdminSimulation(context.Context, apigen.PublishAdminSimulationRequestObject) (apigen.PublishAdminSimulationResponseObject, error)
+		ArchiveAdminSimulation(context.Context, apigen.ArchiveAdminSimulationRequestObject) (apigen.ArchiveAdminSimulationResponseObject, error)
 	}); ok {
 		s.sim = v
 	}
@@ -346,6 +358,10 @@ func (s *Server) SetMission(h any) {
 		EnrollMission(context.Context, apigen.EnrollMissionRequestObject) (apigen.EnrollMissionResponseObject, error)
 		CreateTeam(context.Context, apigen.CreateTeamRequestObject) (apigen.CreateTeamResponseObject, error)
 		AdminSetMissionPolicy(context.Context, apigen.AdminSetMissionPolicyRequestObject) (apigen.AdminSetMissionPolicyResponseObject, error)
+		ListAdminMissions(context.Context, apigen.ListAdminMissionsRequestObject) (apigen.ListAdminMissionsResponseObject, error)
+		CreateAdminMission(context.Context, apigen.CreateAdminMissionRequestObject) (apigen.CreateAdminMissionResponseObject, error)
+		PublishAdminMission(context.Context, apigen.PublishAdminMissionRequestObject) (apigen.PublishAdminMissionResponseObject, error)
+		ArchiveAdminMission(context.Context, apigen.ArchiveAdminMissionRequestObject) (apigen.ArchiveAdminMissionResponseObject, error)
 		JoinTeam(context.Context, apigen.JoinTeamRequestObject) (apigen.JoinTeamResponseObject, error)
 		LeaveTeam(context.Context, apigen.LeaveTeamRequestObject) (apigen.LeaveTeamResponseObject, error)
 		CreateSubmission(context.Context, apigen.CreateSubmissionRequestObject) (apigen.CreateSubmissionResponseObject, error)
@@ -964,6 +980,70 @@ func (s *Server) AdminSetMissionPolicy(ctx context.Context, r apigen.AdminSetMis
 		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mission is not mounted", nil)
 	}
 	return s.mission.AdminSetMissionPolicy(ctx, r)
+}
+
+// ListAdminMissions delegates to the mission handler when mounted.
+func (s *Server) ListAdminMissions(ctx context.Context, r apigen.ListAdminMissionsRequestObject) (apigen.ListAdminMissionsResponseObject, error) {
+	if s.mission == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mission is not mounted", nil)
+	}
+	return s.mission.ListAdminMissions(ctx, r)
+}
+
+// CreateAdminMission delegates to the mission handler when mounted.
+func (s *Server) CreateAdminMission(ctx context.Context, r apigen.CreateAdminMissionRequestObject) (apigen.CreateAdminMissionResponseObject, error) {
+	if s.mission == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mission is not mounted", nil)
+	}
+	return s.mission.CreateAdminMission(ctx, r)
+}
+
+// PublishAdminMission delegates to the mission handler when mounted.
+func (s *Server) PublishAdminMission(ctx context.Context, r apigen.PublishAdminMissionRequestObject) (apigen.PublishAdminMissionResponseObject, error) {
+	if s.mission == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mission is not mounted", nil)
+	}
+	return s.mission.PublishAdminMission(ctx, r)
+}
+
+// ArchiveAdminMission delegates to the mission handler when mounted.
+func (s *Server) ArchiveAdminMission(ctx context.Context, r apigen.ArchiveAdminMissionRequestObject) (apigen.ArchiveAdminMissionResponseObject, error) {
+	if s.mission == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mission is not mounted", nil)
+	}
+	return s.mission.ArchiveAdminMission(ctx, r)
+}
+
+// ListAdminSimulations delegates to the sim handler when mounted.
+func (s *Server) ListAdminSimulations(ctx context.Context, r apigen.ListAdminSimulationsRequestObject) (apigen.ListAdminSimulationsResponseObject, error) {
+	if s.sim == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "sim is not mounted", nil)
+	}
+	return s.sim.ListAdminSimulations(ctx, r)
+}
+
+// CreateAdminSimulation delegates to the sim handler when mounted.
+func (s *Server) CreateAdminSimulation(ctx context.Context, r apigen.CreateAdminSimulationRequestObject) (apigen.CreateAdminSimulationResponseObject, error) {
+	if s.sim == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "sim is not mounted", nil)
+	}
+	return s.sim.CreateAdminSimulation(ctx, r)
+}
+
+// PublishAdminSimulation delegates to the sim handler when mounted.
+func (s *Server) PublishAdminSimulation(ctx context.Context, r apigen.PublishAdminSimulationRequestObject) (apigen.PublishAdminSimulationResponseObject, error) {
+	if s.sim == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "sim is not mounted", nil)
+	}
+	return s.sim.PublishAdminSimulation(ctx, r)
+}
+
+// ArchiveAdminSimulation delegates to the sim handler when mounted.
+func (s *Server) ArchiveAdminSimulation(ctx context.Context, r apigen.ArchiveAdminSimulationRequestObject) (apigen.ArchiveAdminSimulationResponseObject, error) {
+	if s.sim == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "sim is not mounted", nil)
+	}
+	return s.sim.ArchiveAdminSimulation(ctx, r)
 }
 
 // AdminReassignReviewer delegates to the verify handler when mounted.

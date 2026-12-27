@@ -2478,6 +2478,210 @@ paths:
         "422": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /v1/admin/missions:
+    get:
+      tags: [mission]
+      operationId: listAdminMissions
+      summary: List missions across all CMS states (D-14).
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [draft, review, published, archived] }
+      responses:
+        "200":
+          description: Missions list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, slug, status, version]
+                      properties:
+                        id: { type: string, format: uuid }
+                        slug: { type: string }
+                        status: { type: string, enum: [draft, review, published, archived] }
+                        version: { type: integer }
+                        difficulty: { type: integer }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [mission]
+      operationId: createAdminMission
+      summary: Create a draft mission in the CMS (D-14).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, title, brief, kind, difficulty, estHours, skillIds, rubricId]
+              properties:
+                slug: { type: string, minLength: 1, maxLength: 120 }
+                trackId: { type: [string, "null"], format: uuid }
+                title: { $ref: "#/components/schemas/LocalizedText" }
+                brief: { $ref: "#/components/schemas/LocalizedText" }
+                kind: { type: string, enum: [individual, team] }
+                difficulty: { type: integer, minimum: 1, maximum: 3 }
+                estHours: { type: integer, minimum: 1 }
+                skillIds: { type: array, items: { type: string, format: uuid } }
+                rubricId: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Draft mission created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, slug, status, version]
+                properties:
+                  id: { type: string, format: uuid }
+                  slug: { type: string }
+                  status: { type: string, enum: [draft, review, published, archived] }
+                  version: { type: integer }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/missions/{id}/publish:
+    post:
+      tags: [mission]
+      operationId: publishAdminMission
+      summary: Publish a mission and emit mission.published atomically (D-14, D-44).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Mission published. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/missions/{id}/archive:
+    post:
+      tags: [mission]
+      operationId: archiveAdminMission
+      summary: Archive a mission (D-14).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Mission archived. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/simulations:
+    get:
+      tags: [sim]
+      operationId: listAdminSimulations
+      summary: List simulations across all CMS states (D-14).
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [draft, published, archived] }
+      responses:
+        "200":
+          description: Simulations list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, slug, status, version]
+                      properties:
+                        id: { type: string, format: uuid }
+                        slug: { type: string }
+                        status: { type: string, enum: [draft, published, archived] }
+                        version: { type: integer }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [sim]
+      operationId: createAdminSimulation
+      summary: Create a draft simulation in the CMS (D-14).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, title, summary]
+              properties:
+                slug: { type: string, minLength: 1, maxLength: 120 }
+                trackId: { type: [string, "null"], format: uuid }
+                title: { $ref: "#/components/schemas/LocalizedText" }
+                summary: { $ref: "#/components/schemas/LocalizedText" }
+      responses:
+        "201":
+          description: Draft simulation created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, slug, status, version]
+                properties:
+                  id: { type: string, format: uuid }
+                  slug: { type: string }
+                  status: { type: string, enum: [draft, published, archived] }
+                  version: { type: integer }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/simulations/{id}/publish:
+    post:
+      tags: [sim]
+      operationId: publishAdminSimulation
+      summary: Publish a simulation (D-14, D-44).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Simulation published. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/simulations/{id}/archive:
+    post:
+      tags: [sim]
+      operationId: archiveAdminSimulation
+      summary: Archive a simulation (D-14).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Simulation archived. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /v1/admin/missions/{id}/policy:
     put:
       tags: [mission]

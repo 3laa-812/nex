@@ -272,6 +272,7 @@ func run() error {
 		Tx: txRunner, Events: simpg.NewEventAppender(), Clock: clock.System{},
 	})
 	simHandler := simhttp.New(log, simSvc)
+	simHandler.SetCMSStore(txRunner, simStore)
 
 	// The media repository is needed even without object storage: a submission
 	// links stored uploads and releases their staged bytes.
@@ -288,6 +289,7 @@ func run() error {
 	})
 	missionHandler := missionhttp.New(log, missionSvc)
 	missionHandler.SetPolicyStore(txRunner, missionStore)
+	missionHandler.SetCMSStore(txRunner, missionStore)
 
 	mentoringStore := mentoringpg.NewStore(pool)
 	mentoringMentors := mentoringMentorDirectory{svc: idSvc}

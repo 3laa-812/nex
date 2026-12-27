@@ -22,3 +22,33 @@ func (s *Store) ClaimDigestDelivery(ctx context.Context, tx db.Tx, userID uuid.U
 	}
 	return tag.RowsAffected() > 0, nil
 }
+
+// ListDigestOptInUsers returns users who explicitly opted into the weekly email
+// digest (`digest.weekly` / `email` / `enabled = true`) (D-09).
+func (s *Store) ListDigestOptInUsers(ctx context.Context, tx db.Tx, limit int) ([]uuid.UUID, error) {
+	if limit <= 0 || limit > 1000 {
+		limit = 500
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT user_id
+		FROM notify.preferences
+		WHERE type = 'digest.weekly'
+		  AND channel = 'email'
+		  AND enabled = true
+		ORDER BY user_id
+		LIMIT $1
+	`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("notify: list digest opt-in users: %w", err)
+	}
+	defer rows.Close()
+	var out []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("notify: scan digest user: %w", err)
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}

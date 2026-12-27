@@ -291,11 +291,12 @@ func run() error {
 		river.AddWorker(w, roomsjobs.NewReconcileCountersWorker(roomsSvc, log.With("job", roomsjobs.CounterReconcileKind)))
 		river.AddWorker(w, notifyjobs.NewDeliverWorker(notifySvc, log.With("job", notifyjobs.DeliverKind)))
 		river.AddWorker(w, notifyjobs.NewWeeklyDigestWorker(workerDigestRunner{
-			tx:     runner,
-			store:  notifyStore,
-			email:  email,
-			appURL: cfg.AppURL,
-			log:    log.With("job", notifyjobs.WeeklyDigestKind),
+			tx:        runner,
+			store:     notifyStore,
+			directory: idDirectory,
+			email:     email,
+			appURL:    cfg.AppURL,
+			log:       log.With("job", notifyjobs.WeeklyDigestKind),
 		}, log.With("job", notifyjobs.WeeklyDigestKind)))
 		if store != nil {
 			// The repository snapshot lands in the same bucket as the uploads.

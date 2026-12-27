@@ -12,12 +12,15 @@ import (
 	apigen "github.com/3laa-812/nex/backend/internal/platform/api/gen"
 	"github.com/3laa-812/nex/backend/internal/platform/apperr"
 	"github.com/3laa-812/nex/backend/internal/platform/auth"
+	"github.com/3laa-812/nex/backend/internal/platform/db"
 )
 
 // Handler implements the sim HTTP operations.
 type Handler struct {
 	log *slog.Logger
 	svc *app.Service
+	tx  db.TxRunner
+	cms CMSStore
 }
 
 // New returns a handler over the sim service.
