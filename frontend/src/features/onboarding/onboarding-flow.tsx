@@ -14,7 +14,7 @@ import {
   type Track,
 } from "@/shared/api/profile";
 import { useRouter } from "@/shared/i18n/navigation";
-import { Button, Card, Field } from "@/shared/ui";
+import { Button, Card, Field, Heading } from "@/shared/ui";
 
 const STEPS = 3;
 
@@ -122,7 +122,7 @@ export function OnboardingFlow({
           <li
             key={i}
             aria-current={i + 1 === step ? "step" : undefined}
-            className={`h-3 flex-1 rounded-pill border-[length:var(--nex-border)] border-line ${
+            className={`h-3 flex-1 rounded-pill border-nex border-line ${
               i + 1 <= step ? "bg-sun" : "bg-transparent"
             }`}
           />
@@ -134,7 +134,7 @@ export function OnboardingFlow({
 
         {step === 1 && (
           <section className="mt-2 space-y-5">
-            <h1 className="text-2xl font-extrabold">{t("step1Title")}</h1>
+            <Heading>{t("step1Title")}</Heading>
             <p className="text-muted">{t("step1Lead")}</p>
             <div className="space-y-2">
               <span className="text-sm font-bold">{t("year")}</span>
@@ -153,7 +153,7 @@ export function OnboardingFlow({
 
         {step === 2 && (
           <section className="mt-2 space-y-5">
-            <h1 className="text-2xl font-extrabold">{t("step2Title")}</h1>
+            <Heading>{t("step2Title")}</Heading>
             <p className="text-muted">{t("step2Lead")}</p>
             {tracks.length === 0 ? (
               <p className="nex-help">{t("emptyTracks")}</p>
@@ -170,7 +170,7 @@ export function OnboardingFlow({
                         setRoles([]);
                         setDraft({ ...draft, trackId: track.id, roleId: "" });
                       }}
-                      className={`min-h-11 rounded-pill border-[length:var(--nex-border)] px-4 text-sm font-bold ${
+                      className={`min-h-11 rounded-pill border-nex px-4 text-sm font-bold ${
                         on ? "border-ink bg-ink text-on-ink" : "border-line bg-surface text-text"
                       }`}
                     >
@@ -185,7 +185,7 @@ export function OnboardingFlow({
 
         {step === 3 && (
           <section className="mt-2 space-y-5">
-            <h1 className="text-2xl font-extrabold">{t("step3Title")}</h1>
+            <Heading>{t("step3Title")}</Heading>
             <p className="text-muted">{t("step3Lead")}</p>
             <label className="nex-field">
               <span>{t("goal")}</span>

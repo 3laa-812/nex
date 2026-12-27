@@ -23,7 +23,7 @@
     "mentorArea": "Mentor area",
     "adminArea": "Admin area",
     "streak": "Current streak",
-    "streakValue": "{days} days",
+    "streakValue": "{days, plural, one {# day} other {# days}}",
     "upcomingBookings": "Upcoming sessions",
     "noUpcoming": "No upcoming sessions.",
     "actionItems": "Open action items",
@@ -119,7 +119,14 @@
     "nameHelp": "As it should appear on your Proof Profile.",
     "email": "Email",
     "emailError": "Enter an email like name@example.com",
-    "bidi": "Mixed text"
+    "bidi": "Mixed text",
+    "tones": "Card tones",
+    "colors": "Color tokens",
+    "toneSurface": "Surface",
+    "toneSun": "Sun",
+    "toneSoft": "Soft pink",
+    "toneInk": "Ink",
+    "toneBody": "Text, chips and buttons stay readable in both themes."
   },
   "settings": {
     "title": "Account settings",
@@ -205,5 +212,13 @@
     "conflict": "The profile changed somewhere else. Reload the page.",
     "loading": "Loading...",
     "goalPlaceholder": "Choose a goal"
+  },
+  "bookingState": {
+    "held": "Held",
+    "confirmed": "Confirmed",
+    "completed": "Completed",
+    "cancelled": "Cancelled",
+    "no_show": "No show",
+    "expired": "Expired"
   }
 }

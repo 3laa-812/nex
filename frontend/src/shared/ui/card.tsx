@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 
 type Props = ComponentProps<"div"> & {
-  tone?: "surface" | "sun";
+  tone?: "surface" | "sun" | "soft" | "ink";
   /** Slight tilt; alternate between neighbours. Mirrors in RTL. */
   tilt?: "start" | "end";
   /** Hover lift (cards that are links or buttons). */

@@ -2,7 +2,37 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Button, Card, Field, Icon, StatusChip, type Status } from "@/shared/ui";
 
-export const metadata: Metadata = { title: "Design system", robots: { index: false } };
+export async function generateMetadata({ params }: PageProps<"/[locale]/design-system">): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "ds" });
+  return { title: t("title"), robots: { index: false } };
+}
+
+const TONES = [
+  ["surface", "toneSurface"],
+  ["sun", "toneSun"],
+  ["soft", "toneSoft"],
+  ["ink", "toneInk"],
+] as const;
+
+/** Semantic token names, shown as --nex-color-<name>. */
+const SWATCHES = [
+  "bg",
+  "surface",
+  "surface-sunken",
+  "surface-ink",
+  "surface-sun",
+  "surface-pink",
+  "surface-pink-soft",
+  "text",
+  "text-muted",
+  "text-accent",
+  "line-soft",
+  "success",
+  "success-soft",
+  "danger",
+  "danger-soft",
+] as const;
 
 const STATUSES: Status[] = ["open", "in_progress", "in_review", "verified"];
 
@@ -59,6 +89,32 @@ export default async function DesignSystemPage({ params }: PageProps<"/[locale]/
             <StatusChip status="in_review">{s("in_review")}</StatusChip>
           </Card>
         </div>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="m-0 text-xl font-black">{t("tones")}</h2>
+        <div className="grid gap-6 md:grid-cols-2">
+          {TONES.map(([tone, label]) => (
+            <Card key={tone} tone={tone}>
+              <h3 className="m-0 text-lg font-black">{t(label)}</h3>
+              <p className="m-0 text-sm text-muted">{t("toneBody")}</p>
+              <StatusChip status="open">{s("open")}</StatusChip>
+              <Button variant="secondary" size="sm" className="self-start">{t("secondary")}</Button>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="m-0 text-xl font-black">{t("colors")}</h2>
+        <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-5">
+          {SWATCHES.map((name) => (
+            <li key={name} className="flex flex-col gap-1">
+              <span className="h-12 rounded-md border-nex border-line" style={{ background: `var(--nex-color-${name})` }} />
+              <code className="text-2xs">{name}</code>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="flex max-w-[520px] flex-col gap-4">

@@ -29,7 +29,7 @@ export function YearPills({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(choice)}
-            className={`min-h-11 rounded-pill border-[length:var(--nex-border)] px-4 text-sm font-bold ${
+            className={`min-h-11 rounded-pill border-nex px-4 text-sm font-bold ${
               on ? "border-ink bg-ink text-on-ink" : "border-line bg-surface text-text"
             }`}
           >

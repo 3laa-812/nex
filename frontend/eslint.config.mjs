@@ -6,6 +6,8 @@ import nextTs from "eslint-config-next/typescript";
 const PHYSICAL =
   "(^|\\s)(-?(ml|mr|pl|pr|left|right|scroll-ml|scroll-mr|scroll-pl|scroll-pr)-\\S+|text-(left|right)|border-[lr](-\\S+)?|rounded-[lr](-\\S+)?|rounded-(tl|tr|bl|br)(-\\S+)?|float-(left|right))(?=\\s|$)";
 const RAW_COLOR = "(^|\\s)\\S*-\\[(#|rgb|hsl|oklch)";
+// The theme defines only regular, bold and black; other weights emit no CSS.
+const DEAD_WEIGHT = "(^|\\s)font-(thin|extralight|light|medium|semibold|extrabold)(?=\\s|$)";
 
 const designSystemRules = {
   files: ["src/**/*.{ts,tsx}"],
@@ -19,6 +21,14 @@ const designSystemRules = {
       {
         selector: `TemplateElement[value.raw=/${PHYSICAL}/]`,
         message: "Use logical Tailwind classes (ms-/me-/ps-/pe-/start-/end-/text-start/border-s/rounded-s…). See DESIGN.md §9.2.",
+      },
+      {
+        selector: `Literal[value=/${DEAD_WEIGHT}/]`,
+        message: "Unknown font weight. Use font-regular, font-bold or font-black.",
+      },
+      {
+        selector: `TemplateElement[value.raw=/${DEAD_WEIGHT}/]`,
+        message: "Unknown font weight. Use font-regular, font-bold or font-black.",
       },
       {
         selector: `Literal[value=/${RAW_COLOR}/]`,
