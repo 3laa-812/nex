@@ -11,6 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
+type VerifyAdjudication struct {
+	ID                uuid.UUID `json:"id"`
+	SubmissionID      uuid.UUID `json:"submission_id"`
+	AdminID           uuid.UUID `json:"admin_id"`
+	FinalVerdict      string    `json:"final_verdict"`
+	Reason            string    `json:"reason"`
+	DeviatedFromFirst bool      `json:"deviated_from_first"`
+	DeviatedFromTwo   bool      `json:"deviated_from_two"`
+	DecidedAt         time.Time `json:"decided_at"`
+}
+
 type VerifyAssignment struct {
 	ID           uuid.UUID `json:"id"`
 	SubmissionID uuid.UUID `json:"submission_id"`
@@ -19,6 +30,25 @@ type VerifyAssignment struct {
 	State        string    `json:"state"`
 	AssignedAt   time.Time `json:"assigned_at"`
 	DueAt        time.Time `json:"due_at"`
+}
+
+type VerifyCoiOverride struct {
+	ID           uuid.UUID `json:"id"`
+	SubmissionID uuid.UUID `json:"submission_id"`
+	ReviewerID   uuid.UUID `json:"reviewer_id"`
+	AdminID      uuid.UUID `json:"admin_id"`
+	Reason       string    `json:"reason"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+type VerifyReassignment struct {
+	ID             uuid.UUID `json:"id"`
+	SubmissionID   uuid.UUID `json:"submission_id"`
+	FromReviewerID uuid.UUID `json:"from_reviewer_id"`
+	ToReviewerID   uuid.UUID `json:"to_reviewer_id"`
+	AdminID        uuid.UUID `json:"admin_id"`
+	Reason         string    `json:"reason"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 type VerifyReview struct {

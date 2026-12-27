@@ -157,7 +157,10 @@ func run() error {
 		return fmt.Errorf("api: auth verifier: %w", err)
 	}
 
-	redisClient := newRedisClient(cfg, log)
+	redisClient, err := newRedisClient(cfg, log)
+	if err != nil {
+		return err
+	}
 	defer func() {
 		if redisClient != nil {
 			_ = redisClient.Close()
@@ -178,6 +181,7 @@ func run() error {
 	}
 
 	txRunner := db.NewRunner(pool)
+	idemStore := idempotency.NewStore(pool, 0)
 	store := identitypg.New()
 	idExportJobs, err := jobs.NewClient(pool, events.NewRegistry(), txRunner, log, jobs.Config{
 		Queues: map[string]int{jobs.QueueDefault: 1},
@@ -260,6 +264,7 @@ func run() error {
 		Timezones:       learningTimezoneReader{dir: idDirectory},
 	})
 	learningHandler := learninghttp.New(log, learningSvc)
+	learningHandler.SetTargetsStore(txRunner, learningStore.Progress)
 
 	simStore := simpg.NewStore(pool)
 	simSkillProvider := simSkillReader{svc: learningSvc}
@@ -282,6 +287,7 @@ func run() error {
 		IDs:         ids.V7{},
 	})
 	missionHandler := missionhttp.New(log, missionSvc)
+	missionHandler.SetPolicyStore(txRunner, missionStore)
 
 	mentoringStore := mentoringpg.NewStore(pool)
 	mentoringMentors := mentoringMentorDirectory{svc: idSvc}
@@ -297,6 +303,8 @@ func run() error {
 	mentoringSvc := mentoringapp.NewService(mentoringStore, mentoringMentors, mentoringMeetings, mentoringDiscovery, mentoringTx)
 	mentoringSvc.SetEvents(mentoringpg.NewEventAppender())
 	mentoringSvc.SetAudit(mentoringpg.NewAuditor())
+	mentoringSvc.SetIdempotency(idemStore)
+	mentoringSvc.SetLifecycleStore(mentoringStore)
 	mentoringSvc.SetBriefSources(mentoringapp.BriefSources{
 		Learning: mentoringLearningBrief{svc: learningSvc},
 		Sim:      mentoringSimBrief{svc: simSvc},
@@ -382,6 +390,7 @@ func run() error {
 		IDs:        ids.V7{},
 	})
 	evidenceHandler := evidencehttp.New(log, evidenceSvc)
+	evidenceHandler.SetLifecycleStore(txRunner, evidenceStore)
 	idSvc.SetExports([]identityapp.ExportProvider{
 		learningExportProvider{store: learningStore},
 		evidenceExportProvider{store: evidenceStore},
@@ -430,6 +439,7 @@ func run() error {
 		IDs:           ids.V7{},
 	})
 	verifyHandler := verifyhttp.New(log, verifySvc)
+	verifyHandler.SetGovernanceStore(txRunner, verifyStore)
 
 	ready := &httpx.Readiness{}
 	deps := map[string]httpx.Pinger{"postgres": pool}
@@ -438,7 +448,6 @@ func run() error {
 	}
 	// Retried admin creates replay their first response instead of creating a
 	// second draft.
-	idemStore := idempotency.NewStore(pool, 0)
 	services := []procrun.Service{
 		func(ctx context.Context) error {
 			_ = flagManager.Start(ctx)
@@ -586,8 +595,6 @@ func router(cfg config.Config, log *slog.Logger, tel *obs.Telemetry, ready *http
 		})
 	})
 
-	r.Handle("/metrics", tel.Handler())
-
 	srv := api.NewServer(log, ready, deps, jwks)
 	srv.SetIdentity(idHandler)
 	srv.SetCatalog(catalogHandler)
@@ -648,6 +655,12 @@ func isIdempotentWrite(r *http.Request) bool {
 		return true
 	}
 	if r.URL.Path == "/v1/bookings" {
+		return true
+	}
+	if strings.HasPrefix(r.URL.Path, "/v1/bookings/") && (strings.Contains(r.URL.Path, "/reschedule") || strings.HasSuffix(r.URL.Path, "/cancel")) {
+		return true
+	}
+	if r.URL.Path == "/v1/me/deletion" || r.URL.Path == "/v1/me/exports" {
 		return true
 	}
 	if isSubmissionReviewPath(r.URL.Path) {
@@ -1224,6 +1237,22 @@ func (a adminIdentityAdapter) SuspendUser(ctx context.Context, userID uuid.UUID)
 	return a.svc.SuspendUser(ctx, userID)
 }
 
+func (a adminIdentityAdapter) SuspendUserWithReason(ctx context.Context, actorID, userID uuid.UUID, reason string) error {
+	return a.svc.SuspendUserWithReason(ctx, actorID, userID, reason)
+}
+
+func (a adminIdentityAdapter) ReactivateUser(ctx context.Context, actorID, userID uuid.UUID, reason string) error {
+	return a.svc.ReactivateUser(ctx, actorID, userID, reason)
+}
+
+func (a adminIdentityAdapter) GrantRole(ctx context.Context, actorID, targetUserID uuid.UUID, role, reason string) error {
+	return a.svc.GrantRole(ctx, actorID, targetUserID, identitydomain.Role(role), reason)
+}
+
+func (a adminIdentityAdapter) RevokeRole(ctx context.Context, actorID, targetUserID uuid.UUID, role, reason string) error {
+	return a.svc.RevokeRole(ctx, actorID, targetUserID, identitydomain.Role(role), reason)
+}
+
 // adminAnalyticsAdapter composes per-module metrics for admin analytics.
 type adminAnalyticsAdapter struct {
 	tx         db.TxRunner
@@ -1356,25 +1385,32 @@ func (t ticketAdapter) Issue(ctx context.Context, userID uuid.UUID) (string, tim
 	return ticket.Value, ticket.ExpiresAt, nil
 }
 
-// newRedisClient returns the shared client. A failed ping is a warning only:
-// the limiter falls back in process, and the ws ticket route answers 503.
-func newRedisClient(cfg config.Config, log *slog.Logger) *redis.Client {
+// newRedisClient returns the shared client. In staging and production a bad URL
+// or unreachable Redis fails fast at startup (D-15).
+func newRedisClient(cfg config.Config, log *slog.Logger) (*redis.Client, error) {
 	opts, err := redis.ParseURL(cfg.RedisURL)
 	if err != nil {
+		if cfg.IsDeployed() {
+			return nil, fmt.Errorf("api: invalid NEX_REDIS_URL: %w", err)
+		}
 		log.Warn("redis: bad url, connection features will fail", "err", err)
-		return nil
+		return nil, nil
 	}
 	client := redis.NewClient(opts)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	if err := client.Ping(ctx).Err(); err != nil {
+		if cfg.IsDeployed() {
+			_ = client.Close()
+			return nil, fmt.Errorf("api: redis is unreachable: %w", err)
+		}
 		log.Warn("redis: not reachable, using in-process fallbacks", "err", err)
 	}
-	return client
+	return client, nil
 }
 
-// newLimiter builds the Redis limiter with an in-process fallback. With rate
-// limiting disabled it returns nil, and no middleware is mounted.
+// newLimiter builds the Redis limiter. In staging and production Redis is used
+// directly with no silent in-process fallback (D-15). Local/test may fall back.
 func newLimiter(cfg config.Config, log *slog.Logger, client *redis.Client) (ratelimit.Limiter, error) {
 	if !cfg.RateLimitEnabled {
 		log.Warn("ratelimit: disabled by NEX_RATE_LIMIT_ENABLED")
@@ -1386,6 +1422,9 @@ func newLimiter(cfg config.Config, log *slog.Logger, client *redis.Client) (rate
 		}
 		log.Warn("ratelimit: no redis client, using the in-process limiter")
 		return ratelimit.NewMemory(10_000, nil), nil
+	}
+	if cfg.IsDeployed() {
+		return ratelimit.NewRedis(client, nil), nil
 	}
 	guarded := &ratelimit.Guarded{
 		Primary:  ratelimit.NewRedis(client, nil),
@@ -1487,7 +1526,7 @@ func routeRateLimitPolicy(r *http.Request) ratelimit.Policy {
 
 func isPublicPath(p string) bool {
 	switch p {
-	case "/healthz", "/readyz", "/metrics", "/v1/ping", "/.well-known/jwks.json",
+	case "/healthz", "/readyz", "/v1/ping", "/.well-known/jwks.json",
 		"/docs", "/docs/", "/docs/openapi.yaml":
 		return true
 	case "/v1/auth/exchange", "/v1/auth/refresh",

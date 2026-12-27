@@ -645,3 +645,98 @@ func (h *Handler) ListMentors(ctx context.Context, req apigen.ListMentorsRequest
 	}
 	return apigen.ListMentors200JSONResponse{Items: out}, nil
 }
+
+// RequestBookingReschedule implements POST /v1/bookings/{id}/reschedule (D-19).
+func (h *Handler) RequestBookingReschedule(ctx context.Context, req apigen.RequestBookingRescheduleRequestObject) (apigen.RequestBookingRescheduleResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	store := h.svc.LifecycleStore()
+	if store == nil {
+		return nil, apperr.Wrap(apperr.KindUnavailable, "unavailable", "rescheduling is not configured", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "request body is required", nil)
+	}
+	r, err := h.svc.RequestReschedule(ctx, store, uid, req.Id, req.Body.ProposedStart, int(req.Body.Minutes))
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.RequestBookingReschedule201JSONResponse{
+		Id:            r.ID,
+		BookingId:     r.BookingID,
+		RequestedBy:   r.RequestedBy,
+		ProposedStart: r.ProposedStart,
+		ProposedEnd:   r.ProposedEnd,
+		State:         apigen.RequestBookingReschedule201JSONResponseBodyState(r.State),
+	}, nil
+}
+
+// DecideBookingReschedule implements POST /v1/bookings/{id}/reschedule/{requestId}/decision (D-19).
+func (h *Handler) DecideBookingReschedule(ctx context.Context, req apigen.DecideBookingRescheduleRequestObject) (apigen.DecideBookingRescheduleResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	store := h.svc.LifecycleStore()
+	if store == nil {
+		return nil, apperr.Wrap(apperr.KindUnavailable, "unavailable", "rescheduling is not configured", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "request body is required", nil)
+	}
+	r, err := h.svc.DecideReschedule(ctx, store, uid, req.Id, req.RequestId, req.Body.Accept)
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.DecideBookingReschedule200JSONResponse{
+		Id:        r.ID,
+		BookingId: r.BookingID,
+		State:     apigen.DecideBookingReschedule200JSONResponseBodyState(r.State),
+	}, nil
+}
+
+// ObjectBookingCompletion implements POST /v1/bookings/{id}/complete/object (D-26, D-38).
+func (h *Handler) ObjectBookingCompletion(ctx context.Context, req apigen.ObjectBookingCompletionRequestObject) (apigen.ObjectBookingCompletionResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	store := h.svc.LifecycleStore()
+	if store == nil {
+		return nil, apperr.Wrap(apperr.KindUnavailable, "unavailable", "completion objection is not configured", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "request body is required", nil)
+	}
+	if err := h.svc.ObjectCompletion(ctx, store, uid, req.Id, req.Body.Reason); err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.ObjectBookingCompletion204Response{}, nil
+}
+
+// ReplyToBookingFeedback implements POST /v1/bookings/{id}/feedback/reply (D-08).
+func (h *Handler) ReplyToBookingFeedback(ctx context.Context, req apigen.ReplyToBookingFeedbackRequestObject) (apigen.ReplyToBookingFeedbackResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	store := h.svc.LifecycleStore()
+	if store == nil {
+		return nil, apperr.Wrap(apperr.KindUnavailable, "unavailable", "rating reply is not configured", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "request body is required", nil)
+	}
+	reply, err := h.svc.ReplyToRating(ctx, store, uid, req.Id, req.Body.Body)
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	return apigen.ReplyToBookingFeedback201JSONResponse{
+		BookingId: reply.BookingID,
+		MentorId:  reply.MentorID,
+		Body:      reply.Body,
+		CreatedAt: reply.CreatedAt,
+	}, nil
+}

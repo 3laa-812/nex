@@ -348,3 +348,60 @@ func (h *Handler) ListAdminAuditLog(ctx context.Context, req apigen.ListAdminAud
 	}
 	return apigen.ListAdminAuditLog200JSONResponse(apigen.AuditEntryPage{Items: out, NextCursor: next}), nil
 }
+
+// AdminGrantRole implements POST /v1/admin/users/{userId}/roles (D-02, D-03).
+func (h *Handler) AdminGrantRole(ctx context.Context, req apigen.AdminGrantRoleRequestObject) (apigen.AdminGrantRoleResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "request body is required", nil)
+	}
+	if err := h.svc.GrantRole(ctx, uid, req.UserId, string(req.Body.Role), req.Body.Reason); err != nil {
+		return nil, err
+	}
+	return apigen.AdminGrantRole204Response{}, nil
+}
+
+// AdminRevokeRole implements DELETE /v1/admin/users/{userId}/roles/{role} (D-02, D-03).
+func (h *Handler) AdminRevokeRole(ctx context.Context, req apigen.AdminRevokeRoleRequestObject) (apigen.AdminRevokeRoleResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if err := h.svc.RevokeRole(ctx, uid, req.UserId, string(req.Role), req.Params.Reason); err != nil {
+		return nil, err
+	}
+	return apigen.AdminRevokeRole204Response{}, nil
+}
+
+// AdminSuspendUser implements POST /v1/admin/users/{userId}/suspend (D-06).
+func (h *Handler) AdminSuspendUser(ctx context.Context, req apigen.AdminSuspendUserRequestObject) (apigen.AdminSuspendUserResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "request body is required", nil)
+	}
+	if err := h.svc.SuspendUserWithReason(ctx, uid, req.UserId, req.Body.Reason); err != nil {
+		return nil, err
+	}
+	return apigen.AdminSuspendUser204Response{}, nil
+}
+
+// AdminReactivateUser implements POST /v1/admin/users/{userId}/reactivate (D-06).
+func (h *Handler) AdminReactivateUser(ctx context.Context, req apigen.AdminReactivateUserRequestObject) (apigen.AdminReactivateUserResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	if req.Body == nil {
+		return nil, apperr.Wrap(apperr.KindValidation, "validation_failed", "request body is required", nil)
+	}
+	if err := h.svc.ReactivateUser(ctx, uid, req.UserId, req.Body.Reason); err != nil {
+		return nil, err
+	}
+	return apigen.AdminReactivateUser204Response{}, nil
+}

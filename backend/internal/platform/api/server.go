@@ -102,6 +102,11 @@ type Server struct {
 		GetSkillState(context.Context, apigen.GetSkillStateRequestObject) (apigen.GetSkillStateResponseObject, error)
 		GetGapReport(context.Context, apigen.GetGapReportRequestObject) (apigen.GetGapReportResponseObject, error)
 		GetDashboard(context.Context, apigen.GetDashboardRequestObject) (apigen.GetDashboardResponseObject, error)
+		ListMyCareerTargets(context.Context, apigen.ListMyCareerTargetsRequestObject) (apigen.ListMyCareerTargetsResponseObject, error)
+		ActivateMyCareerTarget(context.Context, apigen.ActivateMyCareerTargetRequestObject) (apigen.ActivateMyCareerTargetResponseObject, error)
+		DeactivateMyCareerTarget(context.Context, apigen.DeactivateMyCareerTargetRequestObject) (apigen.DeactivateMyCareerTargetResponseObject, error)
+		AddRoadmapOverlay(context.Context, apigen.AddRoadmapOverlayRequestObject) (apigen.AddRoadmapOverlayResponseObject, error)
+		DecideRoadmapOverlay(context.Context, apigen.DecideRoadmapOverlayRequestObject) (apigen.DecideRoadmapOverlayResponseObject, error)
 	}
 	sim interface {
 		ListSimulations(context.Context, apigen.ListSimulationsRequestObject) (apigen.ListSimulationsResponseObject, error)
@@ -118,6 +123,7 @@ type Server struct {
 		GetMission(context.Context, apigen.GetMissionRequestObject) (apigen.GetMissionResponseObject, error)
 		EnrollMission(context.Context, apigen.EnrollMissionRequestObject) (apigen.EnrollMissionResponseObject, error)
 		CreateTeam(context.Context, apigen.CreateTeamRequestObject) (apigen.CreateTeamResponseObject, error)
+		AdminSetMissionPolicy(context.Context, apigen.AdminSetMissionPolicyRequestObject) (apigen.AdminSetMissionPolicyResponseObject, error)
 		JoinTeam(context.Context, apigen.JoinTeamRequestObject) (apigen.JoinTeamResponseObject, error)
 		LeaveTeam(context.Context, apigen.LeaveTeamRequestObject) (apigen.LeaveTeamResponseObject, error)
 		CreateSubmission(context.Context, apigen.CreateSubmissionRequestObject) (apigen.CreateSubmissionResponseObject, error)
@@ -160,6 +166,9 @@ type Verify interface {
 	PutReviewerSettings(context.Context, apigen.PutReviewerSettingsRequestObject) (apigen.PutReviewerSettingsResponseObject, error)
 	ListReviewerQueue(context.Context, apigen.ListReviewerQueueRequestObject) (apigen.ListReviewerQueueResponseObject, error)
 	GetReviewerAssignment(context.Context, apigen.GetReviewerAssignmentRequestObject) (apigen.GetReviewerAssignmentResponseObject, error)
+	AdminReassignReviewer(context.Context, apigen.AdminReassignReviewerRequestObject) (apigen.AdminReassignReviewerResponseObject, error)
+	AdminOverrideCOI(context.Context, apigen.AdminOverrideCOIRequestObject) (apigen.AdminOverrideCOIResponseObject, error)
+	AdminAdjudicateSubmission(context.Context, apigen.AdminAdjudicateSubmissionRequestObject) (apigen.AdminAdjudicateSubmissionResponseObject, error)
 }
 
 // Mentoring is the mentoring module HTTP adapter.
@@ -182,6 +191,10 @@ type Mentoring interface {
 	PatchActionItem(context.Context, apigen.PatchActionItemRequestObject) (apigen.PatchActionItemResponseObject, error)
 	ListBookingFeedback(context.Context, apigen.ListBookingFeedbackRequestObject) (apigen.ListBookingFeedbackResponseObject, error)
 	CreateBookingFeedback(context.Context, apigen.CreateBookingFeedbackRequestObject) (apigen.CreateBookingFeedbackResponseObject, error)
+	RequestBookingReschedule(context.Context, apigen.RequestBookingRescheduleRequestObject) (apigen.RequestBookingRescheduleResponseObject, error)
+	DecideBookingReschedule(context.Context, apigen.DecideBookingRescheduleRequestObject) (apigen.DecideBookingRescheduleResponseObject, error)
+	ObjectBookingCompletion(context.Context, apigen.ObjectBookingCompletionRequestObject) (apigen.ObjectBookingCompletionResponseObject, error)
+	ReplyToBookingFeedback(context.Context, apigen.ReplyToBookingFeedbackRequestObject) (apigen.ReplyToBookingFeedbackResponseObject, error)
 }
 
 // Evidence is the evidence module HTTP adapter.
@@ -189,6 +202,9 @@ type Evidence interface {
 	GetMyEvidence(context.Context, apigen.GetMyEvidenceRequestObject) (apigen.GetMyEvidenceResponseObject, error)
 	UpdateProfileVisibility(context.Context, apigen.UpdateProfileVisibilityRequestObject) (apigen.UpdateProfileVisibilityResponseObject, error)
 	GetPublicProfile(context.Context, apigen.GetPublicProfileRequestObject) (apigen.GetPublicProfileResponseObject, error)
+	UpdateMyEvidenceLifecycle(context.Context, apigen.UpdateMyEvidenceLifecycleRequestObject) (apigen.UpdateMyEvidenceLifecycleResponseObject, error)
+	LinkEvidenceToTarget(context.Context, apigen.LinkEvidenceToTargetRequestObject) (apigen.LinkEvidenceToTargetResponseObject, error)
+	UnlinkEvidenceFromTarget(context.Context, apigen.UnlinkEvidenceFromTargetRequestObject) (apigen.UnlinkEvidenceFromTargetResponseObject, error)
 }
 
 // Uploads is the media upload HTTP adapter.
@@ -206,6 +222,10 @@ type Admin interface {
 	ListAdminFlags(context.Context, apigen.ListAdminFlagsRequestObject) (apigen.ListAdminFlagsResponseObject, error)
 	UpdateAdminFlag(context.Context, apigen.UpdateAdminFlagRequestObject) (apigen.UpdateAdminFlagResponseObject, error)
 	ListAdminAuditLog(context.Context, apigen.ListAdminAuditLogRequestObject) (apigen.ListAdminAuditLogResponseObject, error)
+	AdminGrantRole(context.Context, apigen.AdminGrantRoleRequestObject) (apigen.AdminGrantRoleResponseObject, error)
+	AdminRevokeRole(context.Context, apigen.AdminRevokeRoleRequestObject) (apigen.AdminRevokeRoleResponseObject, error)
+	AdminSuspendUser(context.Context, apigen.AdminSuspendUserRequestObject) (apigen.AdminSuspendUserResponseObject, error)
+	AdminReactivateUser(context.Context, apigen.AdminReactivateUserRequestObject) (apigen.AdminReactivateUserResponseObject, error)
 }
 
 // NewServer builds the platform ops handlers. jwks may be nil until auth keys
@@ -292,6 +312,11 @@ func (s *Server) SetLearning(h any) {
 		GetSkillState(context.Context, apigen.GetSkillStateRequestObject) (apigen.GetSkillStateResponseObject, error)
 		GetGapReport(context.Context, apigen.GetGapReportRequestObject) (apigen.GetGapReportResponseObject, error)
 		GetDashboard(context.Context, apigen.GetDashboardRequestObject) (apigen.GetDashboardResponseObject, error)
+		ListMyCareerTargets(context.Context, apigen.ListMyCareerTargetsRequestObject) (apigen.ListMyCareerTargetsResponseObject, error)
+		ActivateMyCareerTarget(context.Context, apigen.ActivateMyCareerTargetRequestObject) (apigen.ActivateMyCareerTargetResponseObject, error)
+		DeactivateMyCareerTarget(context.Context, apigen.DeactivateMyCareerTargetRequestObject) (apigen.DeactivateMyCareerTargetResponseObject, error)
+		AddRoadmapOverlay(context.Context, apigen.AddRoadmapOverlayRequestObject) (apigen.AddRoadmapOverlayResponseObject, error)
+		DecideRoadmapOverlay(context.Context, apigen.DecideRoadmapOverlayRequestObject) (apigen.DecideRoadmapOverlayResponseObject, error)
 	}); ok {
 		s.learning = v
 	}
@@ -320,6 +345,7 @@ func (s *Server) SetMission(h any) {
 		GetMission(context.Context, apigen.GetMissionRequestObject) (apigen.GetMissionResponseObject, error)
 		EnrollMission(context.Context, apigen.EnrollMissionRequestObject) (apigen.EnrollMissionResponseObject, error)
 		CreateTeam(context.Context, apigen.CreateTeamRequestObject) (apigen.CreateTeamResponseObject, error)
+		AdminSetMissionPolicy(context.Context, apigen.AdminSetMissionPolicyRequestObject) (apigen.AdminSetMissionPolicyResponseObject, error)
 		JoinTeam(context.Context, apigen.JoinTeamRequestObject) (apigen.JoinTeamResponseObject, error)
 		LeaveTeam(context.Context, apigen.LeaveTeamRequestObject) (apigen.LeaveTeamResponseObject, error)
 		CreateSubmission(context.Context, apigen.CreateSubmissionRequestObject) (apigen.CreateSubmissionResponseObject, error)
@@ -802,6 +828,166 @@ func (s *Server) CreateBookingFeedback(ctx context.Context, r apigen.CreateBooki
 		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
 	}
 	return s.mentoring.CreateBookingFeedback(ctx, r)
+}
+
+// RequestBookingReschedule delegates to the mentoring handler when mounted.
+func (s *Server) RequestBookingReschedule(ctx context.Context, r apigen.RequestBookingRescheduleRequestObject) (apigen.RequestBookingRescheduleResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.RequestBookingReschedule(ctx, r)
+}
+
+// DecideBookingReschedule delegates to the mentoring handler when mounted.
+func (s *Server) DecideBookingReschedule(ctx context.Context, r apigen.DecideBookingRescheduleRequestObject) (apigen.DecideBookingRescheduleResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.DecideBookingReschedule(ctx, r)
+}
+
+// ObjectBookingCompletion delegates to the mentoring handler when mounted.
+func (s *Server) ObjectBookingCompletion(ctx context.Context, r apigen.ObjectBookingCompletionRequestObject) (apigen.ObjectBookingCompletionResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.ObjectBookingCompletion(ctx, r)
+}
+
+// ReplyToBookingFeedback delegates to the mentoring handler when mounted.
+func (s *Server) ReplyToBookingFeedback(ctx context.Context, r apigen.ReplyToBookingFeedbackRequestObject) (apigen.ReplyToBookingFeedbackResponseObject, error) {
+	if s.mentoring == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mentoring is not mounted", nil)
+	}
+	return s.mentoring.ReplyToBookingFeedback(ctx, r)
+}
+
+// AdminGrantRole delegates to the admin handler when mounted.
+func (s *Server) AdminGrantRole(ctx context.Context, r apigen.AdminGrantRoleRequestObject) (apigen.AdminGrantRoleResponseObject, error) {
+	if s.admin == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "admin is not mounted", nil)
+	}
+	return s.admin.AdminGrantRole(ctx, r)
+}
+
+// AdminRevokeRole delegates to the admin handler when mounted.
+func (s *Server) AdminRevokeRole(ctx context.Context, r apigen.AdminRevokeRoleRequestObject) (apigen.AdminRevokeRoleResponseObject, error) {
+	if s.admin == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "admin is not mounted", nil)
+	}
+	return s.admin.AdminRevokeRole(ctx, r)
+}
+
+// AdminSuspendUser delegates to the admin handler when mounted.
+func (s *Server) AdminSuspendUser(ctx context.Context, r apigen.AdminSuspendUserRequestObject) (apigen.AdminSuspendUserResponseObject, error) {
+	if s.admin == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "admin is not mounted", nil)
+	}
+	return s.admin.AdminSuspendUser(ctx, r)
+}
+
+// AdminReactivateUser delegates to the admin handler when mounted.
+func (s *Server) AdminReactivateUser(ctx context.Context, r apigen.AdminReactivateUserRequestObject) (apigen.AdminReactivateUserResponseObject, error) {
+	if s.admin == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "admin is not mounted", nil)
+	}
+	return s.admin.AdminReactivateUser(ctx, r)
+}
+
+// ListMyCareerTargets delegates to the learning handler when mounted.
+func (s *Server) ListMyCareerTargets(ctx context.Context, r apigen.ListMyCareerTargetsRequestObject) (apigen.ListMyCareerTargetsResponseObject, error) {
+	if s.learning == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "learning is not mounted", nil)
+	}
+	return s.learning.ListMyCareerTargets(ctx, r)
+}
+
+// ActivateMyCareerTarget delegates to the learning handler when mounted.
+func (s *Server) ActivateMyCareerTarget(ctx context.Context, r apigen.ActivateMyCareerTargetRequestObject) (apigen.ActivateMyCareerTargetResponseObject, error) {
+	if s.learning == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "learning is not mounted", nil)
+	}
+	return s.learning.ActivateMyCareerTarget(ctx, r)
+}
+
+// DeactivateMyCareerTarget delegates to the learning handler when mounted.
+func (s *Server) DeactivateMyCareerTarget(ctx context.Context, r apigen.DeactivateMyCareerTargetRequestObject) (apigen.DeactivateMyCareerTargetResponseObject, error) {
+	if s.learning == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "learning is not mounted", nil)
+	}
+	return s.learning.DeactivateMyCareerTarget(ctx, r)
+}
+
+// AddRoadmapOverlay delegates to the learning handler when mounted.
+func (s *Server) AddRoadmapOverlay(ctx context.Context, r apigen.AddRoadmapOverlayRequestObject) (apigen.AddRoadmapOverlayResponseObject, error) {
+	if s.learning == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "learning is not mounted", nil)
+	}
+	return s.learning.AddRoadmapOverlay(ctx, r)
+}
+
+// DecideRoadmapOverlay delegates to the learning handler when mounted.
+func (s *Server) DecideRoadmapOverlay(ctx context.Context, r apigen.DecideRoadmapOverlayRequestObject) (apigen.DecideRoadmapOverlayResponseObject, error) {
+	if s.learning == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "learning is not mounted", nil)
+	}
+	return s.learning.DecideRoadmapOverlay(ctx, r)
+}
+
+// UpdateMyEvidenceLifecycle delegates to the evidence handler when mounted.
+func (s *Server) UpdateMyEvidenceLifecycle(ctx context.Context, r apigen.UpdateMyEvidenceLifecycleRequestObject) (apigen.UpdateMyEvidenceLifecycleResponseObject, error) {
+	if s.evidence == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "evidence is not mounted", nil)
+	}
+	return s.evidence.UpdateMyEvidenceLifecycle(ctx, r)
+}
+
+// LinkEvidenceToTarget delegates to the evidence handler when mounted.
+func (s *Server) LinkEvidenceToTarget(ctx context.Context, r apigen.LinkEvidenceToTargetRequestObject) (apigen.LinkEvidenceToTargetResponseObject, error) {
+	if s.evidence == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "evidence is not mounted", nil)
+	}
+	return s.evidence.LinkEvidenceToTarget(ctx, r)
+}
+
+// UnlinkEvidenceFromTarget delegates to the evidence handler when mounted.
+func (s *Server) UnlinkEvidenceFromTarget(ctx context.Context, r apigen.UnlinkEvidenceFromTargetRequestObject) (apigen.UnlinkEvidenceFromTargetResponseObject, error) {
+	if s.evidence == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "evidence is not mounted", nil)
+	}
+	return s.evidence.UnlinkEvidenceFromTarget(ctx, r)
+}
+
+// AdminSetMissionPolicy delegates to the mission handler when mounted.
+func (s *Server) AdminSetMissionPolicy(ctx context.Context, r apigen.AdminSetMissionPolicyRequestObject) (apigen.AdminSetMissionPolicyResponseObject, error) {
+	if s.mission == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "mission is not mounted", nil)
+	}
+	return s.mission.AdminSetMissionPolicy(ctx, r)
+}
+
+// AdminReassignReviewer delegates to the verify handler when mounted.
+func (s *Server) AdminReassignReviewer(ctx context.Context, r apigen.AdminReassignReviewerRequestObject) (apigen.AdminReassignReviewerResponseObject, error) {
+	if s.verify == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "verify is not mounted", nil)
+	}
+	return s.verify.AdminReassignReviewer(ctx, r)
+}
+
+// AdminOverrideCOI delegates to the verify handler when mounted.
+func (s *Server) AdminOverrideCOI(ctx context.Context, r apigen.AdminOverrideCOIRequestObject) (apigen.AdminOverrideCOIResponseObject, error) {
+	if s.verify == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "verify is not mounted", nil)
+	}
+	return s.verify.AdminOverrideCOI(ctx, r)
+}
+
+// AdminAdjudicateSubmission delegates to the verify handler when mounted.
+func (s *Server) AdminAdjudicateSubmission(ctx context.Context, r apigen.AdminAdjudicateSubmissionRequestObject) (apigen.AdminAdjudicateSubmissionResponseObject, error) {
+	if s.verify == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "verify is not mounted", nil)
+	}
+	return s.verify.AdminAdjudicateSubmission(ctx, r)
 }
 
 // Mount registers every OpenAPI operation on r.

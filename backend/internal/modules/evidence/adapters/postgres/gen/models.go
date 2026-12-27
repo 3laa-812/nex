@@ -25,6 +25,13 @@ type EvidenceEvidenceItem struct {
 	CreatedAt    time.Time  `json:"created_at"`
 }
 
+type EvidenceItemLifecycle struct {
+	EvidenceID     uuid.UUID `json:"evidence_id"`
+	LifecycleState string    `json:"lifecycle_state"`
+	IsPublic       bool      `json:"is_public"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
 type EvidenceProfileSetting struct {
 	StudentID      uuid.UUID   `json:"student_id"`
 	Visibility     string      `json:"visibility"`
@@ -39,4 +46,11 @@ type EvidenceSkillConfidence struct {
 	Confidence string    `json:"confidence"`
 	Reasons    []byte    `json:"reasons"`
 	ComputedAt time.Time `json:"computed_at"`
+}
+
+type EvidenceTargetLink struct {
+	EvidenceID uuid.UUID `json:"evidence_id"`
+	TargetID   uuid.UUID `json:"target_id"`
+	Relevance  string    `json:"relevance"`
+	LinkedAt   time.Time `json:"linked_at"`
 }

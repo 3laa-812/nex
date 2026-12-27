@@ -46,6 +46,22 @@ func (a adminIdentityAdapter) SuspendUser(ctx context.Context, userID uuid.UUID)
 	return a.svc.SuspendUser(ctx, userID)
 }
 
+func (a adminIdentityAdapter) SuspendUserWithReason(ctx context.Context, actorID, userID uuid.UUID, reason string) error {
+	return a.svc.SuspendUserWithReason(ctx, actorID, userID, reason)
+}
+
+func (a adminIdentityAdapter) ReactivateUser(ctx context.Context, actorID, userID uuid.UUID, reason string) error {
+	return a.svc.ReactivateUser(ctx, actorID, userID, reason)
+}
+
+func (a adminIdentityAdapter) GrantRole(ctx context.Context, actorID, targetUserID uuid.UUID, role, reason string) error {
+	return a.svc.GrantRole(ctx, actorID, targetUserID, identitydomain.Role(role), reason)
+}
+
+func (a adminIdentityAdapter) RevokeRole(ctx context.Context, actorID, targetUserID uuid.UUID, role, reason string) error {
+	return a.svc.RevokeRole(ctx, actorID, targetUserID, identitydomain.Role(role), reason)
+}
+
 type adminRoomAdapter struct{ svc *roomsapp.Service }
 
 func (a adminRoomAdapter) CloseRoom(ctx context.Context, roomID uuid.UUID) error {

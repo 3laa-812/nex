@@ -38,6 +38,7 @@ const (
 	TypeBookingReminder1h     = "booking.reminder.1h"
 	TypeBookingCancelled      = "booking.cancelled"
 	TypeActionItemCreated     = "action_item.created"
+	TypeActionItemCompleted   = "action_item.completed"
 	TypeActionItemDue         = "action_item.due"
 	TypeReviewAssigned        = "review.assigned"
 	TypeVerificationCompleted = "verification.completed"
@@ -49,7 +50,7 @@ const (
 // AllTypes is the stable list used for preference defaults.
 var AllTypes = []string{
 	TypeBookingConfirmed, TypeBookingReminder24h, TypeBookingReminder1h,
-	TypeBookingCancelled, TypeActionItemCreated, TypeActionItemDue,
+	TypeBookingCancelled, TypeActionItemCreated, TypeActionItemCompleted, TypeActionItemDue,
 	TypeReviewAssigned, TypeVerificationCompleted, TypeMentorApproved,
 	TypeStreakAtRisk, TypeRoomSessionStarting,
 }

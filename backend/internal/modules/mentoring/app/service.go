@@ -15,6 +15,7 @@ import (
 	"github.com/3laa-812/nex/backend/internal/modules/mentoring/domain"
 	"github.com/3laa-812/nex/backend/internal/platform/apperr"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
+	"github.com/3laa-812/nex/backend/internal/platform/idempotency"
 )
 
 // Repository is the mentoring persistence port.
@@ -109,6 +110,8 @@ type Service struct {
 	discovery MentorDiscovery
 	events    EventAppender
 	audit     Auditor
+	idem      idempotency.Completer
+	lifecycle LifecycleStore
 	brief     BriefSources
 	tx        db.TxRunner
 	cache     map[cacheKey]cacheEntry
@@ -133,6 +136,17 @@ func NewService(repo Repository, mentors MentorDirectory, meetings MeetingProvid
 
 // SetBriefSources wires the cross-module ports used to build the brief.
 func (s *Service) SetBriefSources(src BriefSources) { s.brief = src }
+
+// SetIdempotency wires the transactional idempotency completer so critical
+// booking writes commit their replay key in the same DB transaction (D-18).
+func (s *Service) SetIdempotency(c idempotency.Completer) { s.idem = c }
+
+// SetLifecycleStore wires the store used for rescheduling, completion objections,
+// and private mentor rating replies.
+func (s *Service) SetLifecycleStore(store LifecycleStore) { s.lifecycle = store }
+
+// LifecycleStore returns the configured lifecycle store, if any.
+func (s *Service) LifecycleStore() LifecycleStore { return s.lifecycle }
 
 // SetEvents wires the outbox appender used for booking notifications.
 func (s *Service) SetEvents(e EventAppender) { s.events = e }
@@ -318,7 +332,7 @@ func (s *Service) CreateBooking(ctx context.Context, studentID uuid.UUID, mentor
 				return err
 			}
 		}
-		return s.auditRecord(ctx, tx, AuditEntry{
+		if err := s.auditRecord(ctx, tx, AuditEntry{
 			ActorID:    studentID,
 			Action:     "mentoring.booking.confirm",
 			TargetType: "booking",
@@ -330,7 +344,10 @@ func (s *Service) CreateBooking(ctx context.Context, studentID uuid.UUID, mentor
 				"end":       end.UTC().Format(time.RFC3339),
 				"kind":      kind,
 			},
-		})
+		}); err != nil {
+			return err
+		}
+		return idempotency.CompleteInTx(ctx, tx, s.idem, 201, b)
 	}); err != nil {
 		_ = s.cancelUnlinkedBooking(ctx, newID)
 		return domain.Booking{}, err
@@ -561,6 +578,9 @@ func (s *Service) CancelBooking(ctx context.Context, callerID, bookingID uuid.UU
 	if !domain.CanTransition(b.State, domain.BookingCancelled) {
 		return domain.Booking{}, domain.ErrInvalidTransition
 	}
+	// Update booking state inside tx and record late cancellation metadata (D-20).
+	now := time.Now().UTC()
+	late := domain.IsLateCancellation(b.Start, now)
 	cb := callerID
 	err = s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
 		ok, err := s.repo.UpdateBookingStateTx(ctx, tx, bookingID, b.State, domain.BookingCancelled, &cb)
@@ -573,19 +593,23 @@ func (s *Service) CancelBooking(ctx context.Context, callerID, bookingID uuid.UU
 		b.State = domain.BookingCancelled
 		b.Version++
 		b.CancelledBy = &cb
-		if err := s.appendEvent(ctx, tx, newBookingEvent(EventBookingCancelled, b, time.Now().UTC(), &cb)); err != nil {
+		if err := s.appendEvent(ctx, tx, newBookingEvent(EventBookingCancelled, b, now, &cb)); err != nil {
 			return err
 		}
-		return s.auditRecord(ctx, tx, AuditEntry{
+		if err := s.auditRecord(ctx, tx, AuditEntry{
 			ActorID:    callerID,
 			Action:     "mentoring.booking.cancel",
 			TargetType: "booking",
 			TargetID:   bookingID,
 			Meta: map[string]any{
-				"mentorId":  b.MentorID.String(),
-				"studentId": b.StudentID.String(),
+				"mentorId":         b.MentorID.String(),
+				"studentId":        b.StudentID.String(),
+				"lateCancellation": late,
 			},
-		})
+		}); err != nil {
+			return err
+		}
+		return idempotency.CompleteInTx(ctx, tx, s.idem, 200, b)
 	})
 	if err != nil {
 		return domain.Booking{}, err
@@ -593,17 +617,19 @@ func (s *Service) CancelBooking(ctx context.Context, callerID, bookingID uuid.UU
 	return s.repo.GetBooking(ctx, bookingID)
 }
 
-// CompleteBooking marks a booking completed (mentor only, after start).
+// CompleteBooking allows either participant (student or mentor) to confirm
+// completion after the scheduled start (D-26).
 func (s *Service) CompleteBooking(ctx context.Context, callerID, bookingID uuid.UUID) (domain.Booking, error) {
 	b, err := s.repo.GetBooking(ctx, bookingID)
 	if err != nil {
 		return domain.Booking{}, err
 	}
-	if b.MentorID != callerID {
+	if b.MentorID != callerID && b.StudentID != callerID {
 		return domain.Booking{}, domain.ErrNotParticipant
 	}
-	if time.Now().UTC().Before(b.Start) {
-		return domain.Booking{}, domain.ErrInvalidAvailability
+	now := time.Now().UTC()
+	if now.Before(b.Start) {
+		return domain.Booking{}, domain.ErrSessionNotStarted
 	}
 	if !domain.CanTransition(b.State, domain.BookingCompleted) {
 		return domain.Booking{}, domain.ErrInvalidTransition
@@ -618,7 +644,7 @@ func (s *Service) CompleteBooking(ctx context.Context, callerID, bookingID uuid.
 		}
 		b.State = domain.BookingCompleted
 		b.Version++
-		if err := s.appendEvent(ctx, tx, newBookingLifecycleEvent(EventBookingCompleted, b, time.Now().UTC())); err != nil {
+		if err := s.appendEvent(ctx, tx, newBookingLifecycleEvent(EventBookingCompleted, b, now)); err != nil {
 			return err
 		}
 		return s.auditRecord(ctx, tx, AuditEntry{
@@ -627,8 +653,10 @@ func (s *Service) CompleteBooking(ctx context.Context, callerID, bookingID uuid.
 			TargetType: "booking",
 			TargetID:   bookingID,
 			Meta: map[string]any{
-				"mentorId":  b.MentorID.String(),
-				"studentId": b.StudentID.String(),
+				"mentorId":        b.MentorID.String(),
+				"studentId":       b.StudentID.String(),
+				"confirmedBy":     callerID.String(),
+				"objectionWindow": domain.CompletionObjectionWindow.String(),
 			},
 		})
 	})
@@ -638,17 +666,19 @@ func (s *Service) CompleteBooking(ctx context.Context, callerID, bookingID uuid.
 	return s.repo.GetBooking(ctx, bookingID)
 }
 
-// NoShowBooking marks a booking no-show (mentor only, after start).
+// NoShowBooking allows either present participant to report the other party as
+// absent within the 24-hour reporting window after session start (D-25, D-47).
 func (s *Service) NoShowBooking(ctx context.Context, callerID, bookingID uuid.UUID) (domain.Booking, error) {
 	b, err := s.repo.GetBooking(ctx, bookingID)
 	if err != nil {
 		return domain.Booking{}, err
 	}
-	if b.MentorID != callerID {
+	if b.MentorID != callerID && b.StudentID != callerID {
 		return domain.Booking{}, domain.ErrNotParticipant
 	}
-	if time.Now().UTC().Before(b.Start) {
-		return domain.Booking{}, domain.ErrInvalidAvailability
+	now := time.Now().UTC()
+	if err := domain.CanReportNoShow(b.Start, now); err != nil {
+		return domain.Booking{}, err
 	}
 	if !domain.CanTransition(b.State, domain.BookingNoShow) {
 		return domain.Booking{}, domain.ErrInvalidTransition
@@ -663,7 +693,7 @@ func (s *Service) NoShowBooking(ctx context.Context, callerID, bookingID uuid.UU
 		}
 		b.State = domain.BookingNoShow
 		b.Version++
-		if err := s.appendEvent(ctx, tx, newBookingLifecycleEvent(EventBookingNoShow, b, time.Now().UTC())); err != nil {
+		if err := s.appendEvent(ctx, tx, newBookingLifecycleEvent(EventBookingNoShow, b, now)); err != nil {
 			return err
 		}
 		return s.auditRecord(ctx, tx, AuditEntry{
@@ -672,8 +702,9 @@ func (s *Service) NoShowBooking(ctx context.Context, callerID, bookingID uuid.UU
 			TargetType: "booking",
 			TargetID:   bookingID,
 			Meta: map[string]any{
-				"mentorId":  b.MentorID.String(),
-				"studentId": b.StudentID.String(),
+				"mentorId":   b.MentorID.String(),
+				"studentId":  b.StudentID.String(),
+				"reportedBy": callerID.String(),
 			},
 		})
 	})
@@ -830,7 +861,8 @@ func (s *Service) CreateActionItem(ctx context.Context, callerID, bookingID uuid
 	return ai, nil
 }
 
-// UpdateActionItem updates state (participant).
+// UpdateActionItem updates state (participant) and emits action_item.completed
+// atomically when transitioning to done (D-07).
 func (s *Service) UpdateActionItem(ctx context.Context, callerID, id uuid.UUID, state domain.ActionItemState) (domain.ActionItem, error) {
 	if !domain.ValidActionItemState(state) {
 		return domain.ActionItem{}, domain.ErrActionItemStateInvalid
@@ -842,12 +874,21 @@ func (s *Service) UpdateActionItem(ctx context.Context, callerID, id uuid.UUID, 
 	if ai.StudentID != callerID && ai.MentorID != callerID {
 		return domain.ActionItem{}, domain.ErrNotParticipant
 	}
-	ok, err := s.repo.UpdateActionItem(ctx, id, callerID, state)
-	if err != nil {
+	wasDone := ai.State == domain.ActionItemDone
+	if err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		ok, err := s.repo.UpdateActionItem(ctx, id, callerID, state)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.ErrNotParticipant
+		}
+		if state == domain.ActionItemDone && !wasDone {
+			return s.appendEvent(ctx, tx, newActionItemCompletedEvent(ai.ID, ai.BookingID, ai.StudentID, ai.TopicID, time.Now().UTC()))
+		}
+		return nil
+	}); err != nil {
 		return domain.ActionItem{}, err
-	}
-	if !ok {
-		return domain.ActionItem{}, domain.ErrNotParticipant
 	}
 	return s.repo.GetActionItem(ctx, id)
 }
@@ -864,14 +905,14 @@ func (s *Service) ListFeedback(ctx context.Context, callerID, bookingID uuid.UUI
 	return s.repo.ListFeedback(ctx, bookingID)
 }
 
-// CreateFeedback submits feedback (participant, once).
+// CreateFeedback submits a student-only immutable rating once after completion (D-24).
 func (s *Service) CreateFeedback(ctx context.Context, callerID, bookingID uuid.UUID, rating int, wouldRebook *bool, comment *string) error {
 	b, err := s.repo.GetBooking(ctx, bookingID)
 	if err != nil {
 		return err
 	}
-	if b.StudentID != callerID && b.MentorID != callerID {
-		return domain.ErrNotParticipant
+	if b.StudentID != callerID {
+		return domain.ErrStudentOnlyRating
 	}
 	if b.State != domain.BookingCompleted {
 		return domain.ErrBookingNotCompleted
@@ -891,8 +932,21 @@ func MapError(err error) error {
 		return apperr.Wrap(apperr.KindValidation, "invalid_request", err.Error(), err)
 	case errors.Is(err, domain.ErrInvalidTransition):
 		return apperr.Wrap(apperr.KindConflict, "invalid_state", err.Error(), err)
-	case errors.Is(err, domain.ErrNotParticipant):
+	case errors.Is(err, domain.ErrNotParticipant),
+		errors.Is(err, domain.ErrStudentOnlyRating),
+		errors.Is(err, domain.ErrMentorOnlyReply),
+		errors.Is(err, domain.ErrSelfRescheduleDecision),
+		errors.Is(err, domain.ErrSelfCompletionObjection):
 		return apperr.Wrap(apperr.KindForbidden, "forbidden", err.Error(), err)
+	case errors.Is(err, domain.ErrNoShowWindowClosed),
+		errors.Is(err, domain.ErrSessionNotStarted),
+		errors.Is(err, domain.ErrRescheduleNotPending),
+		errors.Is(err, domain.ErrObjectionWindowClosed),
+		errors.Is(err, domain.ErrReplyAlreadyExists):
+		return apperr.Wrap(apperr.KindConflict, "invalid_state", err.Error(), err)
+	case errors.Is(err, domain.ErrReplyBodyInvalid),
+		errors.Is(err, domain.ErrObjectionReasonRequired):
+		return apperr.Wrap(apperr.KindValidation, "invalid_request", err.Error(), err)
 	case errors.Is(err, domain.ErrMentorCapacity):
 		return apperr.Wrap(apperr.KindConflict, "capacity_reached", err.Error(), err)
 	case errors.Is(err, domain.ErrNotApprovedMentor):

@@ -17,7 +17,8 @@ const (
 	EventBookingCancelled  = "booking.cancelled"
 	EventBookingCompleted  = "booking.completed"
 	EventBookingNoShow     = "booking.no_show"
-	EventActionItemCreated = "action_item.created"
+	EventActionItemCreated   = "action_item.created"
+	EventActionItemCompleted = "action_item.completed"
 )
 
 // Event is the subset of the outbox envelope mentoring fills in.
@@ -116,6 +117,14 @@ func newBookingLifecycleEvent(eventType string, b domain.Booking, now time.Time)
 }
 
 func newActionItemCreatedEvent(id, bookingID, studentID uuid.UUID, topicID *uuid.UUID, now time.Time) Event {
+	return newActionItemEvent(EventActionItemCreated, id, bookingID, studentID, topicID, now)
+}
+
+func newActionItemCompletedEvent(id, bookingID, studentID uuid.UUID, topicID *uuid.UUID, now time.Time) Event {
+	return newActionItemEvent(EventActionItemCompleted, id, bookingID, studentID, topicID, now)
+}
+
+func newActionItemEvent(eventType string, id, bookingID, studentID uuid.UUID, topicID *uuid.UUID, now time.Time) Event {
 	data, err := json.Marshal(actionItemEventData{
 		ActionItemID: id,
 		BookingID:    bookingID,
@@ -127,7 +136,7 @@ func newActionItemCreatedEvent(id, bookingID, studentID uuid.UUID, topicID *uuid
 	}
 	return Event{
 		ID:          newEventID(),
-		Type:        EventActionItemCreated,
+		Type:        eventType,
 		Version:     1,
 		OccurredAt:  now.UTC(),
 		Aggregate:   "action_item",

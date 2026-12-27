@@ -238,6 +238,38 @@ func (r *Repository) MarkDeleted(ctx context.Context, id uuid.UUID) (bool, error
 	return n > 0, nil
 }
 
+// ListByOwner returns all non-deleted media objects owned by ownerID inside tx.
+// Used by the user.purge consumer (D-05).
+func (r *Repository) ListByOwner(ctx context.Context, tx db.Tx, ownerID uuid.UUID) ([]Object, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT id, owner_id, object_key, thumbnail_key, state
+		FROM platform.media_objects
+		WHERE owner_id = $1 AND state <> 'deleted'
+	`, ownerID)
+	if err != nil {
+		return nil, fmt.Errorf("media: list by owner: %w", err)
+	}
+	defer rows.Close()
+	var out []Object
+	for rows.Next() {
+		var o Object
+		if err := rows.Scan(&o.ID, &o.OwnerID, &o.ObjectKey, &o.ThumbnailKey, &o.State); err != nil {
+			return nil, fmt.Errorf("media: scan by owner: %w", err)
+		}
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+// MarkDeletedTx marks an object deleted inside the caller's transaction.
+func (r *Repository) MarkDeletedTx(ctx context.Context, tx db.Tx, id uuid.UUID) error {
+	_, err := tx.Exec(ctx, `UPDATE platform.media_objects SET state = 'deleted', updated_at = now() WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("media: mark deleted tx: %w", err)
+	}
+	return nil
+}
+
 // ListPendingBefore returns pending uploads created before the cutoff, oldest
 // first. platform.media.sweep uses it with a 24 h cutoff.
 func (r *Repository) ListPendingBefore(ctx context.Context, before time.Time, limit int32) ([]Object, error) {

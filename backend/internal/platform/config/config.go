@@ -30,7 +30,7 @@ type Config struct {
 	DBMaxConns      int32         `env:"NEX_DB_MAX_CONNS" envDefault:"20"`
 	DBStatementTO   time.Duration `env:"NEX_DB_STATEMENT_TIMEOUT" envDefault:"5s"` // API: 5s, workers: longer
 	DBLockTO        time.Duration `env:"NEX_DB_LOCK_TIMEOUT" envDefault:"2s"`
-	RedisURL        string        `env:"NEX_REDIS_URL" envDefault:"redis://localhost:6379/0"`
+	RedisURL        string        `env:"NEX_REDIS_URL"`
 	TrustedProxies  []string      `env:"NEX_TRUSTED_PROXIES" envSeparator:","`
 	RequestTimeout  time.Duration `env:"NEX_REQUEST_TIMEOUT" envDefault:"10s"`
 	ShutdownTimeout time.Duration `env:"NEX_SHUTDOWN_TIMEOUT" envDefault:"30s"`
@@ -127,6 +127,10 @@ func (c *Config) normalize() error {
 	c.AuthPrivateKeyPEM = strings.TrimSpace(c.AuthPrivateKeyPEM)
 	c.AuthPublicKeysFile = strings.TrimSpace(c.AuthPublicKeysFile)
 	c.NotifyBrevoAPIKey = strings.TrimSpace(c.NotifyBrevoAPIKey)
+	c.RedisURL = strings.TrimSpace(c.RedisURL)
+	if !c.IsDeployed() && c.RedisURL == "" {
+		c.RedisURL = "redis://localhost:6379/0"
+	}
 	if strings.TrimSpace(c.Port) != "" {
 		port, err := parsePort(c.Port)
 		if err != nil {
@@ -190,11 +194,14 @@ func (c Config) validate() error {
 	if c.IsDeployed() && c.GoogleClientID == "" {
 		return errors.New("config: NEX_GOOGLE_CLIENT_ID is required in staging and production")
 	}
+	if c.IsDeployed() && c.RedisURL == "" {
+		return errors.New("config: NEX_REDIS_URL is required in staging and production")
+	}
 	if c.IsDeployed() && c.NotifySMTPFrom == "" {
 		return errors.New("config: NEX_SMTP_FROM is required in staging and production (email verification)")
 	}
-	if c.IsDeployed() && c.NotifySMTPAddr == "" && c.NotifyBrevoAPIKey == "" {
-		return errors.New("config: NEX_SMTP_ADDR or NEX_BREVO_API_KEY is required in staging and production (email verification)")
+	if c.IsDeployed() && c.NotifyBrevoAPIKey == "" {
+		return errors.New("config: NEX_BREVO_API_KEY is required in staging and production (Brevo HTTPS is the required production email provider)")
 	}
 	if c.NotifySMTPAddr != "" {
 		if _, _, err := net.SplitHostPort(c.NotifySMTPAddr); err != nil {

@@ -37,6 +37,13 @@ type NotifyDevice struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type NotifyDigestDelivery struct {
+	UserID    uuid.UUID `json:"user_id"`
+	PeriodKey string    `json:"period_key"`
+	Locale    string    `json:"locale"`
+	SentAt    time.Time `json:"sent_at"`
+}
+
 type NotifyNotification struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`

@@ -30,6 +30,7 @@ var inboxEvents = []string{
 	domain.TypeBookingConfirmed,
 	domain.TypeBookingCancelled,
 	domain.TypeActionItemCreated,
+	domain.TypeActionItemCompleted,
 	domain.TypeReviewAssigned,
 	domain.TypeVerificationCompleted,
 	domain.TypeMentorApproved,

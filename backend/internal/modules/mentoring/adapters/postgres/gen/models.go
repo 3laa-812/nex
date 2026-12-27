@@ -57,6 +57,49 @@ type MentoringBooking struct {
 	CancelledLate bool                             `json:"cancelled_late"`
 }
 
+type MentoringCompletionProposal struct {
+	BookingID      uuid.UUID          `json:"booking_id"`
+	ConfirmedBy    uuid.UUID          `json:"confirmed_by"`
+	ConfirmedAt    time.Time          `json:"confirmed_at"`
+	AutoFinalizeAt time.Time          `json:"auto_finalize_at"`
+	ObjectionBy    *uuid.UUID         `json:"objection_by"`
+	ObjectionAt    pgtype.Timestamptz `json:"objection_at"`
+	ObjectionNote  *string            `json:"objection_note"`
+	FinalizedAt    pgtype.Timestamptz `json:"finalized_at"`
+	ResolvedBy     *uuid.UUID         `json:"resolved_by"`
+	ResolutionNote *string            `json:"resolution_note"`
+}
+
+type MentoringNoShowReport struct {
+	ID         uuid.UUID `json:"id"`
+	BookingID  uuid.UUID `json:"booking_id"`
+	ReportedBy uuid.UUID `json:"reported_by"`
+	AbsentUser uuid.UUID `json:"absent_user"`
+	Reason     *string   `json:"reason"`
+	State      string    `json:"state"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+type MentoringRatingReply struct {
+	BookingID uuid.UUID `json:"booking_id"`
+	MentorID  uuid.UUID `json:"mentor_id"`
+	Body      string    `json:"body"`
+	Hidden    bool      `json:"hidden"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type MentoringRescheduleRequest struct {
+	ID            uuid.UUID          `json:"id"`
+	BookingID     uuid.UUID          `json:"booking_id"`
+	RequestedBy   uuid.UUID          `json:"requested_by"`
+	ProposedStart time.Time          `json:"proposed_start"`
+	ProposedEnd   time.Time          `json:"proposed_end"`
+	State         string             `json:"state"`
+	DecidedBy     *uuid.UUID         `json:"decided_by"`
+	DecidedAt     pgtype.Timestamptz `json:"decided_at"`
+	CreatedAt     time.Time          `json:"created_at"`
+}
+
 type MentoringSessionFeedback struct {
 	BookingID   uuid.UUID `json:"booking_id"`
 	AuthorID    uuid.UUID `json:"author_id"`

@@ -82,7 +82,7 @@ func recipientsFor(t string, ed eventData) ([]recipient, bool) {
 			out = append(out, recipient{UserID: ed.MentorID, DedupeKey: key})
 		}
 		return out, len(out) > 0
-	case domain.TypeActionItemCreated, domain.TypeActionItemDue:
+	case domain.TypeActionItemCreated, domain.TypeActionItemCompleted, domain.TypeActionItemDue:
 		key := ""
 		if ed.ActionItemID != uuid.Nil {
 			key = ed.ActionItemID.String()

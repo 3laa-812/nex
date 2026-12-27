@@ -283,10 +283,13 @@ func TestBookingLifecycleTransitionsAndAudit(t *testing.T) {
 		t.Fatalf("events = %+v", events.entries)
 	}
 
-	// Completing requires the mentor and a non-terminal booking.
+	// Either participant can confirm completion once the session has started (D-26).
 	repo.bookings[id] = domain.Booking{ID: id, MentorID: mentor, StudentID: student, Start: start, End: start.Add(time.Hour), State: domain.BookingConfirmed, Version: 1}
-	if _, err := svc.CompleteBooking(ctx, student, id); !errors.Is(err, domain.ErrNotParticipant) {
-		t.Fatalf("student complete error = %v", err)
+	if _, err := svc.CompleteBooking(ctx, student, id); !errors.Is(err, domain.ErrSessionNotStarted) {
+		t.Fatalf("early student complete error = %v", err)
+	}
+	if _, err := svc.CompleteBooking(ctx, uuid.New(), id); !errors.Is(err, domain.ErrNotParticipant) {
+		t.Fatalf("outsider complete error = %v", err)
 	}
 	repo.bookings[id] = domain.Booking{ID: id, MentorID: mentor, StudentID: student, Start: time.Now().UTC().Add(-time.Hour), End: time.Now().UTC(), State: domain.BookingConfirmed, Version: 1}
 	if _, err := svc.CompleteBooking(ctx, mentor, id); err != nil {

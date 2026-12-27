@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	platformdb "github.com/3laa-812/nex/backend/internal/platform/db/gen"
+	"github.com/3laa-812/nex/backend/internal/platform/db"
 )
 
 // Kind is what the store decided about a request.
@@ -62,9 +63,19 @@ func NewStore(pool *pgxpool.Pool, lockTTL time.Duration) *Store {
 
 // Reserve claims the key or reports what happened before.
 func (s *Store) Reserve(ctx context.Context, userID uuid.UUID, key, route string, requestHash []byte) (Decision, error) {
+	return s.reserveWith(ctx, platformdb.New(s.pool), userID, key, route, requestHash)
+}
+
+// ReserveTx claims the key inside the caller's database transaction so the
+// idempotency reservation, business effect, outbox event, and completion
+// commit atomically (D-18).
+func (s *Store) ReserveTx(ctx context.Context, tx db.Tx, userID uuid.UUID, key, route string, requestHash []byte) (Decision, error) {
+	return s.reserveWith(ctx, platformdb.New(tx), userID, key, route, requestHash)
+}
+
+func (s *Store) reserveWith(ctx context.Context, q *platformdb.Queries, userID uuid.UUID, key, route string, requestHash []byte) (Decision, error) {
 	now := time.Now().UTC()
 	lockedUntil := pgtype.Timestamptz{Time: now.Add(s.LockTTL), Valid: true}
-	q := platformdb.New(s.pool)
 
 	reserved, err := q.ReserveIdempotencyKey(ctx, platformdb.ReserveIdempotencyKeyParams{
 		UserID:      userID,
@@ -130,12 +141,23 @@ func (s *Store) Reserve(ctx context.Context, userID uuid.UUID, key, route string
 
 // Complete stores the final response and releases the lock.
 func (s *Store) Complete(ctx context.Context, userID uuid.UUID, key string, status int, body []byte) error {
+	return s.completeWith(ctx, platformdb.New(s.pool), userID, key, status, body)
+}
+
+// CompleteTx stores the final response and releases the lock inside the
+// caller's database transaction so the business effect and replay payload
+// commit together (D-18).
+func (s *Store) CompleteTx(ctx context.Context, tx db.Tx, userID uuid.UUID, key string, status int, body []byte) error {
+	return s.completeWith(ctx, platformdb.New(tx), userID, key, status, body)
+}
+
+func (s *Store) completeWith(ctx context.Context, q *platformdb.Queries, userID uuid.UUID, key string, status int, body []byte) error {
 	var stored []byte
 	if len(bytes.TrimSpace(body)) > 0 && json.Valid(body) {
 		stored = body
 	}
 	status32 := int32(status) // #nosec G115 -- callers pass an HTTP status code
-	n, err := platformdb.New(s.pool).CompleteIdempotencyKey(ctx, platformdb.CompleteIdempotencyKeyParams{
+	n, err := q.CompleteIdempotencyKey(ctx, platformdb.CompleteIdempotencyKeyParams{
 		ResponseStatus: &status32,
 		ResponseBody:   stored,
 		UserID:         userID,

@@ -106,18 +106,29 @@ func Middleware(store *Store, log *slog.Logger) func(http.Handler) http.Handler 
 				return
 			}
 
-			// KindProceed: run the handler and keep its response.
+			// KindProceed: attach the key so critical handlers can commit it inside
+			// their own DB transaction (D-18), then run the handler.
+			idemKey := &Key{
+				UserID:      principal.UserID,
+				Key:         key,
+				Route:       route,
+				RequestHash: hash,
+			}
+			r = r.WithContext(WithKey(r.Context(), idemKey))
+
 			buf := &buffered{header: make(http.Header)}
 			next.ServeHTTP(buf, r)
 
 			status := buf.statusCode()
-			if status >= http.StatusInternalServerError {
-				// Nothing worth replaying: let the client retry immediately.
-				if err := store.Release(r.Context(), principal.UserID, key); err != nil {
-					log.ErrorContext(r.Context(), "idempotency: release failed", "err", err)
+			if !idemKey.Committed() {
+				if status >= http.StatusInternalServerError {
+					// Nothing worth replaying: let the client retry immediately.
+					if err := store.Release(r.Context(), principal.UserID, key); err != nil {
+						log.ErrorContext(r.Context(), "idempotency: release failed", "err", err)
+					}
+				} else if err := store.Complete(r.Context(), principal.UserID, key, status, buf.body.Bytes()); err != nil {
+					log.ErrorContext(r.Context(), "idempotency: complete failed", "err", err)
 				}
-			} else if err := store.Complete(r.Context(), principal.UserID, key, status, buf.body.Bytes()); err != nil {
-				log.ErrorContext(r.Context(), "idempotency: complete failed", "err", err)
 			}
 			buf.flushTo(w)
 		})

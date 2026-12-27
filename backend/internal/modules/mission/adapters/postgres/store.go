@@ -39,7 +39,7 @@ func (s *Store) ListPublished(ctx context.Context, trackID, skillID *uuid.UUID, 
 	}
 	out := make([]domain.Mission, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, toMission(row))
+		out = append(out, toMissionFromFields(row.ID, row.Slug, row.TrackID, row.Title, row.Brief, row.Kind, row.TeamMin, row.TeamMax, row.Difficulty, row.EstHours, row.SkillIds, row.RubricID, row.Deliverables))
 	}
 	return out, nil
 }
@@ -53,7 +53,7 @@ func (s *Store) GetPublished(ctx context.Context, id uuid.UUID) (domain.Mission,
 	if err != nil {
 		return domain.Mission{}, err
 	}
-	return toMission(row), nil
+	return toMissionFromFields(row.ID, row.Slug, row.TrackID, row.Title, row.Brief, row.Kind, row.TeamMin, row.TeamMax, row.Difficulty, row.EstHours, row.SkillIds, row.RubricID, row.Deliverables), nil
 }
 
 // Enroll implements the app port.
@@ -69,25 +69,25 @@ func (s *Store) Enroll(ctx context.Context, missionID, studentID uuid.UUID) (dom
 	return toEnrollment(row), nil
 }
 
-func toMission(r missiondb.MissionMission) domain.Mission {
+func toMissionFromFields(id uuid.UUID, slug string, trackID *uuid.UUID, titleRaw, briefRaw []byte, kind string, teamMin, teamMax, difficulty, estHours int16, skillIDs []uuid.UUID, rubricID uuid.UUID, deliverablesRaw []byte) domain.Mission {
 	var title, brief domain.LocalizedText
-	_ = json.Unmarshal(r.Title, &title)
-	_ = json.Unmarshal(r.Brief, &brief)
+	_ = json.Unmarshal(titleRaw, &title)
+	_ = json.Unmarshal(briefRaw, &brief)
 	var deliverables []domain.Deliverable
-	_ = json.Unmarshal(r.Deliverables, &deliverables)
+	_ = json.Unmarshal(deliverablesRaw, &deliverables)
 	return domain.Mission{
-		ID:           r.ID,
-		Slug:         r.Slug,
-		TrackID:      r.TrackID,
+		ID:           id,
+		Slug:         slug,
+		TrackID:      trackID,
 		Title:        title,
 		Brief:        brief,
-		Kind:         domain.Kind(r.Kind),
-		TeamMin:      int(r.TeamMin),
-		TeamMax:      int(r.TeamMax),
-		Difficulty:   int(r.Difficulty),
-		EstHours:     int(r.EstHours),
-		SkillIDs:     r.SkillIds,
-		RubricID:     r.RubricID,
+		Kind:         domain.Kind(kind),
+		TeamMin:      int(teamMin),
+		TeamMax:      int(teamMax),
+		Difficulty:   int(difficulty),
+		EstHours:     int(estHours),
+		SkillIDs:     skillIDs,
+		RubricID:     rubricID,
 		Deliverables: deliverables,
 	}
 }

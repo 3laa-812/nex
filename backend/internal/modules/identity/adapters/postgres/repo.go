@@ -231,6 +231,22 @@ func (r *Roles) Revoke(ctx context.Context, tx db.Tx, userID uuid.UUID, role dom
 	return n > 0, nil
 }
 
+// CountActiveAdmins counts active users holding the admin role inside tx.
+// Used by guarded first-admin bootstrap (D-01) and last-admin protection (D-02).
+func (r *Roles) CountActiveAdmins(ctx context.Context, tx db.Tx) (int, error) {
+	var count int
+	err := tx.QueryRow(ctx, `
+		SELECT COUNT(DISTINCT r.user_id)
+		FROM identity.user_roles r
+		JOIN identity.users u ON u.id = r.user_id
+		WHERE r.role = 'admin' AND u.status = 'active'
+	`).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("identity: count active admins: %w", err)
+	}
+	return count, nil
+}
+
 // Tokens implements app.TokenRepository.
 type Tokens struct{}
 

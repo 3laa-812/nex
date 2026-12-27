@@ -299,3 +299,35 @@ func (s *Service) ListAudit(ctx context.Context, limit int, cursorCreated *time.
 	})
 	return out, err
 }
+
+// GrantRole grants an admin or reviewer role through identity governance (D-02, D-03).
+func (s *Service) GrantRole(ctx context.Context, actorID, targetUserID uuid.UUID, role, reason string) error {
+	if s.identity == nil {
+		return fmt.Errorf("identity port is not configured")
+	}
+	return s.identity.GrantRole(ctx, actorID, targetUserID, role, reason)
+}
+
+// RevokeRole revokes an admin or reviewer role through identity governance (D-02, D-03).
+func (s *Service) RevokeRole(ctx context.Context, actorID, targetUserID uuid.UUID, role, reason string) error {
+	if s.identity == nil {
+		return fmt.Errorf("identity port is not configured")
+	}
+	return s.identity.RevokeRole(ctx, actorID, targetUserID, role, reason)
+}
+
+// SuspendUserWithReason suspends a user with mandatory reason (D-06).
+func (s *Service) SuspendUserWithReason(ctx context.Context, actorID, userID uuid.UUID, reason string) error {
+	if s.identity == nil {
+		return fmt.Errorf("identity port is not configured")
+	}
+	return s.identity.SuspendUserWithReason(ctx, actorID, userID, reason)
+}
+
+// ReactivateUser reactivates a suspended user with mandatory reason (D-06).
+func (s *Service) ReactivateUser(ctx context.Context, actorID, userID uuid.UUID, reason string) error {
+	if s.identity == nil {
+		return fmt.Errorf("identity port is not configured")
+	}
+	return s.identity.ReactivateUser(ctx, actorID, userID, reason)
+}

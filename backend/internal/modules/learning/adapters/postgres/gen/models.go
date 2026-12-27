@@ -24,11 +24,33 @@ type LearningAdvisorAnswer struct {
 	UpdatedAt time.Time       `json:"updated_at"`
 }
 
+type LearningCareerTarget struct {
+	ID            uuid.UUID          `json:"id"`
+	UserID        uuid.UUID          `json:"user_id"`
+	RoleID        uuid.UUID          `json:"role_id"`
+	Active        bool               `json:"active"`
+	ActivatedAt   time.Time          `json:"activated_at"`
+	DeactivatedAt pgtype.Timestamptz `json:"deactivated_at"`
+}
+
 type LearningGapReport struct {
 	StudentID  uuid.UUID       `json:"student_id"`
 	RoleID     uuid.UUID       `json:"role_id"`
 	Items      json.RawMessage `json:"items"`
 	ComputedAt time.Time       `json:"computed_at"`
+}
+
+type LearningRoadmapOverlay struct {
+	ID          uuid.UUID          `json:"id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	RoadmapID   uuid.UUID          `json:"roadmap_id"`
+	Action      string             `json:"action"`
+	TopicID     pgtype.UUID        `json:"topic_id"`
+	CustomTitle *string            `json:"custom_title"`
+	SuggestedBy pgtype.UUID        `json:"suggested_by"`
+	Status      string             `json:"status"`
+	CreatedAt   time.Time          `json:"created_at"`
+	ResolvedAt  pgtype.Timestamptz `json:"resolved_at"`
 }
 
 type LearningSkillState struct {

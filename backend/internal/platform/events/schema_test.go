@@ -32,7 +32,7 @@ func TestEventSchemasAreValidJSON(t *testing.T) {
 func TestProducedEventsHaveSchemas(t *testing.T) {
 	produced := []string{
 		"user.registered", "mentor.application.submitted", "mentor.approved", "profile.updated", "user.purge",
-		"booking.confirmed", "booking.cancelled", "booking.completed", "booking.no_show", "action_item.created",
+		"booking.confirmed", "booking.cancelled", "booking.completed", "booking.no_show", "action_item.created", "action_item.completed",
 		"simulation.run.completed", "career_fit.updated", "room.created", "room.session.ended",
 		"evidence.added", "skill_confidence.updated", "submission.created", "review.assigned", "review.unassigned",
 		"verification.completed", "mission.published", "roadmap.published",

@@ -20,17 +20,26 @@ type ReportTargetType string
 
 // Constants for the admin module.
 const (
-	ReportTargetUser       ReportTargetType = "user"
-	ReportTargetRoom       ReportTargetType = "room"
-	ReportTargetMessage    ReportTargetType = "message"
-	ReportTargetReview     ReportTargetType = "review"
-	ReportTargetSubmission ReportTargetType = "submission"
+	ReportTargetUser        ReportTargetType = "user"
+	ReportTargetRoom        ReportTargetType = "room"
+	ReportTargetMessage     ReportTargetType = "message"
+	ReportTargetReview      ReportTargetType = "review"
+	ReportTargetSubmission  ReportTargetType = "submission"
+	ReportTargetProfile     ReportTargetType = "profile"
+	ReportTargetEvidence    ReportTargetType = "evidence"
+	ReportTargetMentorReply ReportTargetType = "mentor_reply"
+	ReportTargetRoadmap     ReportTargetType = "roadmap"
+	ReportTargetRubric      ReportTargetType = "rubric"
+	ReportTargetMission     ReportTargetType = "mission"
+	ReportTargetSimulation  ReportTargetType = "simulation"
 )
 
-// ReportTargetValid is part of the admin module.
+// ReportTargetValid reports whether s is a supported report target type (D-42).
 func ReportTargetValid(s string) bool {
 	switch ReportTargetType(s) {
-	case ReportTargetUser, ReportTargetRoom, ReportTargetMessage, ReportTargetReview, ReportTargetSubmission:
+	case ReportTargetUser, ReportTargetRoom, ReportTargetMessage, ReportTargetReview, ReportTargetSubmission,
+		ReportTargetProfile, ReportTargetEvidence, ReportTargetMentorReply,
+		ReportTargetRoadmap, ReportTargetRubric, ReportTargetMission, ReportTargetSimulation:
 		return true
 	}
 	return false
@@ -66,16 +75,18 @@ type ResolveAction string
 
 // Constants for the admin module.
 const (
-	ActionReview      ResolveAction = "review"
-	ActionDismiss     ResolveAction = "dismiss"
-	ActionSuspendUser ResolveAction = "suspend_user"
-	ActionCloseRoom   ResolveAction = "close_room"
+	ActionReview        ResolveAction = "review"
+	ActionDismiss       ResolveAction = "dismiss"
+	ActionSuspendUser   ResolveAction = "suspend_user"
+	ActionCloseRoom     ResolveAction = "close_room"
+	ActionHideContent   ResolveAction = "hide_content"
+	ActionUnhideContent ResolveAction = "unhide_content"
 )
 
 // ResolveActionValid is part of the admin module.
 func ResolveActionValid(s string) bool {
 	switch ResolveAction(s) {
-	case ActionReview, ActionDismiss, ActionSuspendUser, ActionCloseRoom:
+	case ActionReview, ActionDismiss, ActionSuspendUser, ActionCloseRoom, ActionHideContent, ActionUnhideContent:
 		return true
 	}
 	return false

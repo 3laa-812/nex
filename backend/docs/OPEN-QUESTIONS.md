@@ -1,75 +1,57 @@
 # Open questions and conflicts
 
-Conflicts found while building, with the choice made. The precedence order is
-`11-adrs.md` > `01-architecture.md` > `05-domain-rules.md` > `03-database.md` >
-`04-api-contract.md` > `02-code-standards.md` > the rest.
+Authoritative product decisions (D-01…D-47) live in
+`docs/product/NEX-BACKEND-DECISIONS-REGISTER.md`. Answered product questions
+have been removed from this file.
 
-## 1. Optimistic-locking problem code (resolved 2026-12-25)
+Source precedence:
+1. `docs/product/NEX-BACKEND-DECISIONS-REGISTER.md`
+2. `docs/product/MVP-SCOPE.md`
+3. `docs/adr/FRD.md` (subject to explicit deferrals)
+4. `docs/BE/*` and `backend/api/openapi.yaml`
+5. Code and tests
+6. Dated audit reports
 
-- `docs/AGENT_BACKEND_PROMPT.md` says a stale version returns
-  `412 precondition_failed`.
-- `docs/BE/04-api-contract.md` and `backend/api/openapi.yaml` use
-  `412 version_conflict`.
+## 1. Optimistic-locking problem code (resolved)
 
-**Chosen:** `version_conflict`, because the OpenAPI file is the contract and
-the frontend generates types from it. The `If-Match` parameter description in
-`api/openapi.yaml` still says `precondition_failed`; it will be corrected when
-the first `If-Match` route lands (M4 learning). Confirm with the frontend team.
+- `backend/api/openapi.yaml` uses `412 version_conflict`. Keep `version_conflict`.
 
-## 2. Expired sync cursor code (open)
+## 2. Expired sync cursor code (open technical detail)
 
-- Prompt: `410 cursor_expired`.
-- `04-api-contract.md`: `410 sync_expired`.
+- `04-api-contract.md` uses `410 sync_expired` (not `cursor_expired`).
+- Confirm `410 sync_expired` response is explicitly documented on `GET /v1/sync` in `backend/api/openapi.yaml`.
 
-**Chosen (for now):** `sync_expired` when `GET /v1/sync` lands in M11. **Still open:** `/v1/sync` is in the contract but has no documented `410 sync_expired` response. Revisit with the frontend before release.
+## 3. WebSocket ticket route (resolved)
 
-## 3. WebSocket ticket route (resolved by combining)
+- `POST /v1/ws/ticket` for general tickets; room join also returns `{wsTicket, lastSeq}`.
 
-- Prompt: `POST /v1/rooms/{id}/join`, or a general
-  `POST /v1/realtime/tickets`.
-- `04-api-contract.md`: `POST /v1/ws/ticket`.
+## 4. Outbox partition interval (resolved)
 
-**Chosen:** `POST /v1/ws/ticket` for a general ticket, and the room join
-response also returns a ticket (`{wsTicket, lastSeq}`). Both are additive.
+- Monthly partitions for `platform.outbox` with a `DEFAULT` partition safety net.
 
-## 4. Outbox partition interval
+## 5. Idempotency transaction atomicity (P0 technical work — D-18)
 
-- Prompt §2: partitioned by month.
-- `06-events-and-jobs.md`: partitions ensured daily for daily tables.
+- The middleware currently stores the completed key after the handler returns, outside the handler's DB transaction.
+- **Approved decision D-18:** critical idempotency keys/results must commit atomically with the business effect in the same transaction.
+- Being addressed via a transaction-aware `Store` API (`ReserveTx` / `CompleteTx`) and wiring into critical use cases.
 
-**Chosen:** monthly partitions for the outbox, created by
-`platform.partitions.ensure` (M1-T7), with a `DEFAULT` partition as the safety
-net.
+## 6. Operational defaults (not product blockers)
 
-## 5. Idempotency and the handler transaction (decision to revisit)
+See `docs/product/NEX-BACKEND-DECISIONS-REGISTER.md` §9:
+- Audit-log retention duration and archival mechanism.
+- Weekly Digest schedule, timezone handling, and default opt-in/opt-out.
+- Allowed mentoring session duration list (currently 30/45/60m default).
+- Exact retention categories for anonymized records after account purge.
+- Material disagreement threshold between Reviewers.
+- Mission deadline behavior for attempts started before the deadline.
+- Upload/export file-type and size limits.
+- Report reason taxonomy and moderation action matrix.
+- Last-Admin emergency recovery procedure.
 
-The middleware stores the completed key after the handler returns, in its own
-transaction. The design asks for the key and the effect to commit together.
-**Impact:** a crash in the small window between the two can replay one create.
-**Mitigation now:** create routes also carry a natural unique constraint.
-**Revisit:** when the first money-critical or booking route lands (M9).
+## 7. Revalidation status (2026-12-27, HEAD `a357684f300bbac9159be1c1301a5f3a74300ed3`)
 
-## Triage (M14-T8)
-
-- Q1 (optimistic-lock code): keep `version_conflict`; update the `If-Match` description in `api/openapi.yaml` when the first `If-Match` route lands.
-- Q2 (expired sync cursor): keep `sync_expired`; confirm with frontend before M11 ships.
-- Q3 (WebSocket ticket): resolved; no change.
-- Q4 (outbox partition interval): resolved; no change.
-- Q5 (idempotency transaction): keep mitigation (natural unique constraints); revisit on money-critical routes.
-- Security: upgrade Go toolchain to 1.27.5+ to clear stdlib advisories (GO-2026-7037 and others) before release.
-
-
-## Phase 0 backend revalidation (2026-12-25)
-
-Baseline and full findings: `docs/release/MVP-PHASE-0-BACKEND-AUDIT.md`.
-
-Open items found that are not product conflicts:
-
-- `user.purge` has no module consumers yet; only identity data is anonymized.
-- Two emitted event types lack JSON schema files (`booking.held`, `action_item.completed`); `Registry.Missing()` is not called at worker startup.
-- `search` uses raw pgx SQL without sqlc config/queries and has no integration test.
-- Per-action rate-limit policies are defined but only global IP and `/v1/auth/*` are mounted.
-- Production config does not require S3, VAPID, ClamAV, or Redis; uploads/Web Push/realtime can be disabled silently in production.
-- JWT signing uses one static key; no rotation/JWKS multi-key procedure exists.
-- 41 `CREATE INDEX` statements lack adjacent query comments and 38 FK columns need index review.
-- Identity SMTP mail templates are English-only.
+- Brevo HTTPS mailer is implemented in code; production config is being tightened to require Brevo HTTPS (D-15) and reachable Redis (no silent fallback).
+- `action_item.created` producer/consumer already exists; `action_item.completed` is being added end-to-end (D-07).
+- `user.purge` already has 11 module subscribers; media/object-storage purge and retention matrix are being added (D-05).
+- JWT multi-key verification (`auth.ValidateKeyRing`) is implemented; rotation rehearsal/runbook remains.
+- Integration tests requiring Docker/Testcontainers are blocked when the local Docker daemon is unavailable.

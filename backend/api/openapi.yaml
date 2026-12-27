@@ -1179,6 +1179,149 @@ paths:
         "412": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /v1/me/career-targets:
+    get:
+      tags: [learning]
+      operationId: listMyCareerTargets
+      summary: List active or historical career targets (D-13, D-29, D-30).
+      parameters:
+        - name: activeOnly
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Career targets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, roleId, active, activatedAt]
+                      properties:
+                        id: { type: string, format: uuid }
+                        roleId: { type: string, format: uuid }
+                        active: { type: boolean }
+                        activatedAt: { type: string, format: date-time }
+                        deactivatedAt: { type: [string, "null"], format: date-time }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [learning]
+      operationId: activateMyCareerTarget
+      summary: Activate a career target (max 3 active, D-29, D-30).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roleId]
+              properties:
+                roleId: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Target activated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, roleId, active, activatedAt]
+                properties:
+                  id: { type: string, format: uuid }
+                  roleId: { type: string, format: uuid }
+                  active: { type: boolean }
+                  activatedAt: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/career-targets/{targetId}:
+    delete:
+      tags: [learning]
+      operationId: deactivateMyCareerTarget
+      summary: Deactivate a career target while preserving history (D-13).
+      parameters:
+        - name: targetId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Target deactivated. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/roadmaps/{id}/overlays:
+    post:
+      tags: [learning]
+      operationId: addRoadmapOverlay
+      summary: Add or hide a personal roadmap topic without mutating the published roadmap (D-10).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [add_topic, hide_topic] }
+                topicId: { type: string, format: uuid }
+                customTitle: { type: string, maxLength: 200 }
+      responses:
+        "201":
+          description: Overlay recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, roadmapId, action, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  roadmapId: { type: string, format: uuid }
+                  action: { type: string, enum: [add_topic, hide_topic] }
+                  status: { type: string, enum: [pending, accepted, rejected] }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/roadmaps/{id}/overlays/{overlayId}/decision:
+    post:
+      tags: [learning]
+      operationId: decideRoadmapOverlay
+      summary: Accept or reject a pending mentor roadmap suggestion (D-10).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: overlayId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accept]
+              properties:
+                accept: { type: boolean }
+      responses:
+        "204": { description: Decision recorded. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /v1/me/roadmaps:
     get:
       tags: [learning]
@@ -2179,6 +2322,75 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /v1/me/evidence/{id}/lifecycle:
+    patch:
+      tags: [evidence]
+      operationId: updateMyEvidenceLifecycle
+      summary: Archive/withdraw reviewed evidence or toggle selective public visibility (D-12, D-41).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state, isPublic]
+              properties:
+                state: { type: string, enum: [active, archived, withdrawn] }
+                isPublic: { type: boolean }
+      responses:
+        "204": { description: Lifecycle updated. }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/evidence/{id}/targets:
+    post:
+      tags: [evidence]
+      operationId: linkEvidenceToTarget
+      summary: Link an existing evidence item to a career target without duplicating it (D-31).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetId]
+              properties:
+                targetId: { type: string, format: uuid }
+                relevance: { type: string, maxLength: 64 }
+      responses:
+        "204": { description: Evidence linked. }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/evidence/{id}/targets/{targetId}:
+    delete:
+      tags: [evidence]
+      operationId: unlinkEvidenceFromTarget
+      summary: Unlink an evidence item from a career target (D-31).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: targetId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Evidence unlinked. }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /v1/me/evidence:
     get:
       tags: [evidence]
@@ -2264,6 +2476,112 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/missions/{id}/policy:
+    put:
+      tags: [mission]
+      operationId: adminSetMissionPolicy
+      summary: Configure per-mission attempt limit and optional deadline (D-39, D-40).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                maxAttempts: { type: [integer, "null"], minimum: 1 }
+                deadlineAt: { type: [string, "null"], format: date-time }
+      responses:
+        "204": { description: Mission policy updated. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/submissions/{id}/reassign:
+    post:
+      tags: [verify]
+      operationId: adminReassignReviewer
+      summary: Manually reassign a submission review with mandatory reason (D-33).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fromReviewerId, toReviewerId, reason]
+              properties:
+                fromReviewerId: { type: string, format: uuid }
+                toReviewerId: { type: string, format: uuid }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "204": { description: Reassignment recorded. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/submissions/{id}/coi-override:
+    post:
+      tags: [verify]
+      operationId: adminOverrideCOI
+      summary: Record an audited conflict-of-interest override (D-34).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reviewerId, reason]
+              properties:
+                reviewerId: { type: string, format: uuid }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "204": { description: Override recorded. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/submissions/{id}/adjudicate:
+    post:
+      tags: [verify]
+      operationId: adminAdjudicateSubmission
+      summary: Record the final admin adjudication for reviewer disagreement (D-36).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [finalVerdict, reason]
+              properties:
+                finalVerdict: { type: string, enum: [verified, needs_revision] }
+                firstVerdict: { type: string, enum: [verified, needs_revision] }
+                secondVerdict: { type: string, enum: [verified, needs_revision] }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "204": { description: Adjudication recorded. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
   /v1/reviewer/queue:
@@ -2542,6 +2860,149 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/reschedule:
+    post:
+      tags: [mentoring]
+      operationId: requestBookingReschedule
+      summary: Propose a new time for a confirmed booking (mutual consent, D-19).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [proposedStart, minutes]
+              properties:
+                proposedStart: { type: string, format: date-time }
+                minutes: { type: integer, enum: [30, 45, 60] }
+      responses:
+        "201":
+          description: Reschedule request created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, bookingId, requestedBy, proposedStart, proposedEnd, state]
+                properties:
+                  id: { type: string, format: uuid }
+                  bookingId: { type: string, format: uuid }
+                  requestedBy: { type: string, format: uuid }
+                  proposedStart: { type: string, format: date-time }
+                  proposedEnd: { type: string, format: date-time }
+                  state: { type: string, enum: [pending, accepted, rejected, expired] }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/reschedule/{requestId}/decision:
+    post:
+      tags: [mentoring]
+      operationId: decideBookingReschedule
+      summary: Accept or reject a pending reschedule request (D-19).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accept]
+              properties:
+                accept: { type: boolean }
+      responses:
+        "200":
+          description: Decision recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, bookingId, state]
+                properties:
+                  id: { type: string, format: uuid }
+                  bookingId: { type: string, format: uuid }
+                  state: { type: string, enum: [pending, accepted, rejected, expired] }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/complete/object:
+    post:
+      tags: [mentoring]
+      operationId: objectBookingCompletion
+      summary: Object to a completion confirmation within the 24h window (D-26, D-38).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "204": { description: Objection recorded for admin review. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/bookings/{id}/feedback/reply:
+    post:
+      tags: [mentoring]
+      operationId: replyToBookingFeedback
+      summary: Post the single private participant-only mentor reply to a rating (D-08).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        "201":
+          description: Reply created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bookingId, mentorId, body, createdAt]
+                properties:
+                  bookingId: { type: string, format: uuid }
+                  mentorId: { type: string, format: uuid }
+                  body: { type: string }
+                  createdAt: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
@@ -2982,6 +3443,110 @@ paths:
               schema: { $ref: "#/components/schemas/Report" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/users/{userId}/roles:
+    post:
+      tags: [admin]
+      operationId: adminGrantRole
+      summary: Grant an admin or reviewer role with mandatory reason and audit (D-02, D-03).
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, reason]
+              properties:
+                role: { type: string, enum: [admin, reviewer] }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "204": { description: Role granted. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/users/{userId}/roles/{role}:
+    delete:
+      tags: [admin]
+      operationId: adminRevokeRole
+      summary: Revoke an admin or reviewer role with mandatory reason and last-admin protection (D-02, D-03).
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: role
+          in: path
+          required: true
+          schema: { type: string, enum: [admin, reviewer] }
+        - name: reason
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "204": { description: Role revoked. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/users/{userId}/suspend:
+    post:
+      tags: [admin]
+      operationId: adminSuspendUser
+      summary: Suspend an account with mandatory reason and revoke active sessions (D-06).
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "204": { description: Account suspended. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/admin/users/{userId}/reactivate:
+    post:
+      tags: [admin]
+      operationId: adminReactivateUser
+      summary: Reactivate a suspended account with mandatory reason and audit (D-06).
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "204": { description: Account reactivated. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
   /v1/admin/analytics:

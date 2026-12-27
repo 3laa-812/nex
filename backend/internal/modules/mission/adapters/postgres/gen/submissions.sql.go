@@ -39,7 +39,7 @@ func (q *Queries) GetEnrollmentForSubmit(ctx context.Context, arg GetEnrollmentF
 }
 
 const getSubmission = `-- name: GetSubmission :one
-SELECT id, mission_id, team_id, submitted_by, state, summary, repo_url, commit_sha, snapshot_key, attempt, version, created_at, submitted_at FROM mission.submissions WHERE id = $1
+SELECT id, mission_id, team_id, submitted_by, state, summary, repo_url, commit_sha, snapshot_key, attempt, version, created_at, submitted_at, mission_version, rubric_version FROM mission.submissions WHERE id = $1
 `
 
 func (q *Queries) GetSubmission(ctx context.Context, id uuid.UUID) (MissionSubmission, error) {
@@ -59,6 +59,8 @@ func (q *Queries) GetSubmission(ctx context.Context, id uuid.UUID) (MissionSubmi
 		&i.Version,
 		&i.CreatedAt,
 		&i.SubmittedAt,
+		&i.MissionVersion,
+		&i.RubricVersion,
 	)
 	return i, err
 }
@@ -143,7 +145,7 @@ INSERT INTO mission.submissions (
   $4, 'submitted', $5,
   $6, $7, 1, now()
 )
-RETURNING id, mission_id, team_id, submitted_by, state, summary, repo_url, commit_sha, snapshot_key, attempt, version, created_at, submitted_at
+RETURNING id, mission_id, team_id, submitted_by, state, summary, repo_url, commit_sha, snapshot_key, attempt, version, created_at, submitted_at, mission_version, rubric_version
 `
 
 type InsertSubmissionParams struct {
@@ -181,6 +183,8 @@ func (q *Queries) InsertSubmission(ctx context.Context, arg InsertSubmissionPara
 		&i.Version,
 		&i.CreatedAt,
 		&i.SubmittedAt,
+		&i.MissionVersion,
+		&i.RubricVersion,
 	)
 	return i, err
 }
@@ -411,7 +415,7 @@ UPDATE mission.submissions
 SET state = 'submitted', attempt = attempt + 1, submitted_at = now(),
     version = version + 1
 WHERE id = $1 AND state = 'needs_revision'
-RETURNING id, mission_id, team_id, submitted_by, state, summary, repo_url, commit_sha, snapshot_key, attempt, version, created_at, submitted_at
+RETURNING id, mission_id, team_id, submitted_by, state, summary, repo_url, commit_sha, snapshot_key, attempt, version, created_at, submitted_at, mission_version, rubric_version
 `
 
 // Only a submission that needs revision moves, so a retry cannot add an
@@ -433,6 +437,8 @@ func (q *Queries) MarkSubmissionResubmitted(ctx context.Context, id uuid.UUID) (
 		&i.Version,
 		&i.CreatedAt,
 		&i.SubmittedAt,
+		&i.MissionVersion,
+		&i.RubricVersion,
 	)
 	return i, err
 }

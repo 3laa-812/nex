@@ -125,24 +125,26 @@ type MissionEnrollment struct {
 }
 
 type MissionMission struct {
-	ID           uuid.UUID       `json:"id"`
-	Slug         string          `json:"slug"`
-	TrackID      *uuid.UUID      `json:"track_id"`
-	Title        json.RawMessage `json:"title"`
-	Brief        json.RawMessage `json:"brief"`
-	Kind         string          `json:"kind"`
-	TeamMin      int16           `json:"team_min"`
-	TeamMax      int16           `json:"team_max"`
-	Difficulty   int16           `json:"difficulty"`
-	EstHours     int16           `json:"est_hours"`
-	SkillIds     []uuid.UUID     `json:"skill_ids"`
-	RubricID     uuid.UUID       `json:"rubric_id"`
-	Deliverables json.RawMessage `json:"deliverables"`
-	Source       string          `json:"source"`
-	Status       string          `json:"status"`
-	Version      int32           `json:"version"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
+	ID           uuid.UUID          `json:"id"`
+	Slug         string             `json:"slug"`
+	TrackID      *uuid.UUID         `json:"track_id"`
+	Title        json.RawMessage    `json:"title"`
+	Brief        json.RawMessage    `json:"brief"`
+	Kind         string             `json:"kind"`
+	TeamMin      int16              `json:"team_min"`
+	TeamMax      int16              `json:"team_max"`
+	Difficulty   int16              `json:"difficulty"`
+	EstHours     int16              `json:"est_hours"`
+	SkillIds     []uuid.UUID        `json:"skill_ids"`
+	RubricID     uuid.UUID          `json:"rubric_id"`
+	Deliverables json.RawMessage    `json:"deliverables"`
+	Source       string             `json:"source"`
+	Status       string             `json:"status"`
+	Version      int32              `json:"version"`
+	CreatedAt    time.Time          `json:"created_at"`
+	UpdatedAt    time.Time          `json:"updated_at"`
+	MaxAttempts  *int32             `json:"max_attempts"`
+	DeadlineAt   pgtype.Timestamptz `json:"deadline_at"`
 }
 
 type MissionProcessLog struct {
@@ -168,19 +170,21 @@ type MissionProcessLogDefault struct {
 }
 
 type MissionSubmission struct {
-	ID          uuid.UUID          `json:"id"`
-	MissionID   uuid.UUID          `json:"mission_id"`
-	TeamID      *uuid.UUID         `json:"team_id"`
-	SubmittedBy uuid.UUID          `json:"submitted_by"`
-	State       string             `json:"state"`
-	Summary     *string            `json:"summary"`
-	RepoUrl     *string            `json:"repo_url"`
-	CommitSha   *string            `json:"commit_sha"`
-	SnapshotKey *string            `json:"snapshot_key"`
-	Attempt     int16              `json:"attempt"`
-	Version     int32              `json:"version"`
-	CreatedAt   time.Time          `json:"created_at"`
-	SubmittedAt pgtype.Timestamptz `json:"submitted_at"`
+	ID             uuid.UUID          `json:"id"`
+	MissionID      uuid.UUID          `json:"mission_id"`
+	TeamID         *uuid.UUID         `json:"team_id"`
+	SubmittedBy    uuid.UUID          `json:"submitted_by"`
+	State          string             `json:"state"`
+	Summary        *string            `json:"summary"`
+	RepoUrl        *string            `json:"repo_url"`
+	CommitSha      *string            `json:"commit_sha"`
+	SnapshotKey    *string            `json:"snapshot_key"`
+	Attempt        int16              `json:"attempt"`
+	Version        int32              `json:"version"`
+	CreatedAt      time.Time          `json:"created_at"`
+	SubmittedAt    pgtype.Timestamptz `json:"submitted_at"`
+	MissionVersion int32              `json:"mission_version"`
+	RubricVersion  int32              `json:"rubric_version"`
 }
 
 type MissionSubmissionArtifact struct {

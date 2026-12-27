@@ -193,7 +193,10 @@ func run() error {
 	mentoringJobs := workerMentoringJobs{store: mentoringStore}
 
 	roomsStore := roomspg.NewStore(pool)
-	rdb := newWorkerRedis(cfg, log)
+	rdb, err := newWorkerRedis(cfg, log)
+	if err != nil {
+		return err
+	}
 	if rdb != nil {
 		defer func() { _ = rdb.Close() }()
 	}
@@ -287,6 +290,13 @@ func run() error {
 		river.AddWorker(w, roomsjobs.NewRemindersWorker(roomsSvc, log.With("job", roomsjobs.RemindersKind)))
 		river.AddWorker(w, roomsjobs.NewReconcileCountersWorker(roomsSvc, log.With("job", roomsjobs.CounterReconcileKind)))
 		river.AddWorker(w, notifyjobs.NewDeliverWorker(notifySvc, log.With("job", notifyjobs.DeliverKind)))
+		river.AddWorker(w, notifyjobs.NewWeeklyDigestWorker(workerDigestRunner{
+			tx:     runner,
+			store:  notifyStore,
+			email:  email,
+			appURL: cfg.AppURL,
+			log:    log.With("job", notifyjobs.WeeklyDigestKind),
+		}, log.With("job", notifyjobs.WeeklyDigestKind)))
 		if store != nil {
 			// The repository snapshot lands in the same bucket as the uploads.
 			snapshots := missionapp.NewService(missionStore, missionapp.Options{
@@ -426,6 +436,12 @@ func run() error {
 		{"search", searchjobs.SubscribePurge(registry)},
 		{"admin", adminjobs.SubscribePurge(registry, adminStore)},
 	}
+	if store != nil {
+		purgeSubscribers = append(purgeSubscribers, struct {
+			name string
+			err  error
+		}{"media", media.SubscribePurge(registry, media.NewRepository(pool), store, plog)})
+	}
 	for _, sub := range purgeSubscribers {
 		if sub.err != nil {
 			return fmt.Errorf("worker: %s purge consumer: %w", sub.name, sub.err)
@@ -434,7 +450,7 @@ func run() error {
 
 	requiredProducedEvents := []string{
 		"mentor.approved", "profile.updated", "user.purge",
-		"booking.confirmed", "booking.cancelled", "action_item.created",
+		"booking.confirmed", "booking.cancelled", "action_item.created", "action_item.completed",
 		"room.created", "room.session.ended",
 		"evidence.added", "skill_confidence.updated", "submission.created", "review.assigned",
 		"verification.completed", "mission.published", "roadmap.published",
@@ -461,8 +477,12 @@ func run() error {
 	}
 
 	r := chi.NewRouter()
+	readyDeps := map[string]httpx.Pinger{"postgres": pool}
+	if rdb != nil {
+		readyDeps["redis"] = workerRedisPinger{client: rdb}
+	}
 	r.Get("/healthz", httpx.Healthz)
-	r.Get("/readyz", httpx.Readyz(ready, map[string]httpx.Pinger{"postgres": pool}))
+	r.Get("/readyz", httpx.Readyz(ready, readyDeps))
 	r.Handle("/metrics", tel.Handler())
 	r.HandleFunc("/debug/pprof/", pprof.Index)
 	r.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
@@ -548,6 +568,10 @@ func periodicJobs(withMedia bool) []*river.PeriodicJob {
 		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
 			return roomsjobs.ReconcileCountersArgs{}, bulk()
 		}, &river.PeriodicJobOpts{ID: roomsjobs.CounterReconcileKind, RunOnStart: true}),
+		// notify.digest.weekly runs the MVP Weekly Digest sweep (D-09).
+		river.NewPeriodicJob(river.PeriodicInterval(7*24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+			return notifyjobs.WeeklyDigestArgs{}, bulk()
+		}, &river.PeriodicJobOpts{ID: notifyjobs.WeeklyDigestKind}),
 	}
 	if withMedia {
 		out = append(out, river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) {
@@ -833,21 +857,32 @@ func (l workerRoleLister) AllRequirements(ctx context.Context) ([]learningdomain
 	}
 }
 
-// newWorkerRedis returns a Redis client for timer broadcasts, or nil with a
-// warning when Redis is not reachable. The jobs still run without it.
-func newWorkerRedis(cfg config.Config, log *slog.Logger) *redis.Client {
+type workerRedisPinger struct{ client *redis.Client }
+
+func (p workerRedisPinger) Ping(ctx context.Context) error { return p.client.Ping(ctx).Err() }
+
+// newWorkerRedis returns a Redis client for timer broadcasts and realtime
+// delivery. In staging and production a bad URL or unreachable Redis fails fast
+// at startup (D-15).
+func newWorkerRedis(cfg config.Config, log *slog.Logger) (*redis.Client, error) {
 	opts, err := redis.ParseURL(cfg.RedisURL)
 	if err != nil {
+		if cfg.IsDeployed() {
+			return nil, fmt.Errorf("worker: invalid NEX_REDIS_URL: %w", err)
+		}
 		log.Warn("worker: bad redis url, timer broadcasts disabled", "err", err)
-		return nil
+		return nil, nil
 	}
 	client := redis.NewClient(opts)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	if err := client.Ping(ctx).Err(); err != nil {
-		log.Warn("worker: redis not reachable, timer broadcasts disabled", "err", err)
 		_ = client.Close()
-		return nil
+		if cfg.IsDeployed() {
+			return nil, fmt.Errorf("worker: redis is unreachable: %w", err)
+		}
+		log.Warn("worker: redis not reachable, timer broadcasts disabled", "err", err)
+		return nil, nil
 	}
-	return client
+	return client, nil
 }

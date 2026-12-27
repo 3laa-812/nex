@@ -7,6 +7,8 @@ package missiondb
 
 import (
 	"context"
+	"encoding/json"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -47,9 +49,30 @@ FROM mission.missions
 WHERE id = $1 AND status = 'published'
 `
 
-func (q *Queries) GetPublishedMission(ctx context.Context, id uuid.UUID) (MissionMission, error) {
+type GetPublishedMissionRow struct {
+	ID           uuid.UUID       `json:"id"`
+	Slug         string          `json:"slug"`
+	TrackID      *uuid.UUID      `json:"track_id"`
+	Title        json.RawMessage `json:"title"`
+	Brief        json.RawMessage `json:"brief"`
+	Kind         string          `json:"kind"`
+	TeamMin      int16           `json:"team_min"`
+	TeamMax      int16           `json:"team_max"`
+	Difficulty   int16           `json:"difficulty"`
+	EstHours     int16           `json:"est_hours"`
+	SkillIds     []uuid.UUID     `json:"skill_ids"`
+	RubricID     uuid.UUID       `json:"rubric_id"`
+	Deliverables json.RawMessage `json:"deliverables"`
+	Source       string          `json:"source"`
+	Status       string          `json:"status"`
+	Version      int32           `json:"version"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
+}
+
+func (q *Queries) GetPublishedMission(ctx context.Context, id uuid.UUID) (GetPublishedMissionRow, error) {
 	row := q.db.QueryRow(ctx, getPublishedMission, id)
-	var i MissionMission
+	var i GetPublishedMissionRow
 	err := row.Scan(
 		&i.ID,
 		&i.Slug,
@@ -94,7 +117,28 @@ type ListPublishedMissionsParams struct {
 	Limit           int32      `json:"limit"`
 }
 
-func (q *Queries) ListPublishedMissions(ctx context.Context, arg ListPublishedMissionsParams) ([]MissionMission, error) {
+type ListPublishedMissionsRow struct {
+	ID           uuid.UUID       `json:"id"`
+	Slug         string          `json:"slug"`
+	TrackID      *uuid.UUID      `json:"track_id"`
+	Title        json.RawMessage `json:"title"`
+	Brief        json.RawMessage `json:"brief"`
+	Kind         string          `json:"kind"`
+	TeamMin      int16           `json:"team_min"`
+	TeamMax      int16           `json:"team_max"`
+	Difficulty   int16           `json:"difficulty"`
+	EstHours     int16           `json:"est_hours"`
+	SkillIds     []uuid.UUID     `json:"skill_ids"`
+	RubricID     uuid.UUID       `json:"rubric_id"`
+	Deliverables json.RawMessage `json:"deliverables"`
+	Source       string          `json:"source"`
+	Status       string          `json:"status"`
+	Version      int32           `json:"version"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
+}
+
+func (q *Queries) ListPublishedMissions(ctx context.Context, arg ListPublishedMissionsParams) ([]ListPublishedMissionsRow, error) {
 	rows, err := q.db.Query(ctx, listPublishedMissions,
 		arg.TrackID,
 		arg.SkillID,
@@ -106,9 +150,9 @@ func (q *Queries) ListPublishedMissions(ctx context.Context, arg ListPublishedMi
 		return nil, err
 	}
 	defer rows.Close()
-	items := []MissionMission{}
+	items := []ListPublishedMissionsRow{}
 	for rows.Next() {
-		var i MissionMission
+		var i ListPublishedMissionsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Slug,

@@ -24,6 +24,10 @@ type ReportRepository interface {
 // IdentityPort is part of the admin module.
 type IdentityPort interface {
 	SuspendUser(ctx context.Context, userID uuid.UUID) error
+	SuspendUserWithReason(ctx context.Context, actorID, userID uuid.UUID, reason string) error
+	ReactivateUser(ctx context.Context, actorID, userID uuid.UUID, reason string) error
+	GrantRole(ctx context.Context, actorID, targetUserID uuid.UUID, role, reason string) error
+	RevokeRole(ctx context.Context, actorID, targetUserID uuid.UUID, role, reason string) error
 }
 
 // RoomPort is part of the admin module.

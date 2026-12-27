@@ -23,3 +23,12 @@ type AdminReport struct {
 	CreatedAt  time.Time          `json:"created_at"`
 	HandledAt  pgtype.Timestamptz `json:"handled_at"`
 }
+
+type AdminReportAction struct {
+	ID        uuid.UUID `json:"id"`
+	ReportID  uuid.UUID `json:"report_id"`
+	ActorID   uuid.UUID `json:"actor_id"`
+	Action    string    `json:"action"`
+	Note      *string   `json:"note"`
+	CreatedAt time.Time `json:"created_at"`
+}

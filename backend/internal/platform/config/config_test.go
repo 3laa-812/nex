@@ -15,22 +15,23 @@ func deployedBase(env string) Config {
 		QueueCritical:       1,
 		QueueDefault:        1,
 		QueueBulk:           1,
+		RedisURL:            "redis://redis.internal:6379/0",
 		AuthKID:             "k1",
 		AuthIssuer:          "nex",
 		AuthAccessTTL:       time.Minute,
 		RateLimitIPLimit:    1,
 		RateLimitIPWindow:   time.Minute,
-		RateLimitAuthLimit:   1,
-		RateLimitAuthWindow:  time.Minute,
-		RateLimitEnabled:     true,
+		RateLimitAuthLimit:  1,
+		RateLimitAuthWindow: time.Minute,
+		RateLimitEnabled:    true,
 		AuthPrivateKeyFile:  "/run/secrets/auth.pem",
 		GoogleClientID:      "client-id.apps.googleusercontent.com",
-		NotifySMTPAddr:      "smtp.example:587",
+		NotifyBrevoAPIKey:   "xkeysib-test-key",
 		NotifySMTPFrom:      "no-reply@example.com",
 	}
 }
 
-func TestDeployedEnvironmentsRequireGoogleSMTPAndAuthKey(t *testing.T) {
+func TestDeployedEnvironmentsRequireCoreProvidersAndAuthKey(t *testing.T) {
 	for _, env := range []string{"staging", "production"} {
 		t.Run(env, func(t *testing.T) {
 			if err := deployedBase(env).validate(); err != nil {
@@ -42,10 +43,22 @@ func TestDeployedEnvironmentsRequireGoogleSMTPAndAuthKey(t *testing.T) {
 				mutate func(*Config)
 				want   string
 			}{
+				{"redis url", func(c *Config) { c.RedisURL = "" }, "NEX_REDIS_URL"},
 				{"google client id", func(c *Config) { c.GoogleClientID = "" }, "NEX_GOOGLE_CLIENT_ID"},
-				{"smtp addr", func(c *Config) { c.NotifySMTPAddr = "" }, "NEX_SMTP_ADDR"},
+				{"brevo api key", func(c *Config) { c.NotifyBrevoAPIKey = "" }, "NEX_BREVO_API_KEY"},
+				{"smtp alone without brevo", func(c *Config) { c.NotifyBrevoAPIKey = ""; c.NotifySMTPAddr = "smtp.example:587" }, "NEX_BREVO_API_KEY"},
 				{"smtp from", func(c *Config) { c.NotifySMTPFrom = "" }, "NEX_SMTP_FROM"},
 				{"auth key", func(c *Config) { c.AuthPrivateKeyFile = ""; c.AuthPrivateKeyPEM = "" }, "NEX_AUTH_PRIVATE_KEY_PEM or NEX_AUTH_PRIVATE_KEY_FILE"},
+				{"rate limit disabled", func(c *Config) { c.RateLimitEnabled = false }, "NEX_RATE_LIMIT_ENABLED"},
+				{"s3 without clamav", func(c *Config) {
+					c.S3Endpoint = "https://s3.example.com"
+					c.S3Bucket = "nex"
+					c.S3AccessKey = "ak"
+					c.S3SecretKey = "sk"
+					c.S3PresignTTL = time.Minute
+					c.UploadDailyLimit = 40
+					c.ClamAVAddr = ""
+				}, "NEX_CLAMAV_ADDR"},
 			}
 			for _, tc := range cases {
 				c := deployedBase(env)
@@ -59,14 +72,47 @@ func TestDeployedEnvironmentsRequireGoogleSMTPAndAuthKey(t *testing.T) {
 	}
 }
 
-func TestLocalDoesNotRequireDeploymentSettings(t *testing.T) {
+func TestDeployedAllowsOptionalS3AndVAPID(t *testing.T) {
+	c := deployedBase("production")
+	c.S3Endpoint = ""
+	c.ClamAVAddr = ""
+	c.NotifyVAPIDPublicKey = ""
+	c.NotifyVAPIDPrivateKey = ""
+	if err := c.validate(); err != nil {
+		t.Fatalf("optional S3/VAPID should be allowed when absent: %v", err)
+	}
+}
+
+func TestLocalDoesNotRequireDeploymentSettingsAndDefaultsRedis(t *testing.T) {
 	c := deployedBase("local")
+	c.RedisURL = ""
 	c.GoogleClientID = ""
+	c.NotifyBrevoAPIKey = ""
 	c.NotifySMTPAddr = ""
 	c.NotifySMTPFrom = ""
 	c.AuthPrivateKeyFile = ""
+	if err := c.normalize(); err != nil {
+		t.Fatalf("normalize failed: %v", err)
+	}
+	if c.RedisURL != "redis://localhost:6379/0" {
+		t.Fatalf("local RedisURL = %q, want localhost default", c.RedisURL)
+	}
 	if err := c.validate(); err != nil {
 		t.Fatalf("local config should allow empty deployment settings: %v", err)
+	}
+}
+
+func TestDeployedDoesNotDefaultRedisToLocalhost(t *testing.T) {
+	c := deployedBase("production")
+	c.RedisURL = ""
+	if err := c.normalize(); err != nil {
+		t.Fatalf("normalize failed: %v", err)
+	}
+	if c.RedisURL != "" {
+		t.Fatalf("production RedisURL must not default to localhost, got %q", c.RedisURL)
+	}
+	if err := c.validate(); err == nil || !strings.Contains(err.Error(), "NEX_REDIS_URL") {
+		t.Fatalf("expected NEX_REDIS_URL error, got %v", err)
 	}
 }
 
