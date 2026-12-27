@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/shared/i18n/navigation";
-import { Button, Field } from "@/shared/ui";
+import { Button, Input } from "@/shared/ui";
 
 type Problem = { code?: string; detail?: string };
 
@@ -92,7 +92,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <Field
+      <Input
         label={t("newPassword")}
         name="newPassword"
         type="password"
@@ -105,7 +105,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         maxLength={72}
         help={t("passwordHelp")}
       />
-      <Field
+      <Input
         label={t("confirmPassword")}
         name="confirmPassword"
         type="password"

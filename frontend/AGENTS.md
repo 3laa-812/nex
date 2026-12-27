@@ -30,11 +30,19 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   never edit it here. Tailwind maps them in `src/app/globals.css` (default palette
   removed): `bg-surface`, `text-muted`, `border-line`, `shadow-md`, `rounded-pill`…
   Never raw hex, never `dark:` for colors (tokens switch themselves).
-- Components: import from `@/shared/ui` (Button, Card, StatusChip, Field, Icon, Logo).
+- Build screens only from `@/shared/ui` (Button, Card, StatusChip, Heading, Input,
+  Textarea, Select, ChoiceGroup, Rise, Icon, Logo). Check `/[locale]/design-system`
+  before writing markup.
+- Missing a component or variant? Add it to `shared/ui` with its gallery entry and
+  test, then use it. Missing a value? Add it to the design system, re-copy
+  `tokens.css`, then map it in `globals.css`.
+- Never disable a design lint rule to make a screen pass.
   Their styles are `.nex-*` classes in `src/shared/ui/components.css`, built only
   from tokens; mirror through `--nex-dir`. Check new UI on `/[locale]/design-system`
   in LTR/RTL × light/dark.
-- Lint blocks physical classes (`ml-`, `pr-`, `text-left`, `rounded-l`…), raw colors
-  in classes, and ar/en message drift (`scripts/check-messages.mjs`).
+- Lint blocks, in screens: raw `button/input/select/textarea/table`, inline `style`,
+  and arbitrary classes. Everywhere: physical classes (`ml-`, `text-left`…), raw
+  colors, upward layer imports, `next/link`, and ar/en message drift. CSS is checked
+  by `scripts/check-design.mjs`.
 - Locale-aware navigation comes from `@/shared/i18n/navigation`, not `next/link`.
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.

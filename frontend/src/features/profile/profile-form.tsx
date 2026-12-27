@@ -13,7 +13,7 @@ import {
   type StudentProfileInput,
   type Track,
 } from "@/shared/api/profile";
-import { Button, Card, Field } from "@/shared/ui";
+import { Button, Card, Input, Select, Textarea } from "@/shared/ui";
 
 const GOALS: Goal[] = ["internship", "job", "freelance", "graduation_project", "explore"];
 
@@ -107,7 +107,7 @@ export function ProfileForm({
       <Card>
         <h2 className="text-lg font-bold">{t("academic")}</h2>
         <div className="mt-4 space-y-4">
-          <Field
+          <Input
             label={t("university")}
             name="university"
             placeholder={t("universityPlaceholder")}
@@ -115,19 +115,16 @@ export function ProfileForm({
             maxLength={120}
             onChange={(e) => setDraft({ ...draft, university: e.target.value })}
           />
-          <Field
+          <Input
             label={t("faculty")}
             name="faculty"
             value={draft.faculty}
             maxLength={120}
             onChange={(e) => setDraft({ ...draft, faculty: e.target.value })}
           />
-          <div className="space-y-2">
-            <span className="text-sm font-bold">{t("studyYear")}</span>
-            <YearPills value={draft.year} onChange={(year) => setDraft({ ...draft, year })} />
-          </div>
+          <YearPills legend={t("studyYear")} value={draft.year} onChange={(year) => setDraft({ ...draft, year })} />
           {draft.year === "graduated" && (
-            <Field
+            <Input
               label={t("graduationYear")}
               name="graduationYear"
               type="number"
@@ -144,55 +141,31 @@ export function ProfileForm({
       <Card>
         <h2 className="text-lg font-bold">{t("goals")}</h2>
         <div className="mt-4 space-y-4">
-          <label className="nex-field">
-            <span>{t("track")}</span>
-            <select
-              className="nex-input"
-              value={draft.trackId}
-              onChange={(e) => {
-                setRoles([]);
-                setDraft({ ...draft, trackId: e.target.value, roleId: "" });
-              }}
-            >
-              <option value="">{t("track")}</option>
-              {tracks.map((track) => (
-                <option key={track.id} value={track.id}>
-                  {localized(track.name, locale)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="nex-field">
-            <span>{t("goal")}</span>
-            <select
-              className="nex-input"
-              value={draft.goal ?? ""}
-              onChange={(e) => setDraft({ ...draft, goal: (e.target.value || null) as Goal | null })}
-            >
-              <option value="">{t("goalPlaceholder")}</option>
-              {GOALS.map((goal) => (
-                <option key={goal} value={goal}>
-                  {g(goal)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="nex-field">
-            <span>{t("targetRole")}</span>
-            <select
-              className="nex-input"
-              value={draft.roleId}
-              onChange={(e) => setDraft({ ...draft, roleId: e.target.value })}
-            >
-              <option value="">{t("rolePlaceholder")}</option>
-              {roles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {localized(role.name, locale)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Field
+          <Select
+            label={t("track")}
+            placeholder={t("track")}
+            value={draft.trackId}
+            onChange={(e) => {
+              setRoles([]);
+              setDraft({ ...draft, trackId: e.target.value, roleId: "" });
+            }}
+            options={tracks.map((track) => ({ value: track.id, label: localized(track.name, locale) }))}
+          />
+          <Select
+            label={t("goal")}
+            placeholder={t("goalPlaceholder")}
+            value={draft.goal ?? ""}
+            onChange={(e) => setDraft({ ...draft, goal: (e.target.value || null) as Goal | null })}
+            options={GOALS.map((goal) => ({ value: goal, label: g(goal) }))}
+          />
+          <Select
+            label={t("targetRole")}
+            placeholder={t("rolePlaceholder")}
+            value={draft.roleId}
+            onChange={(e) => setDraft({ ...draft, roleId: e.target.value })}
+            options={roles.map((role) => ({ value: role.id, label: localized(role.name, locale) }))}
+          />
+          <Input
             label={t("weeklyHours")}
             name="weeklyHours"
             type="number"
@@ -206,18 +179,13 @@ export function ProfileForm({
       </Card>
 
       <Card>
-        <label className="nex-field">
-          <span>{t("bio")}</span>
-          <textarea
-            className="nex-input"
-            dir="auto"
-            rows={4}
-            maxLength={1000}
-            value={draft.bio}
-            onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
-          />
-        </label>
-        <p className="nex-help mt-2">{t("bioHelp")}</p>
+        <Textarea
+          label={t("bio")}
+          help={t("bioHelp")}
+          maxLength={1000}
+          value={draft.bio}
+          onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
+        />
       </Card>
 
       <div className="flex items-center gap-3">

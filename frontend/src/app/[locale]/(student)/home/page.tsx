@@ -4,7 +4,7 @@ import { getMe, getWithSession } from "@/shared/auth/server";
 import { LogoutButton } from "@/features/auth/logout-button";
 import { Link } from "@/shared/i18n/navigation";
 import { formatDateTime } from "@/shared/lib/timezone";
-import { Card, Heading } from "@/shared/ui";
+import { Button, Card, Heading } from "@/shared/ui";
 
 export const instant = false;
 
@@ -30,18 +30,18 @@ export default async function HomePage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {me.roles.includes("mentor") && (
-            <Link href="/mentor" className="nex-btn" data-variant="secondary" data-size="sm">
-              {t("mentorArea")}
-            </Link>
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/mentor">{t("mentorArea")}</Link>
+            </Button>
           )}
           {me.roles.includes("admin") && (
-            <Link href="/admin" className="nex-btn" data-variant="secondary" data-size="sm">
-              {t("adminArea")}
-            </Link>
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/admin">{t("adminArea")}</Link>
+            </Button>
           )}
-          <Link href="/settings" className="nex-btn" data-variant="secondary" data-size="sm">
-            {t("settings")}
-          </Link>
+          <Button asChild variant="secondary" size="sm">
+            <Link href="/settings">{t("settings")}</Link>
+          </Button>
           <LogoutButton />
         </div>
       </div>

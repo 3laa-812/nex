@@ -126,7 +126,13 @@
     "toneSun": "Sun",
     "toneSoft": "Soft pink",
     "toneInk": "Ink",
-    "toneBody": "Text, chips and buttons stay readable in both themes."
+    "toneBody": "Text, chips and buttons stay readable in both themes.",
+    "textButton": "Text button",
+    "select": "Select",
+    "selectPlaceholder": "Choose one",
+    "textarea": "Long answer",
+    "textareaHelp": "Grows with what you write.",
+    "choices": "Pill choices"
   },
   "settings": {
     "title": "Account settings",

@@ -1,8 +1,11 @@
 export { Button } from "./button";
 export { Card } from "./card";
+export { ChoiceGroup } from "./choice-group";
 export { StatusChip, type Status } from "./chip";
-export { Field } from "./field";
+export { Input, Select, Textarea } from "./field";
 export { Grain } from "./grain";
 export { Heading } from "./heading";
 export { Icon, type IconName } from "./icon";
 export { Logo } from "./logo";
+export { Rise } from "./rise";
+export { Swatch } from "./swatch";

@@ -109,6 +109,10 @@
   --container-page: var(--nex-container);
 }
 
+@utility border-b-nex {
+  border-block-end-width: var(--nex-border);
+  border-block-end-style: solid;
+}
 @utility border-nex {
   border-style: solid;
   border-width: var(--nex-border);
