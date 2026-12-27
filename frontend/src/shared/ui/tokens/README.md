@@ -14,3 +14,7 @@ App-specific glue lives outside this folder:
 
 Rules (full text in `frontend/DESIGN.md`): components use semantic tokens
 (`--nex-color-*`), never primitives (`--nex-ink-600`) and never raw hex.
+
+`extensions.css` holds the values the app needs that the design system does not
+have yet (title, subtitle and timer sizes, muted text on ink, Arabic size
+steps). Add them to the design system, then delete them here.

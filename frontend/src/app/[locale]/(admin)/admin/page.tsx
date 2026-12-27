@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import type { components } from "@/shared/api/schema";
 import { getWithSession } from "@/shared/auth/server";
-import { Card } from "@/shared/ui";
+import { Card, Heading } from "@/shared/ui";
 
 export const instant = false;
 
@@ -37,21 +37,21 @@ export default async function AdminPage() {
     : [];
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8">
-      <h1 className="text-2xl font-bold">{t("title")}</h1>
+      <Heading>{t("title")}</Heading>
       <Card>
-        <h2 className="mb-3 text-lg font-semibold">{t("analytics")}</h2>
+        <h2 className="mb-3 text-lg font-bold">{t("analytics")}</h2>
         {analytics ? (
           <>
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {metrics.map(([key, value]) => (
                 <div key={key}>
                   <dt className="text-xs text-muted">{t(key)}</dt>
-                  <dd className="text-lg font-semibold">{value}</dd>
+                  <dd className="text-lg font-bold">{value}</dd>
                 </div>
               ))}
               <div>
                 <dt className="text-xs text-muted">{t("avgReviewHours")}</dt>
-                <dd className="text-lg font-semibold">
+                <dd className="text-lg font-bold">
                   {analytics.avgReviewHours.toFixed(1)}
                 </dd>
               </div>
@@ -62,7 +62,7 @@ export default async function AdminPage() {
         )}
       </Card>
       <Card>
-        <h2 className="text-lg font-semibold">{t("applications")}</h2>
+        <h2 className="text-lg font-bold">{t("applications")}</h2>
         {items.length === 0 ? (
           <p className="text-sm text-muted">{t("noApplications")}</p>
         ) : (

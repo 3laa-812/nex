@@ -2,6 +2,7 @@
 /* tokens.css goes in the base layer so its :lang(ar) font rules do not
    outrank component classes (its !important Arabic rules still win). */
 @import "../shared/ui/tokens/tokens.css" layer(base);
+@import "../shared/ui/tokens/extensions.css" layer(base);
 @import "../shared/ui/fonts.css";
 @import "../shared/ui/components.css";
 @import "../shared/motion/motion.css";
@@ -23,6 +24,10 @@
   --color-text: var(--nex-color-text);
   --color-muted: var(--nex-color-text-muted);
   --color-on-ink: var(--nex-color-text-on-ink);
+  --color-muted-on-ink: var(--nex-color-text-muted-on-ink);
+  --color-warning-text: var(--nex-color-warning-text);
+  --color-confidence-0: var(--nex-color-confidence-0);
+  --color-confidence-on: var(--nex-color-confidence-on);
   --color-on-sun: var(--nex-color-text-on-sun);
   --color-on-pink: var(--nex-color-text-on-pink);
   --color-accent-text: var(--nex-color-text-accent);
@@ -52,7 +57,10 @@
   --text-md: var(--nex-text-md);
   --text-lg: var(--nex-text-lg);
   --text-xl: var(--nex-text-xl);
+  --text-subtitle: var(--nex-text-subtitle);
   --text-2xl: var(--nex-text-2xl);
+  --text-title: var(--nex-text-title);
+  --text-timer: var(--nex-text-timer);
   --text-3xl: var(--nex-text-3xl);
   --text-4xl: var(--nex-text-4xl);
 
@@ -99,6 +107,11 @@
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1280px;
   --container-page: var(--nex-container);
+}
+
+@utility border-nex {
+  border-style: solid;
+  border-width: var(--nex-border);
 }
 
 @layer base {

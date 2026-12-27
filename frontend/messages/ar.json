@@ -23,7 +23,7 @@
     "mentorArea": "مساحة المرشد",
     "adminArea": "مساحة المدير",
     "streak": "التتابع الحالي",
-    "streakValue": "{days} يوم",
+    "streakValue": "{days, plural, zero {لا أيام} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}}",
     "upcomingBookings": "الجلسات القادمة",
     "noUpcoming": "لا توجد جلسات قادمة.",
     "actionItems": "المهام المفتوحة",
@@ -119,7 +119,14 @@
     "nameHelp": "كما تريد أن يظهر في ملف الإثبات.",
     "email": "البريد الإلكتروني",
     "emailError": "اكتب بريدًا مثل name@example.com",
-    "bidi": "نص مختلط"
+    "bidi": "نص مختلط",
+    "tones": "ألوان البطاقات",
+    "colors": "رموز الألوان",
+    "toneSurface": "أساسي",
+    "toneSun": "أصفر",
+    "toneSoft": "وردي هادئ",
+    "toneInk": "حبري",
+    "toneBody": "يظل النص والشارات والأزرار واضحة في المظهرين."
   },
   "settings": {
     "title": "إعدادات الحساب",
@@ -205,5 +212,13 @@
     "conflict": "تم تعديل الملف من مكان آخر. أعد تحميل الصفحة.",
     "loading": "جارٍ التحميل...",
     "goalPlaceholder": "اختر هدفك"
+  },
+  "bookingState": {
+    "held": "محجوز مؤقتًا",
+    "confirmed": "مؤكد",
+    "completed": "مكتمل",
+    "cancelled": "ملغى",
+    "no_show": "لم يتم الحضور",
+    "expired": "منتهي"
   }
 }

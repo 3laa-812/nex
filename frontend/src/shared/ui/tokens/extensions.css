@@ -1,0 +1,27 @@
+/*
+ * App additions on top of tokens.css (which is a verbatim copy and is never
+ * edited here). Move these into the NEX design system, then delete them.
+ */
+:root {
+  color-scheme: light;
+
+  --nex-text-subtitle: 28px; /* mobile card titles, room headings */
+  --nex-text-title: 40px;    /* app page titles */
+  --nex-text-timer: 128px;   /* study room timer */
+
+  --nex-color-text-muted-on-ink: var(--nex-ink-100);
+}
+
+/* Arabic reads smaller at the same size: +1px UI, +2 to 4px display (DESIGN.md §4). */
+:root:lang(ar) {
+  --nex-text-2xs: 13px;
+  --nex-text-xs: 14.5px;
+  --nex-text-sm: 15.5px;
+  --nex-text-md: 17px;
+  --nex-text-lg: 19px;
+  --nex-text-xl: 26px;
+  --nex-text-subtitle: 30px;
+  --nex-text-2xl: 39px;
+  --nex-text-title: 43px;
+  --nex-text-3xl: 60px;
+}

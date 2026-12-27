@@ -24,6 +24,27 @@ for (const [k, v] of ar) {
 for (const [k, v] of en) if (/\b(on the )?(left|right)\b/i.test(v)) errors.push(`en "${k}" names a physical direction`);
 for (const [k, v] of ar) if (/(يسار|يمين)/.test(v)) errors.push(`ar "${k}" names a physical direction`);
 
+// Both languages must take the same {placeholders}, and no message may be empty.
+// A name is "{x}" or "{x, plural, …}"; plural branch text such as "{day}" is skipped.
+const placeholders = (v) => {
+  const names = new Set();
+  let depth = 0;
+  for (let i = 0; i < v.length; i++) {
+    if (v[i] === "{") {
+      const name = depth % 2 === 0 && /^\{\s*(\w+)\s*[,}]/.exec(v.slice(i));
+      if (name) names.add(name[1]);
+      depth++;
+    } else if (v[i] === "}") depth--;
+  }
+  return [...names].sort().join(",");
+};
+for (const [k, v] of en) {
+  const other = ar.get(k);
+  if (other === undefined) continue;
+  if (!v.trim() || !other.trim()) errors.push(`empty message: ${k}`);
+  if (placeholders(v) !== placeholders(other)) errors.push(`placeholders differ in ar and en: ${k}`);
+}
+
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);
