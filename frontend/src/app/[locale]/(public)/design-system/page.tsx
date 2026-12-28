@@ -1,6 +1,20 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Button, Card, Field, Icon, StatusChip, type Status } from "@/shared/ui";
+import { Link } from "@/shared/i18n/navigation";
+import { Gallery } from "./gallery";
+import {
+  Button,
+  Card,
+  ChoiceGroup,
+  Heading,
+  Icon,
+  Input,
+  Select,
+  StatusChip,
+  Swatch,
+  Textarea,
+  type Status,
+} from "@/shared/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/design-system">): Promise<Metadata> {
   const { locale } = await params;
@@ -46,7 +60,7 @@ export default async function DesignSystemPage({ params }: PageProps<"/[locale]/
 
   return (
     <div className="mx-auto flex w-full max-w-(--container-page) flex-col gap-12 px-4 py-12">
-      <h1 className="nex-display m-0 text-[clamp(40px,7vw,56px)]">{t("title")}</h1>
+      <Heading>{t("title")}</Heading>
 
       <section className="flex flex-col gap-4">
         <h2 className="m-0 text-xl font-black">{t("buttons")}</h2>
@@ -56,9 +70,10 @@ export default async function DesignSystemPage({ params }: PageProps<"/[locale]/
           <Button variant="sun" size="sm">{t("sun")}</Button>
           <Button loading>{t("loading")}</Button>
           <Button disabled>{t("disabled")}</Button>
-          <button type="button" className="nex-link">
-            {t("link")} <Icon name="arrow" />
-          </button>
+          <Button variant="text">{t("textButton")}</Button>
+          <Link href="/design-system" className="nex-link">
+            {t("link")} <Icon name="handArrow" />
+          </Link>
         </div>
       </section>
 
@@ -110,19 +125,32 @@ export default async function DesignSystemPage({ params }: PageProps<"/[locale]/
         <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-5">
           {SWATCHES.map((name) => (
             <li key={name} className="flex flex-col gap-1">
-              <span className="h-12 rounded-md border-nex border-line" style={{ background: `var(--nex-color-${name})` }} />
+              <Swatch name={name} />
               <code className="text-2xs">{name}</code>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="flex max-w-[520px] flex-col gap-4">
+      <section className="flex max-w-xl flex-col gap-4">
         <h2 className="m-0 text-xl font-black">{t("fields")}</h2>
-        <Field label={t("name")} help={t("nameHelp")} autoComplete="name" />
-        <Field label={t("email")} type="email" ltrData autoComplete="email" error={t("emailError")} defaultValue="alaa@" />
-        <Field label={t("bidi")} defaultValue="أنا أتعلم React.js و Next.js 14 (الإصدار 14) مع NEX!" />
+        <Input label={t("name")} help={t("nameHelp")} autoComplete="name" />
+        <Input label={t("email")} type="email" ltrData autoComplete="email" error={t("emailError")} defaultValue="alaa@" />
+        <Input label={t("bidi")} defaultValue="أنا أتعلم React.js و Next.js 14 (الإصدار 14) مع NEX!" />
+        <Select
+          label={t("select")}
+          placeholder={t("selectPlaceholder")}
+          options={TONES.map(([value, label]) => ({ value, label: t(label) }))}
+        />
+        <Textarea label={t("textarea")} help={t("textareaHelp")} />
+        <ChoiceGroup
+          legend={t("choices")}
+          defaultValue="sun"
+          options={TONES.map(([value, label]) => ({ value, label: t(label) }))}
+        />
       </section>
+
+      <Gallery />
     </div>
   );
 }

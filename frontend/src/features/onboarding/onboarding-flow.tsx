@@ -14,7 +14,7 @@ import {
   type Track,
 } from "@/shared/api/profile";
 import { useRouter } from "@/shared/i18n/navigation";
-import { Button, Card, Field, Heading } from "@/shared/ui";
+import { Button, Card, ChoiceGroup, Heading, Input, Select } from "@/shared/ui";
 
 const STEPS = 3;
 
@@ -136,11 +136,8 @@ export function OnboardingFlow({
           <section className="mt-2 space-y-5">
             <Heading>{t("step1Title")}</Heading>
             <p className="text-muted">{t("step1Lead")}</p>
-            <div className="space-y-2">
-              <span className="text-sm font-bold">{t("year")}</span>
-              <YearPills value={draft.year} onChange={(year) => setDraft({ ...draft, year })} />
-            </div>
-            <Field
+            <YearPills legend={t("year")} value={draft.year} onChange={(year) => setDraft({ ...draft, year })} />
+            <Input
               label={t("faculty")}
               name="faculty"
               placeholder={t("facultyPlaceholder")}
@@ -158,27 +155,16 @@ export function OnboardingFlow({
             {tracks.length === 0 ? (
               <p className="nex-help">{t("emptyTracks")}</p>
             ) : (
-              <div role="group" className="flex flex-wrap gap-2">
-                {tracks.map((track) => {
-                  const on = draft.trackId === track.id;
-                  return (
-                    <button
-                      key={track.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => {
-                        setRoles([]);
-                        setDraft({ ...draft, trackId: track.id, roleId: "" });
-                      }}
-                      className={`min-h-11 rounded-pill border-nex px-4 text-sm font-bold ${
-                        on ? "border-ink bg-ink text-on-ink" : "border-line bg-surface text-text"
-                      }`}
-                    >
-                      {localized(track.name, locale)}
-                    </button>
-                  );
-                })}
-              </div>
+              <ChoiceGroup
+                legend={t("step2Title")}
+                hideLegend
+                value={draft.trackId}
+                onChange={(trackId) => {
+                  setRoles([]);
+                  setDraft({ ...draft, trackId, roleId: "" });
+                }}
+                options={tracks.map((track) => ({ value: track.id, label: localized(track.name, locale) }))}
+              />
             )}
           </section>
         )}
@@ -187,37 +173,21 @@ export function OnboardingFlow({
           <section className="mt-2 space-y-5">
             <Heading>{t("step3Title")}</Heading>
             <p className="text-muted">{t("step3Lead")}</p>
-            <label className="nex-field">
-              <span>{t("goal")}</span>
-              <select
-                className="nex-input"
-                value={draft.goal ?? ""}
-                onChange={(e) => setDraft({ ...draft, goal: (e.target.value || null) as Goal | null })}
-              >
-                <option value="">{t("goalPlaceholder")}</option>
-                {goals.map((goal) => (
-                  <option key={goal} value={goal}>
-                    {g(goal)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="nex-field">
-              <span>{t("role")}</span>
-              <select
-                className="nex-input"
-                value={draft.roleId}
-                onChange={(e) => setDraft({ ...draft, roleId: e.target.value })}
-              >
-                <option value="">{t("rolePlaceholder")}</option>
-                {roles.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {localized(role.name, locale)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {roles.length === 0 && <p className="nex-help">{t("emptyRoles")}</p>}
+            <Select
+              label={t("goal")}
+              placeholder={t("goalPlaceholder")}
+              value={draft.goal ?? ""}
+              onChange={(e) => setDraft({ ...draft, goal: (e.target.value || null) as Goal | null })}
+              options={goals.map((goal) => ({ value: goal, label: g(goal) }))}
+            />
+            <Select
+              label={t("role")}
+              placeholder={t("rolePlaceholder")}
+              help={roles.length === 0 ? t("emptyRoles") : undefined}
+              value={draft.roleId}
+              onChange={(e) => setDraft({ ...draft, roleId: e.target.value })}
+              options={roles.map((role) => ({ value: role.id, label: localized(role.name, locale) }))}
+            />
           </section>
         )}
 

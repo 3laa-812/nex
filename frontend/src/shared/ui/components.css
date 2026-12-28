@@ -36,6 +36,13 @@
   .nex-btn:disabled, .nex-btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
   .nex-btn[aria-busy="true"] { pointer-events: none; }
 
+  /* Minor action or inline link: no pill, still a full touch target. */
+  .nex-btn[data-variant="text"], .nex-btn[data-variant="text"]:hover, .nex-btn[data-variant="text"]:active {
+    min-block-size: var(--nex-touch); padding-inline: 0; border-radius: var(--nex-radius-xs);
+    background: transparent; color: var(--nex-color-text); box-shadow: none; translate: none;
+    font-weight: var(--nex-weight-regular); font-size: var(--nex-text-sm); text-decoration: underline;
+  }
+
   /* Link-style: handwritten label + hand-drawn arrow that mirrors */
   .nex-link {
     display: inline-flex; align-items: center; gap: 8px; min-block-size: var(--nex-touch);
@@ -54,8 +61,9 @@
   /* ---------- Icon ---------- */
   .nex-icon {
     inline-size: 1em; block-size: 1em; flex: none;
-    stroke: currentColor; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+    stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
   }
+  .nex-icon[data-name="handArrow"] { inline-size: 1.400em; block-size: .630em; }
   [dir="rtl"] .nex-icon[data-mirror="true"] { scale: -1 1; }
 
   /* ---------- Chip / status ---------- */
@@ -151,6 +159,61 @@
   .nex-help { font-size: var(--nex-text-xs); color: var(--nex-color-text-muted); }
   .nex-error { display: flex; gap: 6px; align-items: center; font-size: var(--nex-text-xs); font-weight: var(--nex-weight-bold); color: var(--nex-color-danger); }
 
+  /* ---------- Choice pills (radio group) ---------- */
+  .nex-choices { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+  .nex-choices legend { padding: 0; margin-block-end: var(--nex-space-2); font-weight: var(--nex-weight-bold); font-size: var(--nex-text-sm); }
+  .nex-choices > div { display: flex; flex-wrap: wrap; gap: var(--nex-space-2); }
+  .nex-pick { position: relative; display: inline-flex; cursor: pointer; }
+  .nex-pick input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .nex-pick span {
+    display: inline-flex; align-items: center; min-block-size: var(--nex-touch); padding-inline: 18px;
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-pill);
+    background: var(--nex-color-surface); color: var(--nex-color-text);
+    font-weight: var(--nex-weight-bold); font-size: var(--nex-text-sm); pointer-events: none;
+  }
+  .nex-pick input:checked + span { background: var(--nex-color-surface-ink); color: var(--nex-color-text-on-ink); }
+  .nex-pick input:focus-visible + span { outline: 3px solid var(--nex-color-focus); outline-offset: 3px; }
+
+  .nex-choices > div[data-stack] { flex-direction: column; }
+  .nex-pick input:disabled, .nex-pick input:disabled + span { opacity: .45; cursor: not-allowed; }
+  .nex-pick input:disabled { opacity: 0; }
+
+  /* ---------- Checkbox, switch, radio card ---------- */
+  .nex-check { display: flex; align-items: center; gap: var(--nex-space-3); min-block-size: var(--nex-touch); cursor: pointer; }
+  .nex-check input, .nex-opt input { inline-size: 20px; block-size: 20px; flex: none; margin: 0; accent-color: var(--nex-color-accent-strong); }
+  .nex-check input.nex-switch {
+    appearance: none; inline-size: 46px; block-size: 26px; position: relative; cursor: pointer;
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-pill); background: var(--nex-color-surface);
+  }
+  .nex-switch::before {
+    content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; inline-size: 16px; block-size: 16px;
+    border-radius: 50%; background: var(--nex-color-line); transition: inset-inline-start var(--nex-dur-fast) var(--nex-ease-pop);
+  }
+  .nex-check input.nex-switch:checked { background: var(--nex-color-accent); }
+  .nex-switch:checked::before { inset-inline-start: 23px; }
+  .nex-opt {
+    display: flex; gap: var(--nex-space-3); align-items: flex-start; padding: 14px 16px; cursor: pointer;
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-md); background: var(--nex-color-surface);
+  }
+  .nex-opt input { margin-block-start: 2px; }
+  .nex-opt span { display: flex; flex-direction: column; gap: 2px; }
+  .nex-opt small { font-size: var(--nex-text-xs); color: var(--nex-color-text-muted); }
+  .nex-opt:has(input:checked) { box-shadow: var(--nex-shadow-sm); }
+
+  /* ---------- Input with a trailing action ---------- */
+  .nex-affix { position: relative; }
+  .nex-affix .nex-input { padding-inline-end: 52px; }
+  .nex-affix .nex-icon-btn { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; border: 0; }
+  /* An LTR field inside an RTL page: keep its text clear of the action. */
+  [dir="rtl"] .nex-affix[data-ltr] .nex-input { padding-inline: 52px 14px; }
+
+  /* ---------- Icon button ---------- */
+  .nex-icon-btn {
+    display: inline-grid; place-items: center; inline-size: var(--nex-touch); block-size: var(--nex-touch); flex: none; padding: 0;
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-pill);
+    background: transparent; color: var(--nex-color-text); font-size: 20px; cursor: pointer;
+  }
+
   /* ---------- Segmented control (language / theme switches) ---------- */
   .nex-seg {
     display: inline-flex; overflow: hidden;
@@ -187,6 +250,11 @@
     background: var(--nex-color-surface-ink); color: var(--nex-color-text-on-ink); font-weight: var(--nex-weight-bold);
   }
   .nex-skip:focus { inset-block-start: var(--nex-space-4); }
+
+  /* ---------- Hero (landing) ---------- */
+  .nex-hero-note { font-size: var(--nex-hand-md); color: var(--nex-color-text-accent); rotate: calc(-3deg * var(--nex-dir)); }
+  .nex-hero-title { max-inline-size: 12ch; font-size: clamp(48px, 9vw, 96px); }
+  .nex-measure { max-inline-size: 60ch; }
 
   /* ---------- Type helpers ---------- */
   .nex-display {

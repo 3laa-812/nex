@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/shared/i18n/navigation";
-import { Button, Field } from "@/shared/ui";
+import { Button, PasswordInput } from "@/shared/ui";
 
 type Problem = { code?: string; detail?: string };
 
@@ -92,11 +92,11 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <Field
+      <PasswordInput
         label={t("newPassword")}
         name="newPassword"
-        type="password"
-        ltrData
+        showLabel={t("showPassword")}
+        hideLabel={t("hidePassword")}
         autoComplete="new-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
@@ -105,11 +105,11 @@ export function ResetPasswordForm({ token }: { token: string }) {
         maxLength={72}
         help={t("passwordHelp")}
       />
-      <Field
+      <PasswordInput
         label={t("confirmPassword")}
         name="confirmPassword"
-        type="password"
-        ltrData
+        showLabel={t("showPassword")}
+        hideLabel={t("hidePassword")}
         autoComplete="new-password"
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}

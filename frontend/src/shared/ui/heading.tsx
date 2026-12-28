@@ -14,5 +14,5 @@ const STYLE = {
 
 export function Heading({ level = 1, className, ...props }: Props) {
   const Tag = `h${level}` as const;
-  return <Tag className={cn("m-0", STYLE[level], className)} {...props} />;
+  return <Tag className={cn(STYLE[level], className)} {...props} />;
 }

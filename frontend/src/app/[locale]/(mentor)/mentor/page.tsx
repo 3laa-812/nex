@@ -2,7 +2,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import type { components } from "@/shared/api/schema";
 import { getMe, getWithSession } from "@/shared/auth/server";
 import { formatDateTime } from "@/shared/lib/timezone";
-import { Card, Heading } from "@/shared/ui";
+import { Button, Card, Heading } from "@/shared/ui";
 
 export const instant = false;
 
@@ -29,9 +29,11 @@ export default async function MentorPage() {
               <li key={b.id}>
                 {b.kind} · {states(b.state)} · {formatDateTime(b.start, locale, me.timezone)}
                 {b.meetingUrl ? (
-                  <a className="ms-2 underline" href={b.meetingUrl} target="_blank" rel="noreferrer">
-                    {t("meetingLink")}
-                  </a>
+                  <Button asChild variant="text" className="ms-2">
+                    <a href={b.meetingUrl} target="_blank" rel="noreferrer">
+                      {t("meetingLink")}
+                    </a>
+                  </Button>
                 ) : null}
               </li>
             ))}

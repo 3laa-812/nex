@@ -3,8 +3,8 @@ import type { ComponentProps } from "react";
 import { cn } from "@/shared/lib/cn";
 
 type Props = ComponentProps<"button"> & {
-  /** primary: ink pill with pink shadow · secondary: outline · sun: yellow */
-  variant?: "primary" | "secondary" | "sun";
+  /** primary: ink pill with pink shadow · secondary: outline · sun: yellow · text: underlined, for minor actions */
+  variant?: "primary" | "secondary" | "sun" | "text";
   /** md = 52px (hero), sm = 46px (inline) */
   size?: "md" | "sm";
   /** Replaces the label with bouncing dots; width stays fixed. */

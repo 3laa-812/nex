@@ -9,39 +9,70 @@ const RAW_COLOR = "(^|\\s)\\S*-\\[(#|rgb|hsl|oklch)";
 // The theme defines only regular, bold and black; other weights emit no CSS.
 const DEAD_WEIGHT = "(^|\\s)font-(thin|extralight|light|medium|semibold|extrabold)(?=\\s|$)";
 
-const designSystemRules = {
-  files: ["src/**/*.{ts,tsx}"],
+// Screens use the scale, not one-off values: `w-[13px]` or `[rotate:3deg]`.
+const ARBITRARY = "(^|\\s)(\\S+-\\[|\\[[a-z-]+:)";
+
+const classRule = (pattern, message) => [
+  { selector: `Literal[value=/${pattern}/]`, message },
+  { selector: `TemplateElement[value.raw=/${pattern}/]`, message },
+];
+
+const everywhere = [
+  ...classRule(
+    PHYSICAL,
+    "Use logical Tailwind classes (ms-/me-/ps-/pe-/start-/end-/text-start/border-s/rounded-s…). See DESIGN.md §9.2.",
+  ),
+  ...classRule(DEAD_WEIGHT, "Unknown font weight. Use font-regular, font-bold or font-black."),
+  ...classRule(RAW_COLOR, "No raw colors in classes. Use a semantic token (bg-surface, text-muted, …). See DESIGN.md §2."),
+];
+
+// Screens are built only from @/shared/ui (frontend/AGENTS.md).
+const inScreens = [
+  ...everywhere,
+  ...classRule(ARBITRARY, "No arbitrary values in screens. Add a token or a shared/ui variant."),
+  {
+    selector: "JSXOpeningElement[name.name=/^(button|input|select|textarea|table)$/]",
+    message: "Use the @/shared/ui component. If it is missing, add it there first.",
+  },
+  {
+    selector: "JSXAttribute[name.name='style']",
+    message: "No inline styles in screens. Use a shared/ui component or prop.",
+  },
+];
+
+/** app → features → entities → shared, never upward. */
+const layer = (dir, above) => ({
+  files: [`src/${dir}/**/*.{ts,tsx}`],
   rules: {
-    "no-restricted-syntax": [
+    "no-restricted-imports": [
       "error",
       {
-        selector: `Literal[value=/${PHYSICAL}/]`,
-        message: "Use logical Tailwind classes (ms-/me-/ps-/pe-/start-/end-/text-start/border-s/rounded-s…). See DESIGN.md §9.2.",
-      },
-      {
-        selector: `TemplateElement[value.raw=/${PHYSICAL}/]`,
-        message: "Use logical Tailwind classes (ms-/me-/ps-/pe-/start-/end-/text-start/border-s/rounded-s…). See DESIGN.md §9.2.",
-      },
-      {
-        selector: `Literal[value=/${DEAD_WEIGHT}/]`,
-        message: "Unknown font weight. Use font-regular, font-bold or font-black.",
-      },
-      {
-        selector: `TemplateElement[value.raw=/${DEAD_WEIGHT}/]`,
-        message: "Unknown font weight. Use font-regular, font-bold or font-black.",
-      },
-      {
-        selector: `Literal[value=/${RAW_COLOR}/]`,
-        message: "No raw colors in classes. Use a semantic token (bg-surface, text-muted, …). See DESIGN.md §2.",
+        paths: [{ name: "next/link", message: "Use Link from @/shared/i18n/navigation." }],
+        patterns: above.length
+          ? [{ group: above.map((l) => `@/${l}/**`), message: `${dir} must not import from a higher layer.` }]
+          : [],
       },
     ],
   },
-};
+});
+
+const designSystemRules = [
+  { files: ["src/**/*.{ts,tsx}"], rules: { "no-restricted-syntax": ["error", ...everywhere] } },
+  {
+    files: ["src/{app,features,entities}/**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    rules: { "no-restricted-syntax": ["error", ...inScreens] },
+  },
+  layer("app", []),
+  layer("features", ["app"]),
+  layer("entities", ["app", "features"]),
+  layer("shared", ["app", "features", "entities"]),
+];
 
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  designSystemRules,
+  ...designSystemRules,
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/shared/api/schema.d.ts"]),
 ]);
 

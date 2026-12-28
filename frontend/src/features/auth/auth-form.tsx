@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/shared/i18n/navigation";
 import { landingPath, localeLessPath, safeReturnTo } from "@/shared/auth/roles";
-import { Button, Field } from "@/shared/ui";
+import { Button, Input, PasswordInput } from "@/shared/ui";
 
 type Mode = "login" | "register" | "forgot" | "restore";
 
@@ -218,7 +218,7 @@ export function AuthForm({
 
       <form onSubmit={onSubmit} className="space-y-4">
         {mode === "register" && (
-          <Field
+          <Input
             label={t("name")}
             name="displayName"
             autoComplete="name"
@@ -228,7 +228,7 @@ export function AuthForm({
             maxLength={80}
           />
         )}
-        <Field
+        <Input
           label={t("email")}
           name="email"
           type="email"
@@ -242,11 +242,11 @@ export function AuthForm({
           <p className="text-sm text-muted">{t("restoreHint")}</p>
         )}
         {mode !== "forgot" && (
-          <Field
+          <PasswordInput
             label={t("password")}
             name="password"
-            type="password"
-            ltrData
+            showLabel={t("showPassword")}
+            hideLabel={t("hidePassword")}
             autoComplete={mode === "login" || mode === "restore" ? "current-password" : "new-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -284,9 +284,9 @@ export function AuthForm({
 
       {mode === "login" && (
         <div className="flex flex-wrap gap-4">
-          <button
+          <Button
             type="button"
-            className="text-sm underline"
+            variant="text"
             onClick={() => {
               setMode("forgot");
               setError("");
@@ -294,10 +294,10 @@ export function AuthForm({
             }}
           >
             {t("forgotPassword")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="text-sm underline"
+            variant="text"
             onClick={() => {
               setMode("restore");
               setError("");
@@ -305,7 +305,7 @@ export function AuthForm({
             }}
           >
             {t("restoreAccount")}
-          </button>
+          </Button>
         </div>
       )}
     </div>

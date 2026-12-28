@@ -8,7 +8,7 @@ import { ThemeSwitch } from "@/shared/ui/theme";
 export async function SiteHeader({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "nav" });
   return (
-    <header className="sticky top-0 z-(--nex-z-sticky) border-b-[length:var(--nex-border)] border-line bg-bg">
+    <header className="sticky top-0 z-(--nex-z-sticky) border-b-nex border-line bg-bg">
       <div className="mx-auto flex min-h-16 max-w-(--container-page) flex-wrap items-center gap-4 px-4 py-2">
         <Link href="/" aria-label={t("home")} className="no-underline">
           <Logo />
