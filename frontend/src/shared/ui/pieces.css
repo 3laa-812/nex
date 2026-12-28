@@ -91,7 +91,7 @@
     border-radius: var(--nex-radius-pill); color: inherit; text-decoration: none; font-size: var(--nex-text-sm); font-weight: var(--nex-weight-bold);
   }
   .nex-sidenav a[aria-current="page"], .nex-tabbar a[aria-current="page"] { background: var(--nex-color-surface-sun); color: var(--nex-color-text-on-sun); }
-  .nex-tabbar { display: grid; grid-template-columns: repeat(4, 1fr); border-block-start: var(--nex-border) solid var(--nex-color-line); background: var(--nex-color-surface); }
+  .nex-tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-block-start: var(--nex-border) solid var(--nex-color-line); background: var(--nex-color-surface); }
   .nex-tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-block-size: 62px; color: inherit; text-decoration: none; font-size: var(--nex-text-xs); font-weight: var(--nex-weight-bold); }
   @media (min-width: 768px) { .nex-tabbar { display: none; } }
 

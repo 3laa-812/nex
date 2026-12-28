@@ -10,6 +10,13 @@ export function isRole(value: string): value is Role {
   return (ROLES as readonly string[]).includes(value);
 }
 
+/** Who may enter each role area. Route guards and navigation read the same lists. */
+export const AREA_ROLES = {
+  mentor: ["mentor", "admin"],
+  reviewer: ["reviewer", "admin"],
+  admin: ["admin"],
+} as const satisfies Record<string, readonly Role[]>;
+
 /** Roles the API returned, filtered to the ones we understand. */
 export function knownRoles(roles: readonly string[] | undefined | null): Role[] {
   return (roles ?? []).filter(isRole);

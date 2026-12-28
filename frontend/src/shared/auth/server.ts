@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { env } from "@/shared/config/env";
 import type { components } from "@/shared/api/schema";
@@ -12,8 +13,11 @@ async function serverFetch(path: string, token: string): Promise<Response> {
   });
 }
 
-/** Current signed-in user, or null when the session is missing or expired. */
-export async function getMe(): Promise<Me | null> {
+/**
+ * Current signed-in user, or null when the session is missing or expired.
+ * Cached per request: layouts, guards and pages share one /v1/me call.
+ */
+export const getMe = cache(async (): Promise<Me | null> => {
   const token = (await cookies()).get("nex_at")?.value;
   if (!token) return null;
   try {
@@ -23,7 +27,7 @@ export async function getMe(): Promise<Me | null> {
   } catch {
     return null;
   }
-}
+});
 
 /** Server-side read that keeps the response, for endpoints whose headers the
  *  page needs (the student profile's ETag). */

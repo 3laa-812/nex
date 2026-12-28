@@ -26,7 +26,7 @@ export default async function OnboardingPage() {
   if (snapshot.profile.onboardingDone) redirect(`/${locale}/home`);
 
   return (
-    <main id="main" className="flex-1">
+    <main className="flex-1">
       <OnboardingFlow initial={snapshot} tracks={tracks} locale={locale} />
     </main>
   );

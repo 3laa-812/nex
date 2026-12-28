@@ -1,10 +1,9 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import type { components } from "@/shared/api/schema";
-import { getMe, getWithSession } from "@/shared/auth/server";
-import { LogoutButton } from "@/features/auth/logout-button";
-import { Link } from "@/shared/i18n/navigation";
+import { requireSession } from "@/shared/auth/guards";
+import { getWithSession } from "@/shared/auth/server";
 import { formatDateTime } from "@/shared/lib/timezone";
-import { Button, Card, Heading } from "@/shared/ui";
+import { Card, Heading } from "@/shared/ui";
 
 export const instant = false;
 
@@ -13,9 +12,8 @@ type Dashboard = components["schemas"]["Dashboard"];
 export default async function HomePage() {
   const locale = await getLocale();
   const t = await getTranslations({ locale, namespace: "home" });
-  const me = await getMe();
+  const me = await requireSession(locale);
   const dashboard = await getWithSession<Dashboard>("/v1/me/dashboard");
-  if (!me) return null;
 
   const upcoming = dashboard?.upcomingMentoring ?? [];
   const actions = dashboard?.openActionItems ?? [];
@@ -23,28 +21,7 @@ export default async function HomePage() {
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Heading>{t("greeting", { name: me.displayName })}</Heading>
-          <p className="text-sm text-muted">{me.email}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {me.roles.includes("mentor") && (
-            <Button asChild variant="secondary" size="sm">
-              <Link href="/mentor">{t("mentorArea")}</Link>
-            </Button>
-          )}
-          {me.roles.includes("admin") && (
-            <Button asChild variant="secondary" size="sm">
-              <Link href="/admin">{t("adminArea")}</Link>
-            </Button>
-          )}
-          <Button asChild variant="secondary" size="sm">
-            <Link href="/settings">{t("settings")}</Link>
-          </Button>
-          <LogoutButton />
-        </div>
-      </div>
+      <Heading>{t("greeting", { name: me.displayName })}</Heading>
 
       <Card>
         <h2 className="text-lg font-bold">{t("streak")}</h2>

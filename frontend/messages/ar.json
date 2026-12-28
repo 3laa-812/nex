@@ -20,8 +20,6 @@
     "explore": "استكشف خرائط الطريق",
     "note": "هذا هو الإثبات!",
     "greeting": "مرحبًا، {name}",
-    "mentorArea": "مساحة المرشد",
-    "adminArea": "مساحة المدير",
     "streak": "التتابع الحالي",
     "streakValue": "{days, plural, zero {لا أيام} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}}",
     "upcomingBookings": "الجلسات القادمة",
@@ -29,8 +27,7 @@
     "actionItems": "المهام المفتوحة",
     "noActions": "لا توجد مهام مفتوحة.",
     "nextSteps": "الخطوات التالية",
-    "noNextSteps": "لا توجد توصيات بعد.",
-    "settings": "إعدادات الحساب"
+    "noNextSteps": "لا توجد توصيات بعد."
   },
   "auth": {
     "signIn": "تسجيل الدخول",
@@ -275,5 +272,19 @@
     "cancelled": "ملغى",
     "no_show": "لم يتم الحضور",
     "expired": "منتهي"
+  },
+  "shell": {
+    "navLabel": "الرئيسي",
+    "homeLink": "الصفحة الرئيسية لـ NEX",
+    "home": "الرئيسية",
+    "mentoring": "الإرشاد",
+    "admin": "الإدارة",
+    "settings": "الإعدادات",
+    "areas": "مساحات العمل",
+    "account": "الحساب",
+    "loading": "جارٍ تحميل الصفحة",
+    "errorTitle": "لم يتم تحميل هذه الصفحة",
+    "errorText": "بياناتك بأمان. حاول مرة أخرى بعد قليل.",
+    "retry": "حاول مرة أخرى"
   }
 }

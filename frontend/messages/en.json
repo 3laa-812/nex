@@ -20,8 +20,6 @@
     "explore": "Explore roadmaps",
     "note": "that's the proof!",
     "greeting": "Welcome, {name}",
-    "mentorArea": "Mentor area",
-    "adminArea": "Admin area",
     "streak": "Current streak",
     "streakValue": "{days, plural, one {# day} other {# days}}",
     "upcomingBookings": "Upcoming sessions",
@@ -29,8 +27,7 @@
     "actionItems": "Open action items",
     "noActions": "No open action items.",
     "nextSteps": "Next steps",
-    "noNextSteps": "No recommendations yet.",
-    "settings": "Account settings"
+    "noNextSteps": "No recommendations yet."
   },
   "auth": {
     "signIn": "Sign in",
@@ -275,5 +272,19 @@
     "cancelled": "Cancelled",
     "no_show": "No show",
     "expired": "Expired"
+  },
+  "shell": {
+    "navLabel": "Main",
+    "homeLink": "NEX home",
+    "home": "Home",
+    "mentoring": "Mentoring",
+    "admin": "Admin",
+    "settings": "Settings",
+    "areas": "Workspaces",
+    "account": "Account",
+    "loading": "Loading page",
+    "errorTitle": "This page did not load",
+    "errorText": "Your data is safe. Try again in a moment.",
+    "retry": "Try again"
   }
 }

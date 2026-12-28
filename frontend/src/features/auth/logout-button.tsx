@@ -1,16 +1,16 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { useRouter } from "@/shared/i18n/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/shared/ui";
 
 export function LogoutButton() {
   const t = useTranslations("auth");
-  const router = useRouter();
+  const locale = useLocale();
   const logout = async () => {
     await fetch("/api/v1/auth/logout", { method: "POST" }).catch(() => undefined);
-    router.replace("/sign-in");
-    router.refresh();
+    // A full load drops every cached page and query of the signed-out user.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intended
+    window.location.assign(`/${locale}/sign-in`);
   };
   return (
     <Button variant="secondary" size="sm" onClick={logout}>

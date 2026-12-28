@@ -4,15 +4,14 @@ import { requireSession } from "@/shared/auth/guards";
 
 export const instant = false;
 
-export default async function StudentLayout({ children }: { children: React.ReactNode }) {
+// Onboarding is a focused flow: a session is required, app navigation is not shown.
+export default async function OnboardingLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
-  // Every account starts as a student, so this group asks for a session, not a
-  // role. Role-specific groups (mentor, reviewer, admin) ask for the role.
   await requireSession(locale);
   return (
     <>
       <SiteHeader locale={locale} />
-      <div id="main" className="flex-1">
+      <div id="main" tabIndex={-1} className="flex-1">
         {children}
       </div>
     </>
