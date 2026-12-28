@@ -11,6 +11,9 @@
 @keyframes nex-wipe-ltr { from { clip-path: inset(-30% 100% -30% -5%); } to { clip-path: inset(-30% -5% -30% -5%); } }
 @keyframes nex-wipe-rtl { from { clip-path: inset(-30% -5% -30% 100%); } to { clip-path: inset(-30% -5% -30% -5%); } }
 
+@keyframes nex-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes nex-coin { 60% { transform: rotateY(0deg); } 100% { transform: rotateY(360deg); } }
+
 @layer utilities {
   .nex-rise { animation: nex-rise var(--nex-dur-enter) var(--nex-ease-rise) backwards; animation-delay: calc(var(--nex-i, 0) * var(--nex-stagger)); }
   .nex-pop { animation: nex-pop 700ms var(--nex-ease-pop) backwards; }

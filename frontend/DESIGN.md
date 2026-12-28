@@ -312,7 +312,9 @@ Every component ships in 6 states (default, hover, active/pressed, focus-visible
 - Error: say what happened and the fix. No blame, no jargon, no error codes in the main line.
 
 ### Navigation
-- Top bar: logo at inline-start, primary links, language switch, theme switch, account at inline-end. Mobile: bottom tab bar with 4 items (Home, Missions, Proof, Mentors), labels always visible.
+- **Desktop (768px and up): sidebar** at the inline-start edge, 236px, grouped by the loop (Potential, Practice, Proof), current page filled sun and marked `aria-current="page"`. Component: `SideNav`.
+- **Phone: bottom tab bar** with 4 items (Home, Missions, Proof, Mentors), labels always visible. Component: `TabBar`.
+- **Signed-out pages** (landing, sign-in) keep a top bar: logo at inline-start, language and theme switches at inline-end.
 - Language switch shows the **target language in its own script**: "العربية" when in English, "English" when in Arabic. It is the one place a label is not translated.
 - Breadcrumb separators and back chevrons mirror. The current location is marked with `aria-current="page"`.
 - Tabs: the indicator slides from the inline-start; the order of tabs follows the writing direction.
@@ -480,6 +482,7 @@ Tailwind equivalents: `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-
 
 ## 11. Iconography
 
+- Registry: `src/shared/ui/icon.tsx`. Handwritten links use the wavy `handArrow`.
 - Style: 2.5px rounded stroke, rounded caps and joins, slightly irregular corners to match the hand-drawn feel. 24px grid; 20 and 32px variants.
 - Stroke uses `currentColor`. No filled icons except stars (confidence) and the check inside the coin.
 - No emoji as UI icons, status markers, or decoration.
@@ -488,100 +491,22 @@ Tailwind equivalents: `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-
 
 ---
 
-## 12. Implementation (Next.js 14 App Router, TypeScript, Tailwind, next-intl)
+## 12. Implementation (Next.js 16 App Router, TypeScript, Tailwind 4, next-intl 4)
 
-### Root layout
-
-```tsx
-// app/[locale]/layout.tsx
-import { notFound } from 'next/navigation';
-import { Bricolage_Grotesque, Caveat, Lalezar, Cairo, Aref_Ruqaa } from 'next/font/google';
-
-const bricolage = Bricolage_Grotesque({ subsets: ['latin'], weight: ['500','700','800'], variable: '--font-bricolage', display: 'swap' });
-const cairo     = Cairo({ subsets: ['arabic','latin'], weight: ['500','700'], variable: '--font-cairo', display: 'swap' });
-const lalezar   = Lalezar({ subsets: ['arabic','latin'], weight: '400', variable: '--font-lalezar', display: 'swap' });
-const caveat    = Caveat({ subsets: ['latin'], weight: ['700'], variable: '--font-caveat', display: 'swap' });
-const ruqaa     = Aref_Ruqaa({ subsets: ['arabic','latin'], weight: ['700'], variable: '--font-ruqaa', display: 'swap' });
-
-const LOCALES = ['ar', 'en'] as const;
-
-export default function RootLayout({ children, params: { locale } }) {
-  if (!LOCALES.includes(locale)) notFound();
-  const dir = locale === 'ar' ? 'rtl' : 'ltr';
-  return (
-    <html lang={locale} dir={dir}
-      className={`${bricolage.variable} ${cairo.variable} ${lalezar.variable} ${caveat.variable} ${ruqaa.variable}`}
-      suppressHydrationWarning>
-      <body>{children}</body>
-    </html>
-  );
-}
-```
-
-Map the `next/font` variables onto the token font stacks in `tokens.css` (`--nex-font-sans: var(--font-bricolage), var(--font-cairo), ...`) during integration. Preload only the weights actually used. `display: swap` plus a size-adjusted fallback to avoid layout shift.
-
-### Tailwind (v3.4) preset
-
-```js
-// tailwind.preset.js — maps tokens to utilities. Colors are semantic only.
-module.exports = {
-  darkMode: ['class', '[data-theme="dark"]'],
-  theme: {
-    extend: {
-      colors: {
-        bg: 'var(--nex-color-bg)',
-        surface: 'var(--nex-color-surface)',
-        sunken: 'var(--nex-color-surface-sunken)',
-        ink: 'var(--nex-color-surface-ink)',
-        sun: 'var(--nex-color-surface-sun)',
-        text: 'var(--nex-color-text)',
-        muted: 'var(--nex-color-text-muted)',
-        line: 'var(--nex-color-line)',
-        accent: 'var(--nex-color-accent)',
-        'accent-text': 'var(--nex-color-text-accent)',
-        success: 'var(--nex-color-success)',
-        danger: 'var(--nex-color-danger)',
-        focus: 'var(--nex-color-focus)',
-      },
-      fontFamily: { sans: 'var(--nex-font-sans)', hand: 'var(--nex-font-hand)', mono: 'var(--nex-font-mono)' },
-      spacing: { 1: 'var(--nex-space-1)', 2: 'var(--nex-space-2)', 3: 'var(--nex-space-3)', 4: 'var(--nex-space-4)',
-                 6: 'var(--nex-space-6)', 8: 'var(--nex-space-8)', 12: 'var(--nex-space-12)', 16: 'var(--nex-space-16)' },
-      borderRadius: { pill: 'var(--nex-radius-pill)', md: 'var(--nex-radius-md)', lg: 'var(--nex-radius-lg)' },
-      boxShadow: { pop: 'var(--nex-shadow-md)', blob: 'var(--nex-shadow-blob)' },
-      transitionTimingFunction: { pop: 'var(--nex-ease-pop)', rise: 'var(--nex-ease-rise)' },
-    },
-  },
-};
-```
-
-Disable Tailwind's default palette (`theme.colors` replaced) so unapproved colors cannot compile.
-
-### Component conventions
-
-- Components live in `components/ui/`. One folder per component: `Button/`, `Chip/`, `SkillCard/`, `MissionCard/`, `LoopStep/`, `ProofStack/`, `VerifiedCoin/`, `MentorRow/`, `Field/`, `Toast/`.
-- Props never accept `left` or `right`. Use `start` / `end`.
-- Each component has: unit tests, an a11y test (axe), a visual test in LTR-light, LTR-dark, RTL-light, RTL-dark.
-- Animation primitives live in `lib/motion/` (rise, wipe, pop, flip, tilt hook). A `useReducedMotion()` hook combines the media query and the app setting; every primitive reads it.
-- Mouse tilt hook: one `requestAnimationFrame`-throttled handler per element; reads `getBoundingClientRect` on enter, not on every move.
-- Keep 3D objects in client components (`'use client'`); everything else stays server-rendered.
-- Theme: `data-theme` on `<html>` set before paint (inline script), stored in a cookie (not only localStorage) so the server can render the right theme.
-
-### i18n (next-intl)
-
-- Messages in `messages/en.json` and `messages/ar.json`, ICU format, namespaced by feature.
-- CI fails when a key exists in one file and not the other, when an Arabic plural message lacks any of the six categories, or when a message contains hard-coded left/right words ("on the left").
-- Use `useFormatter()` for numbers, dates, lists, and relative time. Pass the numbering system according to the user's preference.
-- Rich text tags: `<b>`, `<bdi>`, `<link>`; never HTML strings.
-- Pseudo-locale (`en-XA`) for expansion tests, and an RTL pseudo-locale to test mirroring on English content.
+- **Root layout** `src/app/[locale]/layout.tsx` sets `lang` and `dir` on the server. Fonts are self-hosted (`src/shared/ui/fonts.ts`, `fonts.css`).
+- **Tokens** `src/shared/ui/tokens/tokens.css` is copied from the design system and never edited here; repo-only additions go in `extensions.css` until the design system has them.
+- **Tailwind** has no preset file: `src/app/globals.css` maps tokens with `@theme inline` and removes the default palette. Theme switching happens inside the tokens; never use `dark:` for colors.
+- **Components** live in `src/shared/ui`, exported from `@/shared/ui`, styled by `.nex-*` classes in `components.css` and `pieces.css`. They are presentational: labels come in as props. Every one appears on `/[locale]/design-system`.
+- **Theme** `data-theme` on `<html>`, set before paint by an inline script and stored in a cookie. In-app reduced motion is `data-motion="reduce"`.
+- **Messages** `messages/en.json` and `messages/ar.json`, ICU format, namespaced by feature.
 
 ### Linting and CI gates
 
-1. ESLint rule: ban physical-direction Tailwind classes and CSS properties (see 9.2).
-2. Stylelint: `liberty/use-logical-spec` or equivalent; ban raw hex/rgb outside `tokens.css` and chart/illustration folders.
-3. `eslint-plugin-jsx-a11y` and axe in component tests.
-4. Visual regression on the four matrices (LTR/RTL × light/dark) at 360px, 768px, 1280px.
-5. Bundle budget: fonts ≤ 5 files in the critical path; JS for the landing page ≤ 150KB gzipped.
-6. Lighthouse: Accessibility ≥ 95, Performance ≥ 90 on mobile for landing and dashboard.
+1. ESLint, in screens (`app`, `features`, `entities`): no raw `button`, `input`, `select`, `textarea` or `table`, no inline `style`, no arbitrary classes.
+2. ESLint, everywhere: no physical-direction or raw-color classes, no upward layer imports, no `next/link`.
+3. `scripts/check-design.mjs`: no raw colors or physical directions in CSS outside tokens.
+4. `scripts/check-messages.mjs`: ar and en keys and placeholders match.
+5. Not yet automated: axe checks, visual regression on LTR/RTL × light/dark at 360, 768 and 1280px, bundle budget, Lighthouse.
 
 ---
 
@@ -589,7 +514,7 @@ Disable Tailwind's default palette (`theme.colors` replaced) so unapproved color
 
 ### Definition of done for any UI change
 
-- [ ] Uses only `--nex-*` semantic tokens (or the Tailwind preset).
+- [ ] Uses only `--nex-*` semantic tokens (or the Tailwind classes mapped from them).
 - [ ] Verified in LTR/light, LTR/dark, RTL/light, RTL/dark.
 - [ ] No physical-direction CSS or Tailwind classes.
 - [ ] Directional icons mirror; logo, check, media controls, and LTR data islands do not.
@@ -649,5 +574,5 @@ Disable Tailwind's default palette (`theme.colors` replaced) so unapproved color
 
 ---
 
-*Change log: 1.0.0 — first release: Spark tokens, bilingual RTL system, component rules, implementation guide.*
+*Change log: 1.1.0 — navigation is a sidebar on desktop and tabs on phone; §12 rewritten to match the codebase. 1.0.0 — first release: Spark tokens, bilingual RTL system, component rules, implementation guide.*
 

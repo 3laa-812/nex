@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/shared/i18n/navigation";
 import { landingPath, localeLessPath, safeReturnTo } from "@/shared/auth/roles";
-import { Button, Input } from "@/shared/ui";
+import { Button, Input, PasswordInput } from "@/shared/ui";
 
 type Mode = "login" | "register" | "forgot" | "restore";
 
@@ -242,11 +242,11 @@ export function AuthForm({
           <p className="text-sm text-muted">{t("restoreHint")}</p>
         )}
         {mode !== "forgot" && (
-          <Input
+          <PasswordInput
             label={t("password")}
             name="password"
-            type="password"
-            ltrData
+            showLabel={t("showPassword")}
+            hideLabel={t("hidePassword")}
             autoComplete={mode === "login" || mode === "restore" ? "current-password" : "new-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}

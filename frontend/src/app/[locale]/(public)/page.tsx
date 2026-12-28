@@ -25,7 +25,7 @@ export default async function LandingPage({ params }: PageProps<"/[locale]">) {
             <Link href="/sign-in">{t("cta")}</Link>
           </Button>
           <Link href="/design-system" className="nex-link">
-            {t("explore")} <Icon name="arrow" />
+            {t("explore")} <Icon name="handArrow" />
           </Link>
         </div>
       </Rise>

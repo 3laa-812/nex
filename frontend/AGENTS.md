@@ -30,9 +30,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   never edit it here. Tailwind maps them in `src/app/globals.css` (default palette
   removed): `bg-surface`, `text-muted`, `border-line`, `shadow-md`, `rounded-pill`…
   Never raw hex, never `dark:` for colors (tokens switch themselves).
-- Build screens only from `@/shared/ui` (Button, Card, StatusChip, Heading, Input,
-  Textarea, Select, ChoiceGroup, Rise, Icon, Logo). Check `/[locale]/design-system`
-  before writing markup.
+- Build screens only from `@/shared/ui` (see `src/shared/ui/index.ts`). Check
+  `/[locale]/design-system` before writing markup.
 - Missing a component or variant? Add it to `shared/ui` with its gallery entry and
   test, then use it. Missing a value? Add it to the design system, re-copy
   `tokens.css`, then map it in `globals.css`.

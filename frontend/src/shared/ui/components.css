@@ -61,8 +61,9 @@
   /* ---------- Icon ---------- */
   .nex-icon {
     inline-size: 1em; block-size: 1em; flex: none;
-    stroke: currentColor; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+    stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
   }
+  .nex-icon[data-name="handArrow"] { inline-size: 1.400em; block-size: .630em; }
   [dir="rtl"] .nex-icon[data-mirror="true"] { scale: -1 1; }
 
   /* ---------- Chip / status ---------- */
@@ -171,7 +172,47 @@
     font-weight: var(--nex-weight-bold); font-size: var(--nex-text-sm); pointer-events: none;
   }
   .nex-pick input:checked + span { background: var(--nex-color-surface-ink); color: var(--nex-color-text-on-ink); }
-  .nex-pick input:focus-visible + span { outline: 3px solid var(--nex-color-focus); outline-offset: 2px; }
+  .nex-pick input:focus-visible + span { outline: 3px solid var(--nex-color-focus); outline-offset: 3px; }
+
+  .nex-choices > div[data-stack] { flex-direction: column; }
+  .nex-pick input:disabled, .nex-pick input:disabled + span { opacity: .45; cursor: not-allowed; }
+  .nex-pick input:disabled { opacity: 0; }
+
+  /* ---------- Checkbox, switch, radio card ---------- */
+  .nex-check { display: flex; align-items: center; gap: var(--nex-space-3); min-block-size: var(--nex-touch); cursor: pointer; }
+  .nex-check input, .nex-opt input { inline-size: 20px; block-size: 20px; flex: none; margin: 0; accent-color: var(--nex-color-accent-strong); }
+  .nex-check input.nex-switch {
+    appearance: none; inline-size: 46px; block-size: 26px; position: relative; cursor: pointer;
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-pill); background: var(--nex-color-surface);
+  }
+  .nex-switch::before {
+    content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; inline-size: 16px; block-size: 16px;
+    border-radius: 50%; background: var(--nex-color-line); transition: inset-inline-start var(--nex-dur-fast) var(--nex-ease-pop);
+  }
+  .nex-check input.nex-switch:checked { background: var(--nex-color-accent); }
+  .nex-switch:checked::before { inset-inline-start: 23px; }
+  .nex-opt {
+    display: flex; gap: var(--nex-space-3); align-items: flex-start; padding: 14px 16px; cursor: pointer;
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-md); background: var(--nex-color-surface);
+  }
+  .nex-opt input { margin-block-start: 2px; }
+  .nex-opt span { display: flex; flex-direction: column; gap: 2px; }
+  .nex-opt small { font-size: var(--nex-text-xs); color: var(--nex-color-text-muted); }
+  .nex-opt:has(input:checked) { box-shadow: var(--nex-shadow-sm); }
+
+  /* ---------- Input with a trailing action ---------- */
+  .nex-affix { position: relative; }
+  .nex-affix .nex-input { padding-inline-end: 52px; }
+  .nex-affix .nex-icon-btn { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; border: 0; }
+  /* An LTR field inside an RTL page: keep its text clear of the action. */
+  [dir="rtl"] .nex-affix[data-ltr] .nex-input { padding-inline: 52px 14px; }
+
+  /* ---------- Icon button ---------- */
+  .nex-icon-btn {
+    display: inline-grid; place-items: center; inline-size: var(--nex-touch); block-size: var(--nex-touch); flex: none; padding: 0;
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-pill);
+    background: transparent; color: var(--nex-color-text); font-size: 20px; cursor: pointer;
+  }
 
   /* ---------- Segmented control (language / theme switches) ---------- */
   .nex-seg {

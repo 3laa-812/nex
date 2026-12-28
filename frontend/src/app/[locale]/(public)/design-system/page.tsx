@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/shared/i18n/navigation";
+import { Gallery } from "./gallery";
 import {
   Button,
   Card,
@@ -71,7 +72,7 @@ export default async function DesignSystemPage({ params }: PageProps<"/[locale]/
           <Button disabled>{t("disabled")}</Button>
           <Button variant="text">{t("textButton")}</Button>
           <Link href="/design-system" className="nex-link">
-            {t("link")} <Icon name="arrow" />
+            {t("link")} <Icon name="handArrow" />
           </Link>
         </div>
       </section>
@@ -148,6 +149,8 @@ export default async function DesignSystemPage({ params }: PageProps<"/[locale]/
           options={TONES.map(([value, label]) => ({ value, label: t(label) }))}
         />
       </section>
+
+      <Gallery />
     </div>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 import { Icon } from "./icon";
+import { IconButton } from "./icon-button";
 
 type FieldProps = {
   label: string;
@@ -64,13 +65,48 @@ type InputProps = Omit<ComponentProps<"input">, "dir"> &
      * the inline-start edge. Everything else uses dir="auto" (DESIGN.md §8).
      */
     ltrData?: boolean;
+    /** An action at the inline-end edge, such as clear or show password. */
+    trailing?: ReactNode;
   };
 
-export function Input({ label, help, error, ltrData, id, className, ...props }: InputProps) {
+export function Input({ label, help, error, ltrData, trailing, id, className, ...props }: InputProps) {
   return (
     <Field label={label} help={help} error={error} id={id} className={className}>
-      {(control) => <input dir={ltrData ? "ltr" : "auto"} {...control} {...props} />}
+      {(control) => {
+        const input = <input dir={ltrData ? "ltr" : "auto"} {...control} {...props} />;
+        if (!trailing) return input;
+        return (
+          <div className="nex-affix" data-ltr={ltrData || undefined}>
+            {input}
+            {trailing}
+          </div>
+        );
+      }}
     </Field>
+  );
+}
+
+type PasswordProps = Omit<InputProps, "type" | "trailing" | "ltrData"> & {
+  showLabel: string;
+  hideLabel: string;
+};
+
+export function PasswordInput({ showLabel, hideLabel, ...props }: PasswordProps) {
+  const [shown, setShown] = useState(false);
+  return (
+    <Input
+      {...props}
+      ltrData
+      type={shown ? "text" : "password"}
+      trailing={
+        <IconButton
+          icon={shown ? "eyeOff" : "eye"}
+          label={shown ? hideLabel : showLabel}
+          aria-pressed={shown}
+          onClick={() => setShown(!shown)}
+        />
+      }
+    />
   );
 }
 
