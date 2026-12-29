@@ -1,52 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  AT,
+  RT,
+  accessCookieOptions,
+  cookieOptions,
+  refreshSession,
+  type TokenPair,
+} from "@/shared/auth/session";
 import { env } from "@/shared/config/env";
 
 // BFF pass-through: /api/v1/... -> NEX_API_URL/v1/...
 // Token pair stays in HttpOnly cookies. The browser only sees the user object.
 const FORWARD = ["content-type", "idempotency-key", "if-match", "accept-language"];
-const AT = "nex_at";
-const RT = "nex_rt";
-const secure = process.env.NODE_ENV === "production";
-
-type TokenPair = { accessToken: string; refreshToken: string; user: unknown };
-
-const cookieOptions = {
-  httpOnly: true,
-  sameSite: "lax" as const,
-  secure,
-  path: "/",
-  maxAge: 60 * 60 * 24 * 30,
-};
-
-const inflight = new Map<string, Promise<TokenPair | null>>();
 
 function backendURL(pathWithQuery: string) {
   return new URL(pathWithQuery, env.NEX_API_URL);
 }
 
-async function refreshSession(refreshToken: string): Promise<TokenPair | null> {
-  const existing = inflight.get(refreshToken);
-  if (existing) return existing;
-  const work = (async () => {
-    try {
-      const res = await fetch(backendURL("/v1/auth/refresh"), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ refreshToken }),
-        cache: "no-store",
-      });
-      if (!res.ok) return null;
-      return (await res.json()) as TokenPair;
-    } catch {
-      return null;
-    }
-  })().finally(() => inflight.delete(refreshToken));
-  inflight.set(refreshToken, work);
-  return work;
-}
-
 function setAuthCookies(res: NextResponse, pair: TokenPair) {
-  res.cookies.set(AT, pair.accessToken, { ...cookieOptions, maxAge: 15 * 60 });
+  res.cookies.set(AT, pair.accessToken, accessCookieOptions);
   res.cookies.set(RT, pair.refreshToken, cookieOptions);
 }
 
