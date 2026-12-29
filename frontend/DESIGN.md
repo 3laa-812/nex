@@ -313,7 +313,7 @@ Every component ships in 6 states (default, hover, active/pressed, focus-visible
 
 ### Navigation
 - **Desktop (768px and up): sidebar** at the inline-start edge, 236px, grouped by the loop (Potential, Practice, Proof), current page filled sun and marked `aria-current="page"`. Component: `SideNav`.
-- **Phone: bottom tab bar** with 4 items (Home, Missions, Proof, Mentors), labels always visible. Component: `TabBar`. A destination appears only once its page exists, so until then the bar shows fewer than four.
+- **Phone: bottom tab bar** with 4 items (Home, Missions, Proof, Mentors), labels always visible. Component: `TabBar`. It is a floating dock (line border, pink offset shadow): a sun blob slides to the current item and squashes as it lands, and the icon hops once. No ambient loop; all of it stops under reduced motion. A destination appears only once its page exists, so until then the bar shows fewer than four.
 - **Signed-in shell**: `features/app-shell` wraps every signed-in page except onboarding. Add destinations in `destinations.ts`. The account menu (language, theme, sign out) opens from the avatar: top bar on phones, foot of the sidebar on desktop.
 - **Signed-out pages** (landing, sign-in) keep a top bar: logo at inline-start, language and theme switches at inline-end.
 - Language switch shows the **target language in its own script**: "العربية" when in English, "English" when in Arabic. It is the one place a label is not translated.

@@ -5,7 +5,7 @@
     min-block-size: 100dvh;
   }
   /* Keeps focused and anchored content clear of the sticky bars. */
-  html:has(.nex-shell) { scroll-padding-block: 80px; }
+  html:has(.nex-shell) { scroll-padding-block: 80px 104px; }
 
   .nex-shell-top {
     position: sticky; inset-block-start: 0; z-index: var(--nex-z-sticky);
@@ -16,7 +16,12 @@
   .nex-shell-side { display: none; }
   .nex-shell-main { display: flex; flex-direction: column; min-inline-size: 0; }
   .nex-shell-main:focus { outline: none; }
-  .nex-shell-tabs { position: sticky; inset-block-end: 0; z-index: var(--nex-z-sticky); }
+  /* The dock floats: content scrolls past the gap around it. */
+  .nex-shell-tabs {
+    position: sticky; inset-block-end: 0; z-index: var(--nex-z-sticky); pointer-events: none;
+    padding: var(--nex-space-2) var(--nex-space-3) calc(var(--nex-space-3) + env(safe-area-inset-bottom));
+  }
+  .nex-shell-tabs > * { pointer-events: auto; animation: nex-rise var(--nex-dur-enter) var(--nex-ease-rise) backwards; }
 
   @media (min-width: 768px) {
     .nex-shell { grid-template-columns: 236px minmax(0, 1fr); grid-template-rows: auto; }

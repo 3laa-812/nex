@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Link } from "@/shared/i18n/navigation";
 import { Icon, type IconName } from "./icon";
 
@@ -35,7 +36,10 @@ export function SideNav({ label, current, groups }: SideProps) {
   );
 }
 
-/** Phone navigation: at most four destinations, labels always visible. */
+/**
+ * Phone navigation: a floating dock of at most four destinations, labels always
+ * visible. A sun blob slides to the current one (DESIGN.md §8).
+ */
 export function TabBar({
   label,
   current,
@@ -45,8 +49,19 @@ export function TabBar({
   current: string;
   items: readonly NavItem[];
 }) {
+  const active = items.findIndex((item) => item.href === current);
   return (
-    <nav className="nex-tabbar" aria-label={label}>
+    <nav
+      className="nex-tabbar"
+      aria-label={label}
+      style={{ "--nex-tabs": items.length, "--nex-tab": active } as CSSProperties}
+    >
+      {active >= 0 && (
+        <span className="nex-tabbar-thumb" aria-hidden="true">
+          {/* Keyed so the squash replays on every move; the parent slides. */}
+          <span key={active} />
+        </span>
+      )}
       {items.map((item) => (
         <Link
           key={item.href}
@@ -54,7 +69,7 @@ export function TabBar({
           aria-current={item.href === current ? "page" : undefined}
         >
           {item.icon && <Icon name={item.icon} />}
-          {item.label}
+          <span>{item.label}</span>
         </Link>
       ))}
     </nav>
