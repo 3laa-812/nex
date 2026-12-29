@@ -1,3 +1,4 @@
+export { AccountPanel, AccountTrigger } from "./account-menu";
 export { Avatar } from "./avatar";
 export { Banner, type Tone } from "./banner";
 export { Button } from "./button";

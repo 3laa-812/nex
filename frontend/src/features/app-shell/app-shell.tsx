@@ -1,0 +1,74 @@
+import type { ReactNode } from "react";
+import { getTranslations } from "next-intl/server";
+import { LogoutButton } from "@/features/auth/logout-button";
+import type { Me } from "@/shared/auth/server";
+import { LocaleSwitch } from "@/shared/i18n/locale-switch";
+import { Link } from "@/shared/i18n/navigation";
+import { AccountPanel, AccountTrigger, Logo } from "@/shared/ui";
+import { ThemeSwitch } from "@/shared/ui/theme";
+import { AppSideNav, AppTabBar, type AppNavItem } from "./app-nav";
+import { destinationsFor, type Destination } from "./destinations";
+
+/** Sidebar from 768px up, top bar and bottom tabs below it (DESIGN.md §8). */
+export async function AppShell({
+  locale,
+  me,
+  children,
+}: {
+  locale: string;
+  me: Me;
+  children: ReactNode;
+}) {
+  const t = await getTranslations({ locale, namespace: "shell" });
+  const { main, areas, account } = destinationsFor(me.roles);
+  const toItem = ({ key, ...destination }: Destination): AppNavItem => ({
+    ...destination,
+    label: t(key),
+  });
+  const name = me.displayName.trim() || me.email;
+  // Unique per language: after a switch Next keeps the previous tree hidden in
+  // the DOM, and popoverTarget would otherwise open that hidden copy.
+  const panelId = `account-panel-${locale}`;
+
+  const logo = (
+    <Link href="/home" aria-label={t("homeLink")} className="no-underline">
+      <Logo />
+    </Link>
+  );
+
+  return (
+    <div className="nex-shell">
+      <header className="nex-shell-top">
+        {logo}
+        <AccountTrigger panelId={panelId} label={t("account")} name={name} compact />
+      </header>
+
+      <div className="nex-shell-side">
+        {logo}
+        <AppSideNav
+          label={t("navLabel")}
+          groups={[
+            { items: main.map(toItem) },
+            ...(areas.length ? [{ title: t("areas"), items: areas.map(toItem) }] : []),
+            { end: true, items: account.map(toItem) },
+          ]}
+        />
+        <AccountTrigger panelId={panelId} label={t("account")} name={name} />
+      </div>
+
+      <div id="main" tabIndex={-1} className="nex-shell-main">
+        {children}
+      </div>
+
+      <div className="nex-shell-tabs">
+        <AppTabBar label={t("navLabel")} items={[...main, ...areas, ...account].map(toItem)} />
+      </div>
+
+      <AccountPanel id={panelId} label={t("account")} name={name} email={me.email}>
+        <LocaleSwitch />
+        <ThemeSwitch />
+        <LogoutButton />
+      </AccountPanel>
+    </div>
+  );
+}

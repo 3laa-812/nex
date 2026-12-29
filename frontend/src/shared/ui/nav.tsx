@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Link } from "@/shared/i18n/navigation";
 import { Icon, type IconName } from "./icon";
 
@@ -8,7 +9,8 @@ type SideProps = {
   /** The page being shown; marked with aria-current. */
   current: string;
   /** A group without a title sits at the top, ungrouped. */
-  groups: readonly { title?: string; items: readonly NavItem[] }[];
+  /** `end` pushes a group to the bottom of a full-height sidebar. */
+  groups: readonly { title?: string; end?: boolean; items: readonly NavItem[] }[];
 };
 
 /** Desktop navigation at the inline-start edge. Hidden on phones; use TabBar there. */
@@ -16,7 +18,7 @@ export function SideNav({ label, current, groups }: SideProps) {
   return (
     <nav className="nex-sidenav" aria-label={label}>
       {groups.map((group, i) => (
-        <div key={group.title ?? i}>
+        <div key={group.title ?? i} data-end={group.end || undefined}>
           {group.title && <p className="nex-hand">{group.title}</p>}
           {group.items.map((item) => (
             <Link
@@ -34,7 +36,10 @@ export function SideNav({ label, current, groups }: SideProps) {
   );
 }
 
-/** Phone navigation: four destinations, labels always visible. */
+/**
+ * Phone navigation: a floating dock of at most four destinations, labels always
+ * visible. A sun blob slides to the current one (DESIGN.md §8).
+ */
 export function TabBar({
   label,
   current,
@@ -42,10 +47,21 @@ export function TabBar({
 }: {
   label: string;
   current: string;
-  items: readonly [NavItem, NavItem, NavItem, NavItem];
+  items: readonly NavItem[];
 }) {
+  const active = items.findIndex((item) => item.href === current);
   return (
-    <nav className="nex-tabbar" aria-label={label}>
+    <nav
+      className="nex-tabbar"
+      aria-label={label}
+      style={{ "--nex-tabs": items.length, "--nex-tab": active } as CSSProperties}
+    >
+      {active >= 0 && (
+        <span className="nex-tabbar-thumb" aria-hidden="true">
+          {/* Keyed so the squash replays on every move; the parent slides. */}
+          <span key={active} />
+        </span>
+      )}
       {items.map((item) => (
         <Link
           key={item.href}
@@ -53,7 +69,7 @@ export function TabBar({
           aria-current={item.href === current ? "page" : undefined}
         >
           {item.icon && <Icon name={item.icon} />}
-          {item.label}
+          <span>{item.label}</span>
         </Link>
       ))}
     </nav>

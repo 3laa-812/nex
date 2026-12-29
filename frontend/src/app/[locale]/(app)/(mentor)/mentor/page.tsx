@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import type { components } from "@/shared/api/schema";
-import { getMe, getWithSession } from "@/shared/auth/server";
+import { requireSession } from "@/shared/auth/guards";
+import { getWithSession } from "@/shared/auth/server";
 import { formatDateTime } from "@/shared/lib/timezone";
 import { Button, Card, Heading } from "@/shared/ui";
 
@@ -12,8 +13,7 @@ export default async function MentorPage() {
   const locale = await getLocale();
   const t = await getTranslations({ locale, namespace: "mentor" });
   const states = await getTranslations({ locale, namespace: "bookingState" });
-  const me = await getMe();
-  if (!me) return null;
+  const me = await requireSession(locale);
   const bookings = await getWithSession<BookingList>("/v1/bookings");
   const items = bookings?.items ?? [];
   return (

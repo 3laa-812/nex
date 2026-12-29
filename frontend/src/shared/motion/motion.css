@@ -11,6 +11,13 @@
 @keyframes nex-wipe-ltr { from { clip-path: inset(-30% 100% -30% -5%); } to { clip-path: inset(-30% -5% -30% -5%); } }
 @keyframes nex-wipe-rtl { from { clip-path: inset(-30% -5% -30% 100%); } to { clip-path: inset(-30% -5% -30% -5%); } }
 
+/* Tab dock: the blob squashes as it lands, the icon hops up a step. */
+@keyframes nex-squash { 0% { scale: .7 .9; } 55% { scale: 1.16 .9; } 100% { scale: 1; } }
+@keyframes nex-hop {
+  40% { translate: 0 -7px; scale: .92 1.12; rotate: calc(-10deg * var(--nex-dir)); }
+  72% { translate: 0 1px; scale: 1.14 .9; }
+}
+
 @keyframes nex-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes nex-coin { 60% { transform: rotateY(0deg); } 100% { transform: rotateY(360deg); } }
 

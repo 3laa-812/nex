@@ -90,9 +90,36 @@
     display: flex; align-items: center; gap: 8px; min-block-size: var(--nex-touch); padding-inline: 12px;
     border-radius: var(--nex-radius-pill); color: inherit; text-decoration: none; font-size: var(--nex-text-sm); font-weight: var(--nex-weight-bold);
   }
-  .nex-sidenav a[aria-current="page"], .nex-tabbar a[aria-current="page"] { background: var(--nex-color-surface-sun); color: var(--nex-color-text-on-sun); }
-  .nex-tabbar { display: grid; grid-template-columns: repeat(4, 1fr); border-block-start: var(--nex-border) solid var(--nex-color-line); background: var(--nex-color-surface); }
-  .nex-tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-block-size: 62px; color: inherit; text-decoration: none; font-size: var(--nex-text-xs); font-weight: var(--nex-weight-bold); }
+  .nex-sidenav a[aria-current="page"] { background: var(--nex-color-surface-sun); color: var(--nex-color-text-on-sun); }
+
+  /* Phone dock: sticker card, sliding sun blob, icon that hops up a step. */
+  .nex-tabbar {
+    --nex-tab-pad: 6px;
+    position: relative; isolation: isolate; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    padding: var(--nex-tab-pad); border: var(--nex-border) solid var(--nex-color-line); border-radius: var(--nex-radius-xl);
+    background: var(--nex-color-surface); box-shadow: var(--nex-shadow-md);
+  }
+  .nex-tabbar-thumb {
+    position: absolute; z-index: -1; inset-block: var(--nex-tab-pad); inset-inline-start: var(--nex-tab-pad);
+    inline-size: calc((100% - 2 * var(--nex-tab-pad)) / var(--nex-tabs));
+    translate: calc(var(--nex-tab) * 100% * var(--nex-dir)) 0;
+    transition: translate var(--nex-dur-slow) var(--nex-ease-pop);
+  }
+  .nex-tabbar-thumb > span {
+    display: block; block-size: 100%; background: var(--nex-color-surface-sun);
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-blob-1);
+    animation: nex-squash var(--nex-dur-slow) var(--nex-ease-standard);
+  }
+  .nex-tabbar a {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-inline-size: 0;
+    min-block-size: 58px; border-radius: var(--nex-radius-pill); color: var(--nex-color-text-muted); text-decoration: none;
+    font-size: var(--nex-text-xs); font-weight: var(--nex-weight-bold); -webkit-tap-highlight-color: transparent;
+    transition: color var(--nex-dur-base) var(--nex-ease-standard), scale var(--nex-dur-fast) var(--nex-ease-standard);
+  }
+  .nex-tabbar a .nex-icon { inline-size: 22px; block-size: 22px; }
+  .nex-tabbar a:active { scale: .9; }
+  .nex-tabbar a[aria-current="page"] { color: var(--nex-color-text-on-sun); }
+  .nex-tabbar a[aria-current="page"] .nex-icon { animation: nex-hop var(--nex-dur-slow) var(--nex-ease-pop); }
   @media (min-width: 768px) { .nex-tabbar { display: none; } }
 
   /* ---------- Staircase ---------- */
