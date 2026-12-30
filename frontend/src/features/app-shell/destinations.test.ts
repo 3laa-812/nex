@@ -16,6 +16,8 @@ describe("destinationsFor", () => {
       "learn",
       "simulations",
       "careerFit",
+      "evidence",
+      "mentors",
       "settings",
     ]);
   });
@@ -26,6 +28,8 @@ describe("destinationsFor", () => {
       "learn",
       "simulations",
       "careerFit",
+      "evidence",
+      "mentors",
       "mentoring",
       "settings",
     ]);
@@ -36,6 +40,8 @@ describe("destinationsFor", () => {
       "learn",
       "simulations",
       "careerFit",
+      "evidence",
+      "mentors",
       "reviewer",
       "mentoring",
       "admin",
@@ -49,6 +55,8 @@ describe("destinationsFor", () => {
       "learn",
       "simulations",
       "careerFit",
+      "evidence",
+      "mentors",
       "reviewer",
       "settings",
     ]);
@@ -64,6 +72,8 @@ describe("destinationsFor", () => {
       "learn",
       "simulations",
       "careerFit",
+      "evidence",
+      "mentors",
       "reviewer",
       "settings",
     ]);
@@ -95,6 +105,7 @@ describe("currentHref", () => {
     expect(currentHref("/learn/abc/topics/def", items)).toBe("/learn");
     expect(currentHref("/simulations/runs/abc/result", items)).toBe("/simulations");
     expect(currentHref("/career-fit", items)).toBe("/career-fit");
+    expect(currentHref("/evidence", items)).toBe("/evidence");
     expect(currentHref("/missions/abc", items)).toBe("/missions");
     expect(currentHref("/reviewer/assignments/abc", destinationsFor(["reviewer"]).areas)).toBe(
       "/reviewer/queue",

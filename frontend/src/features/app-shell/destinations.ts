@@ -9,6 +9,8 @@ export type DestinationKey =
   | "learn"
   | "simulations"
   | "careerFit"
+  | "evidence"
+  | "mentors"
   | "reviewer"
   | "mentoring"
   | "admin"
@@ -48,6 +50,18 @@ const REVIEWER: Destination = {
   match: "/reviewer",
   icon: "eye",
 };
+const EVIDENCE: Destination = {
+  key: "evidence",
+  href: "/evidence",
+  match: "/evidence",
+  icon: "check",
+};
+const MENTORS: Destination = {
+  key: "mentors",
+  href: "/mentors",
+  match: "/mentors",
+  icon: "user",
+};
 const MENTORING: Destination = { key: "mentoring", href: "/mentor", match: "/mentor", icon: "calendar" };
 const ADMIN: Destination = { key: "admin", href: "/admin", match: "/admin", icon: "lock" };
 // Points at the first tab directly; /settings itself only redirects.
@@ -59,7 +73,7 @@ const SETTINGS: Destination = {
 };
 
 /** What every signed-in student may see. */
-const PRACTICE: Destination[] = [MISSIONS, LEARN, SIMULATIONS, CAREER_FIT];
+const PRACTICE: Destination[] = [MISSIONS, LEARN, SIMULATIONS, CAREER_FIT, EVIDENCE, MENTORS];
 
 /** What the roles from /v1/me may see. Uses the same lists as the route guards. */
 export function destinationsFor(roles: readonly string[]) {
