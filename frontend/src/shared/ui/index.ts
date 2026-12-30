@@ -18,6 +18,7 @@ export { MentorRow } from "./mentor-row";
 export { MissionCard } from "./mission-card";
 export { SideNav, TabBar, type NavItem } from "./nav";
 export { Note } from "./note";
+export { Progress } from "./progress";
 export { ProofStack } from "./proof-stack";
 export { RadioCards } from "./radio-cards";
 export { Rise } from "./rise";

@@ -11,10 +11,59 @@
 import { createServer } from "node:http";
 
 const port = Number(process.argv[2] ?? 8080);
+// EMPTY=1 answers every collection with nothing, which is what the deployed API
+// does today: the empty states are part of the contract, not an edge case.
+const EMPTY = process.env.EMPTY === "1";
 const iso = (ms) => new Date(Date.now() + ms).toISOString();
 const LIVE = ["at-2", "at-3"];
 const TRACK_IDS = ["00000000-0000-7000-8000-0000000000c1", "00000000-0000-7000-8000-0000000000c2"];
 const ROLE_IDS = ["00000000-0000-7000-8000-0000000000d1", "00000000-0000-7000-8000-0000000000d2"];
+const ROADMAP_ID = "00000000-0000-7000-8000-0000000000e1";
+const TOPIC_IDS = ["00000000-0000-7000-8000-0000000000f1", "00000000-0000-7000-8000-0000000000f2"];
+const text = (ar, en) => ({ ar, en });
+const roadmap = {
+  id: ROADMAP_ID,
+  trackId: TRACK_IDS[0],
+  slug: "frontend-basics",
+  title: text("أساسيات الواجهات", "Frontend basics"),
+  summary: text("من الصفر إلى أول واجهة حقيقية.", "From zero to a first real interface."),
+  version: 3,
+  publishedAt: iso(-86400000),
+  stages: [
+    {
+      id: "00000000-0000-7000-8000-0000000000a1",
+      position: 1,
+      title: text("الأساسيات", "Foundations"),
+      topics: [
+        {
+          id: TOPIC_IDS[0],
+          position: 1,
+          title: text("بنية الصفحة", "Page structure"),
+          description: text("اعرف إزاي الصفحة بتتبني.", "Understand how a page is built."),
+          outcome: text("صفحة HTML صحيحة.", "A valid HTML page."),
+          estMinutes: 45,
+          skillIds: [],
+          resources: [
+            { title: text("دليل MDN", "MDN guide"), url: "https://developer.mozilla.org/" },
+          ],
+        },
+        {
+          id: TOPIC_IDS[1],
+          position: 2,
+          title: text("التنسيق", "Styling"),
+          description: text("ابدأ بالتنسيق.", "Start styling."),
+          outcome: text("صفحة منسّقة.", "A styled page."),
+          skillIds: [],
+          resources: [],
+        },
+      ],
+    },
+  ],
+};
+// Progress is stateful for the same reason the profile is.
+let topicState = [
+  { topicId: TOPIC_IDS[0], status: "doing", version: 2, updatedAt: iso(-3600000) },
+];
 
 // The profile is stateful on purpose: a PUT has to be visible to the next GET,
 // otherwise "the answer was saved" cannot be checked.
@@ -111,8 +160,112 @@ const server = createServer(async (req, res) => {
     return res.end(JSON.stringify(profileState));
   }
 
+  if (req.method === "GET" && url.pathname === "/v1/me/roadmaps") {
+    if (!LIVE.includes(bearer)) return json(res, 401, { code: "unauthenticated" });
+    if (EMPTY) return json(res, 200, { items: [] });
+    return json(res, 200, {
+      items: [
+        {
+          id: "00000000-0000-7000-8000-0000000000b1",
+          roadmapId: ROADMAP_ID,
+          roadmapVersion: roadmap.version,
+          status: "active",
+          createdAt: iso(-86400000),
+        },
+      ],
+    });
+  }
+
+  if (req.method === "POST" && url.pathname === "/v1/me/roadmaps") {
+    if (!LIVE.includes(bearer)) return json(res, 401, { code: "unauthenticated" });
+    return json(res, 201, {
+      id: "00000000-0000-7000-8000-0000000000b1",
+      roadmapId: body.roadmapId,
+      roadmapVersion: roadmap.version,
+      status: "active",
+      createdAt: iso(0),
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === `/v1/me/roadmaps/${ROADMAP_ID}`) {
+    if (!LIVE.includes(bearer)) return json(res, 401, { code: "unauthenticated" });
+    return json(res, 200, {
+      id: "00000000-0000-7000-8000-0000000000b1",
+      roadmapId: ROADMAP_ID,
+      roadmapVersion: roadmap.version,
+      status: "active",
+      createdAt: iso(-86400000),
+      topics: topicState,
+    });
+  }
+
+  if (req.method === "PUT" && url.pathname.startsWith(`/v1/me/roadmaps/${ROADMAP_ID}/topics/`)) {
+    if (!LIVE.includes(bearer)) return json(res, 401, { code: "unauthenticated" });
+    const topicId = url.pathname.split("/").pop();
+    const current = topicState.find((t) => t.topicId === topicId);
+    const version = Number((req.headers["if-match"] ?? "").replace(/[^0-9]/g, "")) || 0;
+    if (current && version !== current.version) return json(res, 412, { code: "version_conflict" });
+    const next = {
+      topicId,
+      status: body.status ?? current?.status ?? "todo",
+      note: body.note ?? current?.note,
+      version: (current?.version ?? 0) + 1,
+      updatedAt: iso(0),
+    };
+    topicState = [...topicState.filter((t) => t.topicId !== topicId), next];
+    return json(res, 200, next);
+  }
+
+  if (req.method === "POST" && /^\/v1\/me\/topics\/[^/]+\/notes$/.test(url.pathname)) {
+    if (!LIVE.includes(bearer)) return json(res, 401, { code: "unauthenticated" });
+    return json(res, 201, {
+      id: "00000000-0000-7000-8000-0000000000c9",
+      topicId: url.pathname.split("/")[4],
+      clientId: body.clientId,
+      body: body.body,
+      createdAt: iso(0),
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === "/v1/me/streak") {
+    if (!LIVE.includes(bearer)) return json(res, 401, { code: "unauthenticated" });
+    if (EMPTY) return json(res, 200, { currentStreak: 0, longestStreak: 0, freezesLeft: 0 });
+    return json(res, 200, { currentStreak: 4, longestStreak: 9, freezesLeft: 1 });
+  }
+
+  if (req.method === "GET" && url.pathname === "/v1/roadmaps") {
+    if (EMPTY) return json(res, 200, { items: [], nextCursor: null });
+    return json(res, 200, {
+      items: [
+        {
+          id: ROADMAP_ID,
+          trackId: TRACK_IDS[0],
+          slug: roadmap.slug,
+          title: roadmap.title,
+          summary: roadmap.summary,
+          version: roadmap.version,
+          updatedAt: iso(-86400000),
+        },
+      ],
+      nextCursor: null,
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === `/v1/roadmaps/${ROADMAP_ID}`) {
+    res.writeHead(200, { "content-type": "application/json", etag: `W/"${roadmap.version}"` });
+    return res.end(JSON.stringify(roadmap));
+  }
+
   if (req.method === "GET" && url.pathname === "/v1/me/dashboard") {
     if (!LIVE.includes(bearer)) return json(res, 401, { code: "unauthenticated" });
+    if (EMPTY)
+      return json(res, 200, {
+        activity: { currentStreak: 0, longestStreak: 0, freezesLeft: 0, days: [] },
+        skills: { items: [] },
+        recommendations: { items: [] },
+        upcomingMentoring: [],
+        openActionItems: [],
+      });
     return json(res, 200, {
       activity: { currentStreak: 0, longestStreak: 0, weekDays: [] },
       upcomingMentoring: [],

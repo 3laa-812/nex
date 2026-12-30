@@ -7,7 +7,7 @@ import { Link } from "@/shared/i18n/navigation";
 import { AccountPanel, AccountTrigger, Logo } from "@/shared/ui";
 import { ThemeSwitch } from "@/shared/ui/theme";
 import { AppSideNav, AppTabBar, type AppNavItem } from "./app-nav";
-import { destinationsFor, type Destination } from "./destinations";
+import { destinationsFor, dockDestinations, type Destination } from "./destinations";
 
 /** Sidebar from 768px up, top bar and bottom tabs below it (DESIGN.md §8). */
 export async function AppShell({
@@ -20,7 +20,8 @@ export async function AppShell({
   children: ReactNode;
 }) {
   const t = await getTranslations({ locale, namespace: "shell" });
-  const { main, areas, account } = destinationsFor(me.roles);
+  const groups = destinationsFor(me.roles);
+  const { main, practice, areas, account } = groups;
   const toItem = ({ key, ...destination }: Destination): AppNavItem => ({
     ...destination,
     label: t(key),
@@ -49,6 +50,7 @@ export async function AppShell({
           label={t("navLabel")}
           groups={[
             { items: main.map(toItem) },
+            { title: t("practice"), items: practice.map(toItem) },
             ...(areas.length ? [{ title: t("areas"), items: areas.map(toItem) }] : []),
             { end: true, items: account.map(toItem) },
           ]}
@@ -61,7 +63,7 @@ export async function AppShell({
       </div>
 
       <div className="nex-shell-tabs">
-        <AppTabBar label={t("navLabel")} items={[...main, ...areas, ...account].map(toItem)} />
+        <AppTabBar label={t("navLabel")} items={dockDestinations(groups).map(toItem)} />
       </div>
 
       <AccountPanel id={panelId} label={t("account")} name={name} email={me.email}>

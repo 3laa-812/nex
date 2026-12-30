@@ -90,7 +90,42 @@ case "$ONBOARD" in
   *) check "/ar/onboarding renders the three questions" yes no ;;
 esac
 
-# 7. logout clears the pair
+# 7. slice 3: dashboard, roadmap list, roadmap detail, topic, and a topic move
+ROADMAP=00000000-0000-7000-8000-0000000000e1
+TOPIC=00000000-0000-7000-8000-0000000000f1
+HOME_BODY=$(curl -s -b "$JAR" "${BASE}/ar/home")
+case "$HOME_BODY" in
+  *"خطوتك التالية"*) check "/ar/home renders the next step card" yes yes ;;
+  *) check "/ar/home renders the next step card" yes no ;;
+esac
+LEARN_BODY=$(curl -s -b "$JAR" "${BASE}/ar/learn")
+case "$LEARN_BODY" in
+  *"أساسيات الواجهات"*) check "/ar/learn lists the published roadmap" yes yes ;;
+  *) check "/ar/learn lists the published roadmap" yes no ;;
+esac
+ROADMAP_BODY=$(curl -s -b "$JAR" "${BASE}/ar/learn/${ROADMAP}")
+case "$ROADMAP_BODY" in
+  *"بنية الصفحة"*) check "/ar/learn/<id> lists the topics" yes yes ;;
+  *) check "/ar/learn/<id> lists the topics" yes no ;;
+esac
+TOPIC_BODY=$(curl -s -b "$JAR" "${BASE}/ar/learn/${ROADMAP}/topics/${TOPIC}")
+case "$TOPIC_BODY" in
+  *"دليل MDN"*) check "/ar/learn/<id>/topics/<id> shows the resource" yes yes ;;
+  *) check "/ar/learn/<id>/topics/<id> shows the resource" yes no ;;
+esac
+MOVE=$(curl -s -b "$JAR" -X PUT "${BASE}/api/v1/me/roadmaps/${ROADMAP}/topics/${TOPIC}" \
+  -H 'content-type: application/json' -H 'If-Match: "2"' -d '{"status":"done"}')
+case "$MOVE" in
+  *'"status":"done"'*) check "a topic move is saved through the BFF" yes yes ;;
+  *) check "a topic move is saved through the BFF" yes no ;;
+esac
+AFTER=$(curl -s -b "$JAR" "${BASE}/api/v1/me/roadmaps/${ROADMAP}")
+case "$AFTER" in
+  *'"status":"done"'*) check "the topic state persists" yes yes ;;
+  *) check "the topic state persists" yes no ;;
+esac
+
+# 8. logout clears the pair
 check "logout is 204" "204" "$(curl -s -b "$JAR" -c "$JAR" -X POST "${BASE}/api/v1/auth/logout" -o /dev/null -w '%{http_code}')"
 check "after logout /ar/home redirects again" "307" "$(curl -s -b "$JAR" -o /dev/null -w '%{http_code}' "${BASE}/ar/home")"
 
