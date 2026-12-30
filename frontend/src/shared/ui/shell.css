@@ -61,3 +61,13 @@
     .nex-account-panel { inset-block-start: auto; inset-block-end: 84px; inset-inline-end: auto; inset-inline-start: 14px; }
   }
 }
+
+/* Group titles in the sidebar are read at nav size; the handwritten face is
+   illegible at --nex-hand-sm, so they use the body face and text size. */
+.nex-shell-side .nex-sidenav p {
+  font-family: var(--nex-font-ar-text);
+  font-size: var(--nex-text-sm);
+  font-weight: var(--nex-weight-bold);
+  line-height: 1.4;
+}
+:lang(en) .nex-shell-side .nex-sidenav p { font-family: var(--nex-font-sans); }

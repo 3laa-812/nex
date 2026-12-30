@@ -41,3 +41,21 @@ export function zoneOffsetLabel(zone: string | null | undefined, at: Date = new 
   }).formatToParts(at);
   return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
 }
+
+/** Day, month name, year and time. `dateStyle: "medium"` renders numeric dates in ar-EG. */
+export function formatDayTime(
+  value: string | Date,
+  locale: string,
+  zone: string | null | undefined,
+): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG-u-ca-gregory-nu-latn" : "en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: safeZone(zone),
+  }).format(date);
+}

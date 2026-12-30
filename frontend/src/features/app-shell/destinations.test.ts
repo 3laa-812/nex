@@ -10,45 +10,73 @@ const dock = (roles: string[]) => dockDestinations(destinationsFor(roles)).map((
 
 describe("destinationsFor", () => {
   it("gives a student the practice pages before the account page", () => {
-    expect(keys(["student"])).toEqual(["home", "learn", "simulations", "careerFit", "settings"]);
+    expect(keys(["student"])).toEqual([
+      "home",
+      "missions",
+      "learn",
+      "simulations",
+      "careerFit",
+      "settings",
+    ]);
   });
   it("adds the areas the route guards allow", () => {
     expect(keys(["student", "mentor"])).toEqual([
       "home",
+      "missions",
       "learn",
       "simulations",
       "careerFit",
       "mentoring",
       "settings",
     ]);
+    // An admin may enter the reviewer area too, because the guard says so.
     expect(keys(["admin"])).toEqual([
       "home",
+      "missions",
       "learn",
       "simulations",
       "careerFit",
+      "reviewer",
       "mentoring",
       "admin",
       "settings",
     ]);
   });
-  it("grants nothing for an unknown role and has no reviewer page yet", () => {
-    expect(keys(["reviewer", "root"])).toEqual([
+  it("gives the reviewer role its queue and nothing else extra", () => {
+    expect(keys(["reviewer"])).toEqual([
       "home",
+      "missions",
       "learn",
       "simulations",
       "careerFit",
+      "reviewer",
+      "settings",
+    ]);
+  });
+  it("keeps the reviewer queue away from a student", () => {
+    expect(keys(["student"])).not.toContain("reviewer");
+    expect(keys(["mentor"])).not.toContain("reviewer");
+  });
+  it("grants nothing for an unknown role and has no reviewer page yet", () => {
+    expect(keys(["reviewer", "root"])).toEqual([
+      "home",
+      "missions",
+      "learn",
+      "simulations",
+      "careerFit",
+      "reviewer",
       "settings",
     ]);
   });
 });
 
 describe("dockDestinations", () => {
-  it("keeps a student's dock at four, with the account page last", () => {
-    expect(dock(["student"])).toEqual(["home", "learn", "simulations", "settings"]);
+  it("keeps a student's dock at four, led by the practice pages", () => {
+    expect(dock(["student"])).toEqual(["home", "missions", "learn", "simulations"]);
   });
-  it("gives a role area the slot the account page would take", () => {
-    expect(dock(["student", "mentor"])).toEqual(["home", "learn", "simulations", "mentoring"]);
-    expect(dock(["admin"])).toEqual(["home", "learn", "simulations", "mentoring"]);
+  it("keeps a role holder's dock at four as well", () => {
+    expect(dock(["student", "mentor"])).toEqual(["home", "missions", "learn", "simulations"]);
+    expect(dock(["admin"])).toEqual(["home", "missions", "learn", "simulations"]);
   });
   it("never offers more than the tab bar holds", () => {
     for (const roles of [["student"], ["student", "mentor"], ["admin"], ["reviewer", "root"]]) {
@@ -67,6 +95,11 @@ describe("currentHref", () => {
     expect(currentHref("/learn/abc/topics/def", items)).toBe("/learn");
     expect(currentHref("/simulations/runs/abc/result", items)).toBe("/simulations");
     expect(currentHref("/career-fit", items)).toBe("/career-fit");
+    expect(currentHref("/missions/abc", items)).toBe("/missions");
+    expect(currentHref("/reviewer/assignments/abc", destinationsFor(["reviewer"]).areas)).toBe(
+      "/reviewer/queue",
+    );
+    expect(currentHref("/submissions/abc", items)).toBe("");
   });
   it("matches whole segments only", () => {
     expect(currentHref("/homepage", items)).toBe("");
