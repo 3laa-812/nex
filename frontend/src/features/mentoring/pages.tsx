@@ -1,88 +1,57 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { Button, Card, Chip, EmptyState, ErrorState, Heading } from "@/shared/ui";
+import { requireSession } from "@/shared/auth/guards";
+import { Button, Card, Chip, EmptyState, MentorRow, PageHeader, PageShell, RetryState } from "@/shared/ui";
 import { formatDayTime } from "@/shared/lib/timezone";
 import { getActionItems, getBooking, getBrief, getNotes, listMentors } from "./data.server";
 import { actionStateKey, bookingStateKey, openActions, realMeetingUrl } from "./model";
 
-function Frame({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-8 sm:px-8">{children}</main>;
-}
-
-function Retry({ href, t }: { href: string; t: Awaited<ReturnType<typeof getTranslations>> }) {
-  return (
-    <ErrorState
-      title={t("readFailed")}
-      text={t("readFailedHint")}
-      action={
-        <Button size="sm" variant="secondary" asChild>
-          <a href={href}>{t("retry")}</a>
-        </Button>
-      }
-    />
-  );
-}
-
 export async function MentorCatalogue() {
-  const locale = await getLocale();
   const t = await getTranslations("mentoring");
   const mentors = await listMentors();
   return (
-    <Frame>
-      <header className="grid max-w-3xl gap-3">
-        <p className="font-bold text-accent-text">{t("eyebrow")}</p>
-        <Heading>{t("mentors")}</Heading>
-        <p className="max-w-prose text-lg text-muted">{t("mentorsIntro")}</p>
-      </header>
+    <PageShell>
+      <PageHeader eyebrow={t("eyebrow")} title={t("mentors")} summary={t("mentorsIntro")} />
       {mentors.kind !== "ok" ? (
-        <Retry href={`/${locale}/mentors`} t={t} />
+        <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
       ) : mentors.value.items.length === 0 ? (
         <EmptyState title={t("noMentors")} text={t("noMentorsHint")} />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="grid gap-6 sm:grid-cols-2">
           {mentors.value.items.map((mentor) => (
-            <li key={mentor.id}>
-              <Card className="grid gap-2">
-                <h2 className="text-xl font-black">
-                  <bdi>{mentor.name}</bdi>
-                </h2>
-                {mentor.headline && <p className="text-sm text-muted">{mentor.headline}</p>}
-                {(mentor.topics ?? []).length > 0 && (
-                  <ul className="flex flex-wrap gap-2">
-                    {(mentor.topics ?? []).map((topic) => (
-                      <li key={topic}>
-                        <Chip tone="surface">{topic}</Chip>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <p className="text-sm text-muted">{t("mentorDetailMissing")}</p>
-              </Card>
+            <li key={mentor.id} className="grid content-start gap-3">
+              <MentorRow
+                name={mentor.name ?? t("mentorRole")}
+                role={mentor.headline ?? t("mentorRole")}
+                session={(mentor.topics ?? []).join(" · ")}
+              />
             </li>
           ))}
         </ul>
       )}
-    </Frame>
+    </PageShell>
   );
 }
 
 export async function MentorSession({ bookingId }: { bookingId: string }) {
   const locale = await getLocale();
-  const t = await getTranslations("mentoring");
-  const booking = await getBooking(bookingId);
+  const [me, t, booking] = await Promise.all([
+    requireSession(locale),
+    getTranslations("mentoring"),
+    getBooking(bookingId),
+  ]);
+  const when = (at: string) => formatDayTime(at, locale, me.timezone);
   if (booking.kind === "missing" || booking.kind === "forbidden") {
     return (
-      <Frame>
-        <Heading>{t("sessionUnavailable")}</Heading>
+      <PageShell>
         <EmptyState title={t("sessionUnavailable")} text={t("sessionUnavailableHint")} />
-      </Frame>
+      </PageShell>
     );
   }
   if (booking.kind !== "ok") {
     return (
-      <Frame>
-        <Heading>{t("session")}</Heading>
-        <Retry href={`/${locale}/mentor/bookings/${bookingId}`} t={t} />
-      </Frame>
+      <PageShell>
+        <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
+      </PageShell>
     );
   }
   const value = booking.value;
@@ -95,16 +64,14 @@ export async function MentorSession({ bookingId }: { bookingId: string }) {
   const items = actions.kind === "ok" ? actions.value.items : [];
   const open = openActions(items);
   return (
-    <Frame>
-      <header className="grid max-w-3xl gap-3">
-        <p className="font-bold text-accent-text">{t("eyebrow")}</p>
-        <Heading>{t("session")}</Heading>
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          <Chip tone="surface">{t(bookingStateKey(value.state))}</Chip>
-          <span className="text-muted">{formatDayTime(value.start, locale, null)}</span>
-          <span className="text-muted">{t("endsAt", { when: formatDayTime(value.end, locale, null) })}</span>
+    <PageShell>
+      <PageHeader eyebrow={t("eyebrow")} title={t("session")}>
+        <p className="m-0 flex flex-wrap items-center gap-2 text-sm">
+          <Chip>{t(bookingStateKey(value.state))}</Chip>
+          <span className="text-muted">{when(value.start)}</span>
+          <span className="text-muted">{t("endsAt", { when: when(value.end) })}</span>
         </p>
-      </header>
+      </PageHeader>
 
       <Card className="grid gap-3">
         <h2 className="text-lg font-bold">{t("brief")}</h2>
@@ -112,7 +79,7 @@ export async function MentorSession({ bookingId }: { bookingId: string }) {
           <>
             {brief.value.goal && <p className="text-sm">{brief.value.goal}</p>}
             <p className="text-sm text-muted">
-              {t("briefGenerated", { when: formatDayTime(brief.value.generatedAt, locale, null) })}
+              {t("briefGenerated", { when: when(brief.value.generatedAt) })}
             </p>
             <p className="text-sm text-muted">{t("briefProgress", { count: (brief.value.roadmapProgress ?? []).length })}</p>
             <p className="text-sm text-muted">{t("briefNotes", { count: (brief.value.topicNotes ?? []).length })}</p>
@@ -122,9 +89,11 @@ export async function MentorSession({ bookingId }: { bookingId: string }) {
           <p className="text-sm text-muted">{t("briefUnavailable")}</p>
         )}
         {meeting ? (
-          <p className="text-sm">
-            <a href={meeting}>{t("join")}</a>
-          </p>
+          <Button size="sm" asChild className="justify-self-start">
+            <a href={meeting} target="_blank" rel="noreferrer noopener">
+              {t("join")}
+            </a>
+          </Button>
         ) : (
           <p className="text-sm text-muted">{t("meetingPending")}</p>
         )}
@@ -143,7 +112,7 @@ export async function MentorSession({ bookingId }: { bookingId: string }) {
               <p className="text-sm">{notes.value.studentNotes ?? t("noNotes")}</p>
             </div>
             <p className="text-sm text-muted">
-              {t("notesVersion", { version: notes.value.version, when: formatDayTime(notes.value.updatedAt, locale, null) })}
+              {t("notesVersion", { version: notes.value.version, when: when(notes.value.updatedAt) })}
             </p>
           </>
         ) : (
@@ -162,7 +131,7 @@ export async function MentorSession({ bookingId }: { bookingId: string }) {
                 <span className="text-sm">{item.title}</span>
                 <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
                   <Chip tone="surface">{t(actionStateKey(item.state))}</Chip>
-                  {item.dueAt && <span>{t("dueAt", { when: formatDayTime(item.dueAt, locale, null) })}</span>}
+                  {item.dueAt && <span>{t("dueAt", { when: when(item.dueAt) })}</span>}
                 </span>
               </li>
             ))}
@@ -171,8 +140,7 @@ export async function MentorSession({ bookingId }: { bookingId: string }) {
         <p className="text-sm text-muted">
           {open.length > 0 ? t("openCount", { count: open.length }) : t("allDone")}
         </p>
-        <p className="text-sm text-muted">{t("writesMissing")}</p>
       </Card>
-    </Frame>
+    </PageShell>
   );
 }

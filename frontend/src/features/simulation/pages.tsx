@@ -40,7 +40,7 @@ export async function SimulationCatalogue() {
       />
       <PageLink href="/career-fit">{careerTitle("title")}</PageLink>
       {list.kind !== "ok" ? (
-        <ReadFailure href={`/${locale}${catalogue}`} />
+        <ReadFailure />
       ) : list.value.items.length ? (
         <ul className="grid gap-5 sm:grid-cols-2">
           {list.value.items.map((sim) => {
@@ -128,7 +128,7 @@ export async function SimulationIntroduction({
       {data.kind === "missing" ? (
         <SurfaceNotice title={t("missingSimulation")} />
       ) : !sim ? (
-        <ReadFailure href={`/${locale}${intro(simulationId)}`} />
+        <ReadFailure />
       ) : (
         <>
           <Card className="grid gap-4">
@@ -216,7 +216,6 @@ export async function SimulationRunPage({
       : null;
   if (known?.run.status === "completed" && validRunId)
     redirect({ href: result(validRunId), locale });
-  const retry = `/${locale}${intro(simulationId)}/run${validRunId ? `?${new URLSearchParams({ runId: validRunId })}` : ""}`;
   return (
     <PageFrame>
       <PageLink href={intro(simulationId)} back>
@@ -227,7 +226,7 @@ export async function SimulationRunPage({
         title={sim.kind === "ok" ? <bdi>{sim.value.title}</bdi> : t("run")}
       />
       {data?.kind === "error" || (sim.kind === "error" && !known) ? (
-        <ReadFailure href={retry} />
+        <ReadFailure />
       ) : sim.kind === "missing" && !known ? (
         <SurfaceNotice title={t("missingSimulation")} />
       ) : runId !== undefined && !known ? (
@@ -257,9 +256,8 @@ export async function SimulationResult({
 }: {
   params: Promise<{ runId: string }>;
 }) {
-  const [{ runId }, locale, t, careerTitle, fmt] = await Promise.all([
+  const [{ runId }, t, careerTitle, fmt] = await Promise.all([
     params,
-    getLocale(),
     getTranslations("simulation"),
     getTranslations("careerFit"),
     getFormatter(),
@@ -283,7 +281,7 @@ export async function SimulationResult({
       {data.kind === "missing" ? (
         <SurfaceNotice title={t("missingRun")} />
       ) : !detail ? (
-        <ReadFailure href={`/${locale}${result(runId)}`} />
+        <ReadFailure />
       ) : detail.run.status !== "completed" ? (
         <SurfaceNotice
           title={t(detail.run.status === "abandoned" ? "abandoned" : "notCompleted")}

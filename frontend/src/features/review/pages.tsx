@@ -1,6 +1,16 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/shared/i18n/navigation";
-import { Button, Card, Chip, EmptyState, ErrorState, Heading } from "@/shared/ui";
+import { requireSession } from "@/shared/auth/guards";
+import {
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  FilterChips,
+  PageHeader,
+  PageShell,
+  RetryState,
+} from "@/shared/ui";
 import { localized } from "@/shared/lib/localized";
 import { formatDayTime } from "@/shared/lib/timezone";
 import { ReviewForm } from "./actions";
@@ -9,48 +19,28 @@ import { QUEUE_STATES, getAssignment, getQueue, type QueueState } from "./data.s
 
 const base = "/reviewer/queue";
 
-function Frame({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-8 sm:px-8">{children}</main>;
-}
-
-function Retry({ href, t }: { href: string; t: (key: "readFailed" | "readFailedHint" | "retry") => string }) {
-  return (
-    <ErrorState
-      title={t("readFailed")}
-      text={t("readFailedHint")}
-      action={
-        <Button size="sm" variant="secondary" asChild>
-          <a href={href}>{t("retry")}</a>
-        </Button>
-      }
-    />
-  );
-}
-
 export async function ReviewerQueue({ state }: { state: QueueState }) {
-  const [locale, t, queue] = await Promise.all([
-    getLocale(),
+  const locale = await getLocale();
+  const [me, t, queue] = await Promise.all([
+    requireSession(locale),
     getTranslations("review"),
     getQueue(state),
   ]);
   return (
-    <Frame>
-      <header className="grid max-w-3xl gap-3">
-        <p className="font-bold text-accent-text">{t("eyebrow")}</p>
-        <Heading>{t("queue")}</Heading>
-        <p className="max-w-prose text-lg text-muted">{t("queueIntro")}</p>
-      </header>
-      <nav aria-label={t("stateFilter")} className="flex flex-wrap gap-2">
-        {QUEUE_STATES.map((option) => (
-          <Button key={option} size="sm" variant={option === state ? "primary" : "secondary"} asChild>
-            <Link href={`${base}?state=${option}`}>{t(`state_${option}`)}</Link>
-          </Button>
-        ))}
-      </nav>
+    <PageShell narrow>
+      <PageHeader eyebrow={t("eyebrow")} title={t("queue")} summary={t("queueIntro")} />
+      <FilterChips
+        label={t("stateFilter")}
+        items={QUEUE_STATES.map((option) => ({
+          href: `${base}?state=${option}`,
+          label: t(`state_${option}`),
+          current: option === state,
+        }))}
+      />
       {queue.kind === "forbidden" ? (
         <EmptyState title={t("notReviewer")} text={t("notReviewerHint")} />
       ) : queue.kind !== "ok" ? (
-        <Retry href={`/${locale}${base}?state=${state}`} t={t} />
+        <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
       ) : queue.value.items.length === 0 ? (
         <EmptyState
           title={state === "assigned" ? t("noAssignments") : t("noInState")}
@@ -65,7 +55,7 @@ export async function ReviewerQueue({ state }: { state: QueueState }) {
                   <Chip tone="surface">{t(`state_${item.state}`)}</Chip>
                   <span className="text-muted">{t(`kind_${item.reviewerKind}`)}</span>
                   <span className="text-muted">
-                    {t("due", { when: formatDayTime(item.dueAt, locale, null) })}
+                    {t("due", { when: formatDayTime(item.dueAt, locale, me.timezone) })}
                   </span>
                 </span>
                 <h2 className="text-xl font-black">
@@ -85,36 +75,37 @@ export async function ReviewerQueue({ state }: { state: QueueState }) {
         </ul>
       )}
       {queue.kind === "ok" && queue.value.nextCursor && <p className="text-sm text-muted">{t("morePages")}</p>}
-    </Frame>
+    </PageShell>
   );
 }
 
 export async function ReviewAssignment({ assignmentId }: { assignmentId: string }) {
-  const [locale, t, mt, assignment] = await Promise.all([
-    getLocale(),
+  const locale = await getLocale();
+  const [me, t, mt, assignment] = await Promise.all([
+    requireSession(locale),
     getTranslations("review"),
     getTranslations("mission"),
     getAssignment(assignmentId),
   ]);
   if (assignment.kind === "forbidden") {
     return (
-      <Frame>
+      <PageShell narrow>
         <EmptyState title={t("notReviewer")} text={t("notReviewerHint")} />
-      </Frame>
+      </PageShell>
     );
   }
   if (assignment.kind === "missing") {
     return (
-      <Frame>
+      <PageShell narrow>
         <EmptyState title={t("missingAssignment")} text={t("missingAssignmentHint")} />
-      </Frame>
+      </PageShell>
     );
   }
   if (assignment.kind !== "ok") {
     return (
-      <Frame>
-        <Retry href={`/${locale}/reviewer/assignments/${assignmentId}`} t={t} />
-      </Frame>
+      <PageShell narrow>
+        <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
+      </PageShell>
     );
   }
   const value = assignment.value;
@@ -124,16 +115,14 @@ export async function ReviewAssignment({ assignmentId }: { assignmentId: string 
     return messageKey ? mt(messageKey) : key;
   };
   return (
-    <Frame>
-      <header className="grid max-w-3xl gap-3">
-        <p className="font-bold text-accent-text">{t("eyebrow")}</p>
-        <Heading>{value.missionTitle}</Heading>
-        <p className="flex flex-wrap items-center gap-2 text-sm">
+    <PageShell narrow>
+      <PageHeader eyebrow={t("eyebrow")} title={value.missionTitle}>
+        <p className="m-0 flex flex-wrap items-center gap-2 text-sm">
           <Chip tone="surface">{t(`state_${value.state}`)}</Chip>
           <span className="text-muted">{t("attemptLine", { attempt: value.attempt })}</span>
           <span className="text-muted">{t(`kind_${value.reviewerKind}`)}</span>
         </p>
-      </header>
+      </PageHeader>
 
       <Card className="grid gap-3">
         <h2 className="text-lg font-bold">{t("submission")}</h2>
@@ -152,28 +141,28 @@ export async function ReviewAssignment({ assignmentId }: { assignmentId: string 
         )}
         {snapshot.submittedAt && (
           <p className="text-sm text-muted">
-            {t("submitted", { when: formatDayTime(snapshot.submittedAt, locale, null) })}
+            {t("submitted", { when: formatDayTime(snapshot.submittedAt, locale, me.timezone) })}
           </p>
         )}
         {snapshot.artifacts.length === 0 ? (
           <p className="text-sm text-muted">{t("noArtifacts")}</p>
         ) : (
           <ul className="grid gap-1 text-sm">
-            {snapshot.artifacts.map((artifact) => (
+            {snapshot.artifacts.map((artifact, index) => (
               <li key={`${artifact.deliverableKey}-${artifact.uploadId}`}>
                 <bdi>{artifactLabel(artifact.deliverableKey)}</bdi>
-                <span className="text-muted"> · {t("uploadRef", { id: artifact.uploadId.slice(0, 8) })}</span>
+                <span className="text-muted"> · {mt("fileNumber", { number: index + 1 })}</span>
               </li>
             ))}
           </ul>
         )}
         {snapshot.snapshotUrl && (
-          <p className="text-sm">
-            <span className="text-muted">{t("snapshot")}: </span>
-            <bdi>{snapshot.snapshotUrl}</bdi>
-          </p>
+          <Button size="sm" variant="secondary" asChild className="justify-self-start">
+            <a href={snapshot.snapshotUrl} target="_blank" rel="noreferrer noopener">
+              {t("openSnapshot")}
+            </a>
+          </Button>
         )}
-        <p className="text-sm text-muted">{t("previewMissing")}</p>
       </Card>
 
       <Card className="grid gap-3">
@@ -185,9 +174,9 @@ export async function ReviewAssignment({ assignmentId }: { assignmentId: string 
             {value.processLog.map((entry) => (
               <li key={entry.id} className="grid min-w-0 gap-1 border-s-2 border-line pe-2 ps-3">
                 <span className="flex flex-wrap items-center gap-2 text-sm">
-                  <Chip tone="surface">{t(`logKind_${entry.kind}`)}</Chip>
+                  <Chip>{t.has(`logKind_${entry.kind}`) ? t(`logKind_${entry.kind}`) : t("logKind_note")}</Chip>
                   <span className="text-muted">
-                    {formatDayTime(entry.createdAt, locale, null)}
+                    {formatDayTime(entry.createdAt, locale, me.timezone)}
                   </span>
                 </span>
                 <p className="text-md">{entry.body.text}</p>
@@ -208,19 +197,20 @@ export async function ReviewAssignment({ assignmentId }: { assignmentId: string 
             rubricId={rubric.id}
             criteria={rubric.criteria.map((criterion) => ({
               key: criterion.key,
+              weight: criterion.weight,
               label: localized(criterion.label, locale),
               levels: criterion.levels.map((level) => ({
                 score: level.score,
-                label: `${level.score} · ${localized(level.description, locale)}`,
+                label: localized(level.description, locale),
               })),
             }))}
           />
         )}
       </Card>
 
-      <Button size="sm" variant="secondary" asChild>
+      <Button size="sm" variant="secondary" asChild className="justify-self-start">
         <Link href={base}>{t("backToQueue")}</Link>
       </Button>
-    </Frame>
+    </PageShell>
   );
 }

@@ -5,7 +5,7 @@ import { fetchStudentProfileServer } from "@/shared/api/profile.server";
 import { getMe } from "@/shared/auth/server";
 import { Link } from "@/shared/i18n/navigation";
 import { localized } from "@/shared/lib/localized";
-import { Card, Heading } from "@/shared/ui";
+import { Card, PageHeader, PageShell, RetryState } from "@/shared/ui";
 
 export const instant = false;
 
@@ -19,16 +19,23 @@ export default async function LearnPage() {
 
   const profile = await fetchStudentProfileServer();
   const trackId = profile?.profile.trackInterest[0];
-  const [mine, catalog] = await Promise.all([fetchMyRoadmapsServer(), fetchRoadmapCatalogServer(trackId)]);
+  const [mineRead, catalogRead] = await Promise.all([fetchMyRoadmapsServer(), fetchRoadmapCatalogServer(trackId)]);
+  if (mineRead.kind !== "ok" || catalogRead.kind !== "ok") {
+    return (
+      <PageShell narrow>
+        <PageHeader title={t("title")} summary={t("subtitle")} />
+        <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
+      </PageShell>
+    );
+  }
+  const mine = mineRead.value.items;
+  const catalog = catalogRead.value.items;
   const startedIds = new Set(mine.map((item) => item.roadmapId));
   const titles = new Map(catalog.map((item) => [item.id, localized(item.title, locale)]));
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8">
-      <div className="space-y-1">
-        <Heading>{t("title")}</Heading>
-        <p className="text-muted">{t("subtitle")}</p>
-      </div>
+    <PageShell narrow>
+      <PageHeader title={t("title")} summary={t("subtitle")} />
 
       <Card>
         <h2 className="text-lg font-bold">{t("started")}</h2>
@@ -89,6 +96,6 @@ export default async function LearnPage() {
           </ul>
         )}
       </Card>
-    </main>
+    </PageShell>
   );
 }

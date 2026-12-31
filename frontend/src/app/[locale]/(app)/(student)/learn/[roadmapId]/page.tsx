@@ -6,7 +6,7 @@ import { fetchMyRoadmapServer, fetchRoadmapServer } from "@/shared/api/learning.
 import { getMe } from "@/shared/auth/server";
 import { Link } from "@/shared/i18n/navigation";
 import { localized } from "@/shared/lib/localized";
-import { Card, Heading, Progress } from "@/shared/ui";
+import { Card, Heading, PageShell, Progress, RetryState, Staircase } from "@/shared/ui";
 
 export const instant = false;
 
@@ -18,15 +18,28 @@ export default async function RoadmapPage({ params }: PageProps<"/[locale]/learn
   const me = await getMe();
   if (!me) return null;
 
-  const [roadmap, detail] = await Promise.all([fetchRoadmapServer(roadmapId), fetchMyRoadmapServer(roadmapId)]);
-  if (!roadmap) notFound();
+  const [roadmapRead, detailRead] = await Promise.all([
+    fetchRoadmapServer(roadmapId),
+    fetchMyRoadmapServer(roadmapId),
+  ]);
+  if (roadmapRead.kind === "missing") notFound();
+  // "Not started" is a 404 on the second read; any other failure must not offer "Start".
+  if (roadmapRead.kind !== "ok" || (detailRead.kind !== "ok" && detailRead.kind !== "missing")) {
+    return (
+      <PageShell narrow>
+        <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
+      </PageShell>
+    );
+  }
+  const roadmap = roadmapRead.value;
+  const detail = detailRead.kind === "ok" ? detailRead.value : null;
 
   const views = topicViews(roadmap, detail);
   const groups = stageViews(views);
   const progress = progressOf(views);
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8">
+    <PageShell narrow>
       <div className="space-y-1">
         <Heading>{localized(roadmap.title, locale)}</Heading>
         <p className="text-muted">{localized(roadmap.summary, locale)}</p>
@@ -52,7 +65,16 @@ export default async function RoadmapPage({ params }: PageProps<"/[locale]/learn
         ) : (
           <div className="mt-3 space-y-2">
             <p className="text-sm text-muted">{t("progressOf", { done: progress.done, total: progress.total })}</p>
-            <Progress value={progress.percent} label={t("progressOf", { done: progress.done, total: progress.total })} />
+            {views.length <= 12 ? (
+              <Staircase
+                total={views.length}
+                done={progress.done}
+                active={Boolean(detail)}
+                label={t("progressOf", { done: progress.done, total: progress.total })}
+              />
+            ) : (
+              <Progress value={progress.percent} label={t("progressOf", { done: progress.done, total: progress.total })} />
+            )}
             {!detail && <p className="nex-help">{t("notStartedHelp")}</p>}
           </div>
         )}
@@ -89,6 +111,6 @@ export default async function RoadmapPage({ params }: PageProps<"/[locale]/learn
       <Link href="/learn" className="inline-block text-sm text-accent-text underline">
         {t("backToLearn")}
       </Link>
-    </main>
+    </PageShell>
   );
 }

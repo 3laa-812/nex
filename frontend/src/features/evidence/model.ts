@@ -2,9 +2,6 @@ import type { components } from "@/shared/api/schema";
 
 type Schema = components["schemas"];
 
-export const isId = (value: string): boolean =>
-  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value);
-
 export const EVIDENCE_KINDS = ["mission", "mentor_review", "company_review", "simulation"] as const;
 export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 
@@ -24,8 +21,15 @@ export function countByKind(items: readonly Schema["Evidence"][]) {
   return counts;
 }
 
-/** A handle is a path segment; keep it to what the router and the API accept. */
-export const isHandle = (value: string) => /^[a-z0-9][a-z0-9-]{1,39}$/i.test(value);
+/** A handle is a path segment: 3 to 30 characters, as the backend allows. */
+export const isHandle = (value: string) => /^[a-z0-9][a-z0-9-]{2,29}$/i.test(value);
+
+/** The backend's 0..1 confidence in words. A bare percentage reads as a grade. */
+export function confidenceWord(value: number | undefined) {
+  if (!value || value <= 0) return "none";
+  if (value < 0.4) return "low";
+  return value < 0.75 ? "medium" : "high";
+}
 
 export const CONFIDENCE_KEY = {
   none: "confidence_none",

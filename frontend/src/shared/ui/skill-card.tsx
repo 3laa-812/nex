@@ -36,8 +36,8 @@ export function SkillCard(props: Props) {
       <Card tone="ink" inert={!flipped}>
         <h3 className="m-0 text-lg font-black">{props.evidenceTitle}</h3>
         <ul className="nex-trail">
-          {props.evidence.map((item) => (
-            <li key={item.title}>
+          {props.evidence.map((item, index) => (
+            <li key={`${item.title}-${index}`}>
               <Icon name="check" />
               <span>
                 <b>{item.title}</b>

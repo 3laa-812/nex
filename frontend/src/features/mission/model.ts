@@ -1,5 +1,6 @@
-export const isId = (value: string): boolean =>
-  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value);
+import { isId } from "@/shared/lib/ids";
+
+export { isId };
 
 /** The catalogue filters the contract actually accepts. */
 export type MissionFilters = { trackId?: string; skillId?: string };

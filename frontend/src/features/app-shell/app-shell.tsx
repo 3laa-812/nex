@@ -30,6 +30,7 @@ export async function AppShell({
   // Unique per language: after a switch Next keeps the previous tree hidden in
   // the DOM, and popoverTarget would otherwise open that hidden copy.
   const panelId = `account-panel-${locale}`;
+  const phone = dockDestinations(groups);
 
   const logo = (
     <Link href="/home" aria-label={t("homeLink")} className="no-underline">
@@ -63,7 +64,17 @@ export async function AppShell({
       </div>
 
       <div className="nex-shell-tabs">
-        <AppTabBar label={t("navLabel")} items={dockDestinations(groups).map(toItem)} />
+        <AppTabBar
+          label={t("navLabel")}
+          moreLabel={t("more")}
+          panelId={`more-panel-${locale}`}
+          // The dock has room for one word; the full label stays everywhere else.
+          items={phone.dock.map((item) => ({
+            ...toItem(item),
+            ...(item.key === "mentors" && { label: t("mentorsShort") }),
+          }))}
+          more={phone.more.map(toItem)}
+        />
       </div>
 
       <AccountPanel id={panelId} label={t("account")} name={name} email={me.email}>

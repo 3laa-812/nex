@@ -1,31 +1,24 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/shared/i18n/navigation";
-import { Button, Card, Chip, EmptyState, ErrorState, Heading } from "@/shared/ui";
+import {
+  Button,
+  Card,
+  Chip,
+  ConfidenceStars,
+  EmptyState,
+  PageHeader,
+  PageShell,
+  RetryState,
+  SkillCard,
+} from "@/shared/ui";
 import { localized } from "@/shared/lib/localized";
 import { formatDayTime } from "@/shared/lib/timezone";
 import { requireSession } from "@/shared/auth/guards";
-import { getEvidence, getProfile, getPublicProfile, getSkills, getSkillState } from "./data.server";
-import { confidenceKey, countByKind, isHandle, levelOf, newestFirst } from "./model";
+import { getSkills } from "@/shared/api/catalogue.server";
+import { getEvidence, getProfile, getPublicProfile, getSkillState } from "./data.server";
+import { confidenceKey, confidenceWord, countByKind, isHandle, levelOf, newestFirst } from "./model";
 
-const base = "/evidence";
-
-function Frame({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-8 sm:px-8">{children}</main>;
-}
-
-function Retry({ href, t }: { href: string; t: Awaited<ReturnType<typeof getTranslations>> }) {
-  return (
-    <ErrorState
-      title={t("readFailed")}
-      text={t("readFailedHint")}
-      action={
-        <Button size="sm" variant="secondary" asChild>
-          <a href={href}>{t("retry")}</a>
-        </Button>
-      }
-    />
-  );
-}
+const STARS = { low: 1, medium: 2, high: 3 } as const;
 
 export async function EvidencePage() {
   const locale = await getLocale();
@@ -38,10 +31,10 @@ export async function EvidencePage() {
   ]);
   if (evidence.kind !== "ok") {
     return (
-      <Frame>
-        <Heading>{t("title")}</Heading>
-        <Retry href={`/${locale}${base}`} t={t} />
-      </Frame>
+      <PageShell>
+        <PageHeader title={t("title")} />
+        <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
+      </PageShell>
     );
   }
   const rows = newestFirst(evidence.value.items);
@@ -56,12 +49,8 @@ export async function EvidencePage() {
   const targetRole = profile.kind === "ok" ? profile.value.targetRoleId : null;
 
   return (
-    <Frame>
-      <header className="grid max-w-3xl gap-3">
-        <p className="font-bold text-accent-text">{t("eyebrow")}</p>
-        <Heading>{t("title")}</Heading>
-        <p className="max-w-prose text-lg text-muted">{t("intro", { name: me.displayName })}</p>
-      </header>
+    <PageShell>
+      <PageHeader eyebrow={t("eyebrow")} title={t("title")} summary={t("intro", { name: me.displayName })} />
 
       <Card className="grid gap-3">
         <h2 className="text-lg font-bold">{t("summary")}</h2>
@@ -85,34 +74,58 @@ export async function EvidencePage() {
         <p className="text-sm text-muted">{t("confidenceHelp")}</p>
       </Card>
 
-      <Card className="grid gap-3">
-        <h2 className="text-lg font-bold">{t("skills")}</h2>
+      <section className="grid gap-4" aria-labelledby="skills-title">
+        <h2 id="skills-title" className="m-0 text-lg font-bold">
+          {t("skills")}
+        </h2>
         {skillIds.length === 0 ? (
           <p className="text-sm text-muted">{t("noSkills")}</p>
         ) : (
-          <ul className="grid gap-3">
+          <ul className="grid gap-6 sm:grid-cols-2">
             {skillIds.map((id) => {
-              const skill = skills.matches.get(id);
+              const name = localized(skills.matches.get(id)?.name, locale) || t("unknownSkill");
               const state = stateBySkill.get(id);
               const level = state ? levelOf(state.level) : null;
+              const word = confidenceWord(state?.confidence);
+              const summary = `${level ? t("levelValue", { level }) : t("levelUnknown")} · ${t(
+                "evidenceForSkill",
+                { count: evidenceCount.get(id) ?? 0 },
+              )}`;
               return (
-                <li key={id} className="grid gap-1">
-                  <span className="font-bold">
-                    <bdi>{skill ? localized(skill.name, locale) : t("unknownSkill")}</bdi>
-                  </span>
-                  <span className="text-sm text-muted">
-                    {level ? t("levelValue", { level }) : t("levelUnknown")} ·{" "}
-                    {t("evidenceForSkill", { count: evidenceCount.get(id) ?? 0 })}
-                  </span>
-                  <span className="text-sm text-muted">
-                    {t("confidenceValue", { value: Math.round((state?.confidence ?? 0) * 100) })}
-                  </span>
+                <li key={id} className="grid">
+                  {word === "none" ? (
+                    <Card className="grid content-start gap-2">
+                      <h3 className="m-0 text-lg font-black">
+                        <bdi>{name}</bdi>
+                      </h3>
+                      <p className="m-0 text-sm text-muted">
+                        {t("confidence_none")} · {summary}
+                      </p>
+                    </Card>
+                  ) : (
+                    <SkillCard
+                      title={name}
+                      level={STARS[word]}
+                      levelLabel={t(confidenceKey(word))}
+                      summary={summary}
+                      evidenceTitle={t("records")}
+                      evidence={rows
+                        .filter((row) => row.skillId === id)
+                        .slice(0, 4)
+                        .map((row) => ({
+                          title: t(`kind_${row.kind}`),
+                          meta: formatDayTime(row.occurredAt, locale, me.timezone),
+                        }))}
+                      showLabel={t("showEvidence")}
+                      backLabel={t("hideEvidence")}
+                    />
+                  )}
                 </li>
               );
             })}
           </ul>
         )}
-      </Card>
+      </section>
 
       <Card className="grid gap-3">
         <h2 className="text-lg font-bold">{t("records")}</h2>
@@ -124,7 +137,7 @@ export async function EvidencePage() {
               <li key={row.id} className="grid gap-1 border-s-2 border-line pe-2 ps-3">
                 <span className="flex flex-wrap items-center gap-2 text-sm">
                   <Chip tone="surface">{t(`kind_${row.kind}`)}</Chip>
-                  <span className="text-muted">{formatDayTime(row.occurredAt, locale, null)}</span>
+                  <span className="text-muted">{formatDayTime(row.occurredAt, locale, me.timezone)}</span>
                 </span>
                 <span className="text-sm">
                   {t("levelValue", { level: levelOf(row.level) ?? 1 })}
@@ -143,12 +156,8 @@ export async function EvidencePage() {
         )}
       </Card>
 
-      <Card className="grid gap-3">
-        <h2 className="text-lg font-bold">{t("visibility")}</h2>
-        <p className="text-sm text-muted">{t("visibilityMissing")}</p>
-        <p className="text-sm text-muted">{t("publicHint")}</p>
-      </Card>
-    </Frame>
+      <p className="text-sm text-muted">{t("publicHint")}</p>
+    </PageShell>
   );
 }
 
@@ -157,39 +166,32 @@ export async function PublicProfilePage({ handle }: { handle: string }) {
   const t = await getTranslations("evidence");
   if (!isHandle(handle)) {
     return (
-      <Frame>
-        <Heading>{t("profileUnavailable")}</Heading>
+      <PageShell>
         <EmptyState title={t("profileUnavailable")} text={t("profileUnavailableHint")} />
-      </Frame>
+      </PageShell>
     );
   }
   const profile = await getPublicProfile(handle);
   if (profile.kind === "missing") {
     return (
-      <Frame>
-        <Heading>{t("profileUnavailable")}</Heading>
+      <PageShell>
         <EmptyState title={t("profileUnavailable")} text={t("profileUnavailableHint")} />
-      </Frame>
+      </PageShell>
     );
   }
   if (profile.kind !== "ok") {
     return (
-      <Frame>
-        <Heading>{t("profileUnavailable")}</Heading>
-        <Retry href={`/${locale}/u/${handle}`} t={t} />
-      </Frame>
+      <PageShell>
+        <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
+      </PageShell>
     );
   }
   const value = profile.value;
-  const confidence = (word: string) => t(confidenceKey(word));
   return (
-    <Frame>
-      <header className="grid max-w-3xl gap-3">
-        <p className="font-bold text-accent-text">{t("publicEyebrow")}</p>
-        <Heading>{value.name}</Heading>
-        {value.headline && <p className="max-w-prose text-lg text-muted">{value.headline}</p>}
-        <p className="text-sm text-muted">{t("handleValue", { handle: value.handle })}</p>
-      </header>
+    <PageShell>
+      <PageHeader eyebrow={t("publicEyebrow")} title={value.name} summary={value.headline}>
+        <p className="m-0 text-sm text-muted">{t("handleValue", { handle: value.handle })}</p>
+      </PageHeader>
       <Card className="grid gap-3">
         <h2 className="text-lg font-bold">{t("publicSkills")}</h2>
         {value.skills.length === 0 ? (
@@ -202,7 +204,11 @@ export async function PublicProfilePage({ handle }: { handle: string }) {
                   <bdi>{skill.name}</bdi>
                 </span>
                 <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
-                  <Chip tone="surface">{confidence(skill.confidence)}</Chip>
+                  {skill.confidence === "none" ? (
+                    <Chip>{t("confidence_none")}</Chip>
+                  ) : (
+                    <ConfidenceStars level={STARS[skill.confidence]} label={t(confidenceKey(skill.confidence))} />
+                  )}
                   <span>{t("publicEvidence", { count: skill.evidenceCount })}</span>
                   {skill.processVerified && <Chip tone="sun">{t("processVerified")}</Chip>}
                 </span>
@@ -217,6 +223,6 @@ export async function PublicProfilePage({ handle }: { handle: string }) {
         )}
         <p className="text-sm text-muted">{t("publicNote")}</p>
       </Card>
-    </Frame>
+    </PageShell>
   );
 }

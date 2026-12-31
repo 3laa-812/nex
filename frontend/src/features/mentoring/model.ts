@@ -21,9 +21,6 @@ const ACTION_KEY = { open: "action_open", done: "action_done", dropped: "action_
 export const actionStateKey = (state: string) =>
   ACTION_KEY[state as keyof typeof ACTION_KEY] ?? "action_open";
 
-export const isId = (value: string): boolean =>
-  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value);
-
 /** Only a real provider link is offered as a room; the placeholder is not. */
 export const realMeetingUrl = (value: string | null | undefined) =>
   typeof value === "string" && /^https:\/\//i.test(value) && !/meet\.example\.com/i.test(value)

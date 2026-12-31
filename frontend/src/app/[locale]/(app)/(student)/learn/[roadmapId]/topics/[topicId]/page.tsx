@@ -6,7 +6,7 @@ import { fetchMyRoadmapServer, fetchRoadmapServer } from "@/shared/api/learning.
 import { getMe } from "@/shared/auth/server";
 import { Link } from "@/shared/i18n/navigation";
 import { localized } from "@/shared/lib/localized";
-import { Card, Heading, Icon } from "@/shared/ui";
+import { Card, Heading, Icon, PageShell, RetryState } from "@/shared/ui";
 
 export const instant = false;
 
@@ -20,17 +20,30 @@ export default async function TopicPage({
   const me = await getMe();
   if (!me) return null;
 
-  const [roadmap, detail] = await Promise.all([fetchRoadmapServer(roadmapId), fetchMyRoadmapServer(roadmapId)]);
-  if (!roadmap) notFound();
+  const [roadmapRead, detailRead] = await Promise.all([
+    fetchRoadmapServer(roadmapId),
+    fetchMyRoadmapServer(roadmapId),
+  ]);
+  if (roadmapRead.kind === "missing") notFound();
+  if (roadmapRead.kind !== "ok" || (detailRead.kind !== "ok" && detailRead.kind !== "missing")) {
+    return (
+      <PageShell narrow>
+        <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
+      </PageShell>
+    );
+  }
+  const roadmap = roadmapRead.value;
+  const detail = detailRead.kind === "ok" ? detailRead.value : null;
 
   const view = topicViews(roadmap, detail).find((item) => item.topic.id === topicId);
   if (!view) notFound();
 
   const status = view.progress?.status ?? "todo";
-  const version = view.progress ? `"${view.progress.version}"` : null;
+  // A started roadmap has no record for a topic until its first change: that is version 0.
+  const version = detail ? (view.progress?.version ?? 0) : null;
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8">
+    <PageShell narrow>
       <div className="space-y-1">
         <p className="text-xs text-muted">{localized(roadmap.title, locale)}</p>
         <Heading>{localized(view.topic.title, locale)}</Heading>
@@ -78,7 +91,7 @@ export default async function TopicPage({
           <TopicActions
             roadmapId={roadmapId}
             topicId={topicId}
-            status={view.progress?.status ?? null}
+            status={status}
             version={version}
           />
         </div>
@@ -87,6 +100,6 @@ export default async function TopicPage({
       <Link href={`/learn/${roadmapId}`} className="inline-block text-sm text-accent-text underline">
         {t("backToRoadmap")}
       </Link>
-    </main>
+    </PageShell>
   );
 }

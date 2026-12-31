@@ -1,40 +1,24 @@
 import { getLocale, getTranslations } from "next-intl/server";
+import { getSkills, getTracks } from "@/shared/api/catalogue.server";
 import { Link } from "@/shared/i18n/navigation";
-import { Button, Card, Chip, EmptyState, ErrorState, Heading } from "@/shared/ui";
-import { CreateTeamForm, EnrollButton } from "./actions";
-import { getMission, getSkills, getTracks, listMissions } from "./data.server";
-import { difficultyLevel, type MissionFilters } from "./model";
 import { localized } from "@/shared/lib/localized";
+import {
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  FilterChips,
+  MissionCard,
+  PageHeader,
+  PageShell,
+  RetryState,
+} from "@/shared/ui";
+import { CreateTeamForm, EnrollButton } from "./actions";
+import { getMission, listMissions } from "./data.server";
+import { difficultyLevel, type MissionFilters } from "./model";
+import { SubmissionForm } from "./workspace";
 
 const base = "/missions";
-
-function Frame({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-8 sm:px-8">{children}</main>;
-}
-
-function Title({ eyebrow, title, summary }: { eyebrow: string; title: string; summary?: string }) {
-  return (
-    <header className="grid max-w-3xl gap-3">
-      <p className="font-bold text-accent-text">{eyebrow}</p>
-      <Heading>{title}</Heading>
-      {summary && <p className="max-w-prose text-lg text-muted">{summary}</p>}
-    </header>
-  );
-}
-
-function Retry({ href, title, text, action }: { href: string; title: string; text: string; action: string }) {
-  return (
-    <ErrorState
-      title={title}
-      text={text}
-      action={
-        <Button size="sm" variant="secondary" asChild>
-          <a href={href}>{action}</a>
-        </Button>
-      }
-    />
-  );
-}
 
 export async function MissionCatalogue({ filters }: { filters: MissionFilters }) {
   const [locale, t, list, tracks] = await Promise.all([
@@ -46,33 +30,26 @@ export async function MissionCatalogue({ filters }: { filters: MissionFilters })
   const skills = await getSkills(
     [...new Set(list.kind === "ok" ? list.value.items.flatMap((item) => item.skillIds) : [])],
   );
-  const skillName = (id: string) => {
-    const skill = skills.matches.get(id);
-    return skill ? localized(skill.name, locale) : null;
-  };
+  const skillName = (id: string) => localized(skills.matches.get(id)?.name, locale);
   const active = filters.trackId ?? null;
   return (
-    <Frame>
-      <Title eyebrow={t("practice")} title={t("catalogue")} summary={t("catalogueIntro")} />
+    <PageShell>
+      <PageHeader eyebrow={t("practice")} title={t("catalogue")} summary={t("catalogueIntro")} />
       {tracks.kind === "ok" && tracks.value.items.length > 0 && (
-        <nav aria-label={t("filters")} className="flex flex-wrap gap-2">
-          <Button size="sm" variant={active ? "secondary" : "primary"} asChild>
-            <Link href={base}>{t("allTracks")}</Link>
-          </Button>
-          {tracks.value.items.map((track) => (
-            <Button
-              key={track.id}
-              size="sm"
-              variant={active === track.id ? "primary" : "secondary"}
-              asChild
-            >
-              <Link href={`${base}?trackId=${track.id}`}>{localized(track.name, locale)}</Link>
-            </Button>
-          ))}
-        </nav>
+        <FilterChips
+          label={t("filters")}
+          items={[
+            { href: base, label: t("allTracks"), current: !active },
+            ...tracks.value.items.map((track) => ({
+              href: `${base}?trackId=${track.id}`,
+              label: localized(track.name, locale),
+              current: active === track.id,
+            })),
+          ]}
+        />
       )}
       {list.kind !== "ok" ? (
-        <Retry href={`/${locale}${base}`} title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
+        <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
       ) : list.value.items.length === 0 ? (
         <EmptyState
           title={t("empty")}
@@ -88,28 +65,23 @@ export async function MissionCatalogue({ filters }: { filters: MissionFilters })
       ) : (
         <ul className="grid gap-5 sm:grid-cols-2">
           {list.value.items.map((mission) => (
-            <li key={mission.id}>
-              <Card className="grid h-full content-start justify-items-start gap-3">
-                <Chip tone={mission.kind === "team" ? "sun" : "surface"}>{t(mission.kind)}</Chip>
-                <h2 className="text-xl font-black">
-                  <bdi>{mission.title}</bdi>
-                </h2>
-                <p className="text-sm text-muted">
-                  {t("facts", { difficulty: difficultyLevel(mission.difficulty) ?? 0 })} ·{" "}
-                  {t("hoursValue", { hours: mission.estHours })}
-                </p>
-                {mission.skillIds.length > 0 && (
-                  <p className="text-sm text-muted">
-                    {mission.skillIds
-                      .map((id) => skillName(id))
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                )}
-                <Button size="sm" variant="secondary" asChild>
-                  <Link href={`${base}/${mission.id}`}>{t("open")}</Link>
-                </Button>
-              </Card>
+            <li key={mission.id} className="grid">
+              <MissionCard
+                eyebrow={t(mission.kind)}
+                title={mission.title}
+                brief={[
+                  t("facts", { difficulty: difficultyLevel(mission.difficulty) ?? 0 }),
+                  t("hoursValue", { hours: mission.estHours }),
+                  ...mission.skillIds.map(skillName).filter(Boolean),
+                ].join(" · ")}
+                status="open"
+                statusLabel={t("statusOpen")}
+                action={
+                  <Button size="sm" asChild>
+                    <Link href={`${base}/${mission.id}`}>{t("open")}</Link>
+                  </Button>
+                }
+              />
             </li>
           ))}
         </ul>
@@ -117,7 +89,28 @@ export async function MissionCatalogue({ filters }: { filters: MissionFilters })
       {list.kind === "ok" && list.value.nextCursor && (
         <p className="text-sm text-muted">{t("morePages")}</p>
       )}
-    </Frame>
+    </PageShell>
+  );
+}
+
+async function MissionUnavailable({ failed }: { failed: boolean }) {
+  const t = await getTranslations("mission");
+  return (
+    <PageShell narrow>
+      {failed ? (
+        <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
+      ) : (
+        <EmptyState
+          title={t("missingMission")}
+          text={t("missingMissionHint")}
+          action={
+            <Button size="sm" variant="secondary" asChild>
+              <Link href={base}>{t("backToCatalogue")}</Link>
+            </Button>
+          }
+        />
+      )}
+    </PageShell>
   );
 }
 
@@ -127,98 +120,88 @@ export async function MissionDetail({ missionId }: { missionId: string }) {
     getTranslations("mission"),
     getMission(missionId),
   ]);
-  if (mission.kind === "missing") {
-    return (
-      <Frame>
-        <EmptyState title={t("missingMission")} text={t("missingMissionHint")} />
-        <Button size="sm" variant="secondary" asChild>
-          <Link href={base}>{t("backToCatalogue")}</Link>
-        </Button>
-      </Frame>
-    );
-  }
-  if (mission.kind !== "ok") {
-    return (
-      <Frame>
-        <Retry
-          href={`/${locale}${base}/${missionId}`}
-          title={t("readFailed")}
-          text={t("readFailedHint")}
-          action={t("retry")}
-        />
-      </Frame>
-    );
-  }
+  if (mission.kind !== "ok") return <MissionUnavailable failed={mission.kind !== "missing"} />;
   const value = mission.value;
   const lookup = await getSkills(value.skillIds);
+  const skillNames = value.skillIds
+    .map((id) => localized(lookup.matches.get(id)?.name, locale))
+    .filter(Boolean);
+  const facts = [
+    [t("difficulty"), t("level", { level: difficultyLevel(value.difficulty) ?? 0 })],
+    [t("hours"), t("hoursValue", { hours: value.estHours })],
+    [
+      t("teamSize"),
+      value.teamMin === value.teamMax
+        ? t("teamSizeExact", { max: value.teamMax })
+        : t("teamSizeRange", { min: value.teamMin, max: value.teamMax }),
+    ],
+  ];
   return (
-    <Frame>
-      <Title eyebrow={t(value.kind)} title={value.title} summary={value.brief} />
+    <PageShell narrow>
+      <PageHeader eyebrow={t(value.kind)} title={value.title} summary={value.brief} />
       <Card className="grid gap-4">
-        <h2 className="text-lg font-bold">{t("factsTitle")}</h2>
+        <h2 className="m-0 text-lg font-bold">{t("factsTitle")}</h2>
         <dl className="grid gap-2 text-sm">
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted">{t("difficulty")}</dt>
-            <dd>{t("level", { level: difficultyLevel(value.difficulty) ?? 0 })}</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted">{t("hours")}</dt>
-            <dd>{t("hoursValue", { hours: value.estHours })}</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted">{t("teamSize")}</dt>
-            <dd>
-              {value.teamMin === value.teamMax
-                ? t("teamSizeExact", { max: value.teamMax })
-                : t("teamSizeRange", { min: value.teamMin, max: value.teamMax })}
-            </dd>
-          </div>
+          {facts.map(([term, detail]) => (
+            <div key={term} className="flex justify-between gap-3">
+              <dt className="text-muted">{term}</dt>
+              <dd>{detail}</dd>
+            </div>
+          ))}
         </dl>
-        {value.skillIds.length > 0 && (
-          <div className="grid gap-2">
-            <h3 className="text-sm font-bold">{t("skills")}</h3>
-            <p className="text-sm text-muted">
-              {value.skillIds
-                .map((id) => {
-                  const skill = lookup.matches.get(id);
-                  return skill ? localized(skill.name, locale) : null;
-                })
-                .filter(Boolean)
-                .join(" · ") || t("skillsUnknown")}
-            </p>
+        {skillNames.length > 0 && (
+          <div className="flex flex-wrap gap-2" aria-label={t("skills")}>
+            {skillNames.map((name) => (
+              <Chip key={name}>{name}</Chip>
+            ))}
           </div>
         )}
       </Card>
       <Card className="grid gap-3">
-        <h2 className="text-lg font-bold">{t("deliverables")}</h2>
-        <ul className="grid gap-2">
-          {value.deliverables.map((item) => (
-            <li key={item.key} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <bdi>{t(`type_${item.type}`)}</bdi>
-              <span className="text-muted">{item.required ? t("required") : t("optional")}</span>
-            </li>
-          ))}
-        </ul>
-        {value.deliverables.length === 0 && <p className="text-sm text-muted">{t("noDeliverables")}</p>}
+        <h2 className="m-0 text-lg font-bold">{t("deliverables")}</h2>
+        {value.deliverables.length === 0 ? (
+          <p className="text-sm text-muted">{t("noDeliverables")}</p>
+        ) : (
+          <ul className="grid gap-2">
+            {value.deliverables.map((item) => (
+              <li key={item.key} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <bdi>{t(`type_${item.type}`)}</bdi>
+                <span className="text-muted">{item.required ? t("required") : t("optional")}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
-      <Card className="grid gap-3">
-        <h2 className="text-lg font-bold">{t("rubric")}</h2>
-        <p className="text-sm text-muted">{t("rubricMissing")}</p>
-      </Card>
-      <Card className="grid gap-3">
-        <h2 className="text-lg font-bold">{t("start")}</h2>
+      <Card className="grid justify-items-start gap-3">
+        <h2 className="m-0 text-lg font-bold">{t("start")}</h2>
         {value.kind === "individual" ? (
           <EnrollButton missionId={value.id} />
         ) : (
-          <>
-            <CreateTeamForm missionId={value.id} maxMembers={value.teamMax} />
-            <p className="text-sm text-muted">{t("teamJoinMissing")}</p>
-          </>
+          <CreateTeamForm missionId={value.id} maxMembers={value.teamMax} />
         )}
+        <Button size="sm" variant="text" asChild>
+          <Link href={`${base}/${value.id}/submit`}>{t("alreadyStarted")}</Link>
+        </Button>
       </Card>
-      <Button size="sm" variant="secondary" asChild>
+      <Button size="sm" variant="secondary" asChild className="justify-self-start">
         <Link href={base}>{t("backToCatalogue")}</Link>
       </Button>
-    </Frame>
+    </PageShell>
+  );
+}
+
+/** Hand in the work for a mission the student has already started. */
+export async function MissionWorkspace({ missionId }: { missionId: string }) {
+  const [t, mission] = await Promise.all([getTranslations("mission"), getMission(missionId)]);
+  if (mission.kind !== "ok") return <MissionUnavailable failed={mission.kind !== "missing"} />;
+  const value = mission.value;
+  return (
+    <PageShell narrow>
+      <PageHeader eyebrow={t("workspaceEyebrow")} title={value.title} summary={t("workspaceIntro")} />
+      <SubmissionForm missionId={value.id} deliverables={value.deliverables} />
+      <Button size="sm" variant="text" asChild className="justify-self-start">
+        <Link href={`${base}/${value.id}`}>{t("backToMission")}</Link>
+      </Button>
+    </PageShell>
   );
 }

@@ -32,6 +32,7 @@ const ICONS = {
   trash: { mirror: false, d: <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6" /> },
   download: { mirror: false, d: <path d="M12 3v12M7 11l5 5 5-5M4 21h16" /> },
   upload: { mirror: false, d: <path d="M12 16V4M7 9l5-5 5 5M4 21h16" /> },
+  more: { mirror: false, d: <path d="M5 12h.01M12 12h.01M19 12h.01" /> },
   home: { mirror: false, d: <path d="M3 11l9-8 9 8M5 10v11h5v-6h4v6h5V10" /> },
 } satisfies Record<string, Glyph>;
 

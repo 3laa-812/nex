@@ -49,7 +49,6 @@ export async function CareerFitPage() {
       : [];
   const numerals = { numberingSystem: "latn" } as const;
   const num = (n: number) => fmt.number(n, { ...numerals, maximumFractionDigits: 2 });
-  const retry = `/${locale}/career-fit`;
 
   return (
     <PageFrame>
@@ -58,7 +57,7 @@ export async function CareerFitPage() {
       </PageLink>
       <PageTitle eyebrow={t("exploration")} title={t("title")} summary={t("intro")} />
       {fit.kind !== "ok" ? (
-        <ReadFailure href={retry} />
+        <ReadFailure />
       ) : (
         <>
           <Card tone="sun" className="grid justify-items-start gap-3">
@@ -132,7 +131,7 @@ export async function CareerFitPage() {
         </>
       )}
       {profile.kind === "error" ? (
-        <ReadFailure href={retry} />
+        <ReadFailure />
       ) : (
         <section aria-labelledby="target-role" className="grid gap-4">
           <h2 id="target-role" className="text-2xl font-black">
@@ -158,7 +157,7 @@ export async function CareerFitPage() {
                 <p className="text-muted">{t("skillMethod")}</p>
               </Card>
               {(gap?.kind === "error" || skills.kind === "error") && (
-                <ReadFailure href={retry} />
+                <ReadFailure />
               )}
               {requirements.length > 0 ? (
                 <ul className="grid gap-4 sm:grid-cols-2">
