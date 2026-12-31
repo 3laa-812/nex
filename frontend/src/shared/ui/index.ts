@@ -5,6 +5,7 @@ export { Button } from "./button";
 export { Card } from "./card";
 export { Checkbox, Switch } from "./checkbox";
 export { Chip, StatusChip, type Status } from "./chip";
+export { ConfirmButton } from "./confirm-button";
 export { ChoiceGroup, MultiChoiceGroup } from "./choice-group";
 export { Input, PasswordInput, Select, Textarea } from "./field";
 export { Grain } from "./grain";

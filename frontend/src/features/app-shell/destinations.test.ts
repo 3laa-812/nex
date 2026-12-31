@@ -18,6 +18,7 @@ describe("destinationsFor", () => {
       "careerFit",
       "evidence",
       "mentors",
+      "sessions",
       "settings",
     ]);
   });
@@ -30,6 +31,7 @@ describe("destinationsFor", () => {
       "careerFit",
       "evidence",
       "mentors",
+      "sessions",
       "mentoring",
       "settings",
     ]);
@@ -42,6 +44,7 @@ describe("destinationsFor", () => {
       "careerFit",
       "evidence",
       "mentors",
+      "sessions",
       "reviewer",
       "mentoring",
       "admin",
@@ -57,6 +60,7 @@ describe("destinationsFor", () => {
       "careerFit",
       "evidence",
       "mentors",
+      "sessions",
       "reviewer",
       "settings",
     ]);
@@ -74,6 +78,7 @@ describe("destinationsFor", () => {
       "careerFit",
       "evidence",
       "mentors",
+      "sessions",
       "reviewer",
       "settings",
     ]);

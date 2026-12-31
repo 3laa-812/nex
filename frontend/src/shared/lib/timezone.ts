@@ -59,3 +59,24 @@ export function formatDayTime(
     timeZone: safeZone(zone),
   }).format(date);
 }
+
+const intlLocale = (locale: string) => (locale === "ar" ? "ar-EG-u-ca-gregory-nu-latn" : "en-GB");
+
+/** "Sunday 4 January", for grouping times by the reader's local day. */
+export function formatDay(value: Date, locale: string, zone: string | null | undefined): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: safeZone(zone),
+  }).format(value);
+}
+
+/** The clock time only. */
+export function formatTime(value: Date, locale: string, zone: string | null | undefined): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: safeZone(zone),
+  }).format(value);
+}

@@ -148,7 +148,10 @@ export default async function HomePage() {
               {upcoming.map((booking) => (
                 <li key={booking.id}>
                   {t(booking.kind === "mock_interview" ? "bookingMockInterview" : "bookingSession")} ·{" "}
-                  <span dir="ltr">{formatDateTime(booking.start, locale, me.timezone)}</span>
+                  <span dir="ltr">{formatDateTime(booking.start, locale, me.timezone)}</span>{" "}
+                  <Link href={`/sessions/${booking.id}`} className="underline">
+                    {t("openBooking")}
+                  </Link>
                 </li>
               ))}
             </ul>
