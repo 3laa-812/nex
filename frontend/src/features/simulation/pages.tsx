@@ -8,7 +8,8 @@ import {
   getTracks,
   listSimulations,
 } from "./data.server";
-import { isId, localized } from "./model";
+import { DecisionForm, ReflectionForm, StartRunButton } from "./actions";
+import { isId, localized, positionIn } from "./model";
 import { Button, EmptyState } from "@/shared/ui";
 import { Link } from "@/shared/i18n/navigation";
 import { PageFrame, PageLink, PageTitle, ReadFailure, SurfaceNotice } from "./ui";
@@ -171,10 +172,7 @@ export async function SimulationIntroduction({
               !skills.matches.size && <p className="text-muted">{t("noSkills")}</p>
             )}
           </Card>
-          <SurfaceNotice title={t("runUnavailable")}>
-            <p className="text-muted">{t("runUnavailableHint")}</p>
-            <PageLink href={`${intro(sim.id)}/run`}>{t("runAvailability")}</PageLink>
-          </SurfaceNotice>
+          {sim.steps.length > 0 && <StartRunButton simulationId={sim.id} label={t("start")} />}
         </>
       )}
     </PageFrame>
@@ -216,35 +214,51 @@ export async function SimulationRunPage({
       : null;
   if (known?.run.status === "completed" && validRunId)
     redirect({ href: result(validRunId), locale });
+  const scenario = sim.kind === "ok" ? sim.value : null;
+  const position =
+    scenario && known ? positionIn(scenario.steps, known.steps) : ({ kind: "unknown" } as const);
+  const startAgain = (
+    <StartRunButton simulationId={simulationId} label={t("startAgain")} />
+  );
   return (
-    <PageFrame>
+    <PageFrame narrow>
       <PageLink href={intro(simulationId)} back>
         {t("intro")}
       </PageLink>
       <PageTitle
         eyebrow={t("run")}
-        title={sim.kind === "ok" ? <bdi>{sim.value.title}</bdi> : t("run")}
+        title={scenario ? <bdi>{scenario.title}</bdi> : t("run")}
       />
-      {data?.kind === "error" || (sim.kind === "error" && !known) ? (
+      {data?.kind === "error" || sim.kind === "error" ? (
         <ReadFailure />
-      ) : sim.kind === "missing" && !known ? (
+      ) : !scenario ? (
         <SurfaceNotice title={t("missingSimulation")} />
-      ) : runId !== undefined && !known ? (
-        <SurfaceNotice title={t("missingRun")} />
-      ) : known?.run.status === "abandoned" ? (
-        <SurfaceNotice title={t("abandoned")} />
-      ) : (
-        <SurfaceNotice title={t("runUnavailable")}>
-          {known && (
-            <p>
-              {t("answered", {
-                count: fmt.number(known.steps.length, { numberingSystem: "latn" }),
-              })}
-            </p>
-          )}
-          <p className="text-muted">
-            {t(known ? "resumeUnavailable" : "runUnavailableHint")}
+      ) : runId === undefined ? (
+        <StartRunButton simulationId={simulationId} label={t("start")} />
+      ) : !known || !validRunId ? (
+        <SurfaceNotice title={t("missingRun")}>{startAgain}</SurfaceNotice>
+      ) : known.run.status === "abandoned" ? (
+        <SurfaceNotice title={t("abandoned")}>{startAgain}</SurfaceNotice>
+      ) : position.kind === "step" ? (
+        <Card className="grid gap-4">
+          <p className="m-0 text-sm text-muted">
+            {t("decisionNumber", {
+              number: fmt.number(known.steps.length + 1, { numberingSystem: "latn" }),
+            })}
           </p>
+          <DecisionForm
+            key={position.step.id}
+            simulationId={simulationId}
+            runId={validRunId}
+            stepId={position.step.id}
+            prompt={position.step.prompt}
+            options={position.step.options}
+          />
+        </Card>
+      ) : (
+        <SurfaceNotice title={t("cannotContinue")}>
+          <p className="text-muted">{t("cannotContinueHint")}</p>
+          {startAgain}
         </SurfaceNotice>
       )}
     </PageFrame>
@@ -306,14 +320,13 @@ export async function SimulationResult({
               <p>{t("noScore")}</p>
             )}
             <p>{t("scoreHint")}</p>
-            <p>{t("answered", { count: num(detail.steps.length) })}</p>
+            <p>{t("decisionsMade", { count: num(detail.steps.length) })}</p>
           </Card>
-          <SurfaceNotice title={t("reflection")}>
-            <p className="text-muted">{t("reflectionUnavailable")}</p>
-            <PageLink href="/career-fit" primary>
-              {careerTitle("title")}
-            </PageLink>
-          </SurfaceNotice>
+          <Card className="grid gap-4">
+            <h2 className="m-0 text-xl font-bold">{t("reflection")}</h2>
+            <ReflectionForm runId={detail.run.id} />
+          </Card>
+          <PageLink href="/career-fit">{careerTitle("title")}</PageLink>
         </>
       )}
     </PageFrame>

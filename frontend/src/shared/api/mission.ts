@@ -24,6 +24,13 @@ export const createTeam = (missionId: string, name: string, key: string) =>
     }),
   );
 
+export const joinTeam = (teamId: string, key: string) =>
+  send(() =>
+    api.POST("/v1/teams/{id}/join", {
+      params: { path: { id: teamId }, header: keyed(key) },
+    }),
+  );
+
 export const leaveTeam = (teamId: string) =>
   send(() => api.DELETE("/v1/teams/{id}/members/me", { params: { path: { id: teamId } } }));
 

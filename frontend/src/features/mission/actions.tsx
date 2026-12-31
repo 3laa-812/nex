@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { useTranslations } from "next-intl";
-import { appendProcessLog, createTeam, enroll, leaveTeam, resubmit, type ProcessKind } from "@/shared/api/mission";
+import { useLocale, useTranslations } from "next-intl";
+import { appendProcessLog, createTeam, enroll, joinTeam, leaveTeam, resubmit, type ProcessKind } from "@/shared/api/mission";
 import { useRouter } from "@/shared/i18n/navigation";
 import { useMutation } from "@/shared/lib/use-mutation";
 import { Button, ChoiceGroup, Input, Textarea, WriteError } from "@/shared/ui";
@@ -31,18 +31,20 @@ export function EnrollButton({ missionId }: { missionId: string }) {
 /** Create a team, which also enrolls the caller, then open the workspace. */
 export function CreateTeamForm({ missionId, maxMembers }: { missionId: string; maxMembers: number }) {
   const t = useTranslations("mission");
-  const router = useRouter();
   const [name, setName] = useState("");
+  const [teamId, setTeamId] = useState<string>();
   const { run, pending, done, failure, code } = useMutation(
     useCallback((value: string, key: string) => createTeam(missionId, value, key), [missionId]),
   );
+  if (teamId) return <TeamInvite missionId={missionId} teamId={teamId} />;
   return (
     <form
       className="grid justify-items-start gap-3"
       onSubmit={async (event) => {
         event.preventDefault();
         if (!name.trim()) return;
-        if ((await run(name.trim()))?.ok) router.push(`/missions/${missionId}/submit`);
+        const result = await run(name.trim());
+        if (result?.ok) setTeamId(result.value.id);
       }}
     >
       <Input
@@ -57,6 +59,65 @@ export function CreateTeamForm({ missionId, maxMembers }: { missionId: string; m
       </Button>
       <WriteError failure={failure} code={code} />
     </form>
+  );
+}
+
+/** There is no team list, so teammates join from a link the creator shares. */
+function TeamInvite({ missionId, teamId }: { missionId: string; teamId: string }) {
+  const t = useTranslations("mission");
+  const locale = useLocale();
+  const router = useRouter();
+  const [copied, setCopied] = useState(false);
+  const path = `/${locale}/teams/${teamId}/join`;
+  return (
+    <div className="grid justify-items-start gap-3">
+      <p className="m-0" role="status">
+        {t("teamCreated")}
+      </p>
+      <Input label={t("inviteLink")} help={t("inviteHelp")} ltrData readOnly value={path} />
+      <div className="flex flex-wrap gap-3">
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(window.location.origin + path);
+              setCopied(true);
+            } catch {
+              // The link stays selectable in the field above.
+            }
+          }}
+        >
+          {copied ? t("copied") : t("copyLink")}
+        </Button>
+        <Button size="sm" onClick={() => router.push(`/missions/${missionId}/submit`)}>
+          {t("goToWorkspace")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function JoinTeamButton({ teamId }: { teamId: string }) {
+  const t = useTranslations("mission");
+  const router = useRouter();
+  const { run, pending, done, failure, code } = useMutation(
+    useCallback((id: string, key: string) => joinTeam(id, key), []),
+  );
+  return (
+    <div className="grid justify-items-start gap-2">
+      <Button
+        size="sm"
+        loading={pending || done}
+        onClick={async () => {
+          const result = await run(teamId);
+          if (result?.ok) router.push(`/missions/${result.value.missionId}/submit`);
+        }}
+      >
+        {t("joinTeam")}
+      </Button>
+      <WriteError failure={failure} code={code} />
+    </div>
   );
 }
 

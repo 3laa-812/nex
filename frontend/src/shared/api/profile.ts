@@ -1,3 +1,4 @@
+import { send } from "./result";
 import { api } from "./client";
 import type { components } from "./schema";
 
@@ -63,3 +64,8 @@ export function localized(
   const bag = value as unknown as Record<string, string | undefined>;
   return bag[locale] ?? bag.en ?? bag.ar ?? "";
 }
+
+export type Visibility = components["schemas"]["ProfileSettings"]["visibility"];
+
+export const setProfileVisibility = (visibility: Visibility) =>
+  send(() => api.PATCH("/v1/me/profile-visibility", { body: { visibility } }));

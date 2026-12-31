@@ -15,6 +15,7 @@ import { localized } from "@/shared/lib/localized";
 import { formatDayTime } from "@/shared/lib/timezone";
 import { requireSession } from "@/shared/auth/guards";
 import { getSkills } from "@/shared/api/catalogue.server";
+import { VisibilityForm } from "./actions";
 import { getEvidence, getProfile, getPublicProfile, getSkillState } from "./data.server";
 import { confidenceKey, confidenceWord, countByKind, isHandle, levelOf, newestFirst } from "./model";
 
@@ -156,7 +157,10 @@ export async function EvidencePage() {
         )}
       </Card>
 
-      <p className="text-sm text-muted">{t("publicHint")}</p>
+      <Card className="grid gap-3">
+        <h2 className="m-0 text-lg font-bold">{t("visibilityTitle")}</h2>
+        <VisibilityForm handle={me.handle ?? null} />
+      </Card>
     </PageShell>
   );
 }

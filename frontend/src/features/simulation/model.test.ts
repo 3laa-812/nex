@@ -1,3 +1,4 @@
+import { positionIn } from "./model";
 import { describe, expect, it } from "vitest";
 import { isId, localized, supportedGap } from "./model";
 
@@ -23,5 +24,32 @@ describe("career-fit presentation", () => {
     expect(isId(skillId)).toBe(true);
     expect(isId(`${skillId}?runId=other`)).toBe(false);
     expect(isId(`${skillId}/steps`)).toBe(false);
+  });
+});
+
+describe("positionIn", () => {
+  const step = (id: string, position: number) => ({ id, position, prompt: id, options: [] });
+  const steps = [step("c", 3), step("a", 1), step("b", 2)];
+  const answer = (result: Record<string, unknown>, createdAt = "2027-01-01T00:00:00Z") => ({
+    id: createdAt,
+    stepId: "a",
+    stepKey: "a",
+    createdAt,
+    result,
+  });
+  it("starts at the lowest position", () => {
+    expect(positionIn(steps, [])).toEqual({ kind: "step", step: steps[1] });
+  });
+  it("follows the branch the server named", () => {
+    expect(positionIn(steps, [answer({ nextStepId: "c" })])).toEqual({
+      kind: "step",
+      step: steps[0],
+    });
+  });
+  it("ends on a terminal decision", () => {
+    expect(positionIn(steps, [answer({ terminal: true })])).toEqual({ kind: "finished" });
+  });
+  it("does not guess when the next step is not named", () => {
+    expect(positionIn(steps, [answer({ accepted: true })])).toEqual({ kind: "unknown" });
   });
 });

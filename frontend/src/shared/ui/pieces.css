@@ -80,6 +80,8 @@
   [dir="rtl"] .nex-skeleton span { animation-direction: reverse; }
 
   /* ---------- File picker ---------- */
+  /* Fields keep their full width inside grids that start-align their actions. */
+  .nex-field, .nex-choices { justify-self: stretch; }
   .nex-field input[type="file"] { padding-block: 9px; cursor: pointer; }
   .nex-field input[type="file"]:disabled { cursor: not-allowed; }
   .nex-field input[type="file"]::file-selector-button {
