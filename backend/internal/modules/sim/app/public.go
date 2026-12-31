@@ -197,6 +197,14 @@ func (s *Service) SubmitStep(ctx context.Context, userID, runID uuid.UUID, stepK
 			return domain.ErrInvalidChoice
 		}
 		result := map[string]any{"accepted": true, "terminal": expected.Terminal}
+		// Scripts branch, so the client cannot work out what comes next itself.
+		if !expected.Terminal {
+			next, err := sim.NextStepAfter(expected.ID, choice)
+			if err != nil {
+				return err
+			}
+			result["nextStepId"] = next.ID
+		}
 		out, created, err := s.runs.SubmitStep(ctx, tx, domain.RunStep{
 			ID: uuid.New(), RunID: runID, StepID: expected.ID,
 			StepKey: stepKey, Choice: choice, Result: result, CreatedAt: s.clock().UTC(),
