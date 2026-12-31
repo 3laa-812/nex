@@ -87,14 +87,16 @@ export function destinationsFor(roles: readonly string[]) {
 type Groups = ReturnType<typeof destinationsFor>;
 
 /**
- * The phone dock holds four (DESIGN.md §8) and there are six destinations for a
- * student, so it carries home and the three practice pages a student lives in.
- * Career fit and the role areas stay in the sidebar; career fit is linked from
- * the simulation catalogue, and the account page is in the header menu on every
- * viewport, so neither is a dead end. Change the slice to move a page in.
+ * The phone dock: home, missions, proof and mentors, then "More" with every
+ * other destination the role allows, so nothing is unreachable on a phone.
  */
+const DOCK: readonly DestinationKey[] = ["home", "missions", "evidence", "mentors"];
+
 export function dockDestinations({ main, practice, areas, account }: Groups) {
-  return [...main, ...practice.slice(0, 3), ...areas, ...account].slice(0, 4);
+  const all = [...main, ...practice, ...areas, ...account];
+  const dock = DOCK.flatMap((key) => all.find((item) => item.key === key) ?? []);
+  const more = all.filter((item) => !DOCK.includes(item.key));
+  return { dock, more };
 }
 
 /** The href to mark current, matching whole path segments only. */

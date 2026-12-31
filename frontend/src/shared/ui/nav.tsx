@@ -44,17 +44,22 @@ export function TabBar({
   label,
   current,
   items,
+  more,
 }: {
   label: string;
   current: string;
   items: readonly NavItem[];
+  /** A last slot that opens the panel holding every other destination. */
+  more?: { label: string; panelId: string; current: boolean };
 }) {
-  const active = items.findIndex((item) => item.href === current);
+  const slots = items.length + (more ? 1 : 0);
+  const found = items.findIndex((item) => item.href === current);
+  const active = found >= 0 ? found : more?.current ? items.length : -1;
   return (
     <nav
       className="nex-tabbar"
       aria-label={label}
-      style={{ "--nex-tabs": items.length, "--nex-tab": active } as CSSProperties}
+      style={{ "--nex-tabs": slots, "--nex-tab": active } as CSSProperties}
     >
       {active >= 0 && (
         <span className="nex-tabbar-thumb" aria-hidden="true">
@@ -72,6 +77,12 @@ export function TabBar({
           <span>{item.label}</span>
         </Link>
       ))}
+      {more && (
+        <button type="button" popoverTarget={more.panelId} data-current={more.current || undefined}>
+          <Icon name="more" />
+          <span>{more.label}</span>
+        </button>
+      )}
     </nav>
   );
 }

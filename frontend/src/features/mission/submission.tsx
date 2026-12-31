@@ -1,39 +1,47 @@
 import { getLocale, getTranslations } from "next-intl/server";
+import { requireSession } from "@/shared/auth/guards";
 import { Link } from "@/shared/i18n/navigation";
 import { formatDayTime } from "@/shared/lib/timezone";
-import { Button, Card, Chip, EmptyState, ErrorState, Heading } from "@/shared/ui";
+import {
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  PageHeader,
+  PageShell,
+  RetryState,
+  StatusChip,
+  VerifiedCoin,
+} from "@/shared/ui";
 import { ProcessLogForm, ResubmitButton } from "./actions";
 import { getMission, getProcessLog, getSubmission } from "./data.server";
 import { deliverableTypeKey, submissionStateKey, typeKeyOf } from "./model";
 
 const base = "/missions";
+const CHIP_STATUS = {
+  draft: "in_progress",
+  submitted: "in_review",
+  in_review: "in_review",
+  verified: "verified",
+  needs_revision: "in_progress",
+} as const;
 
 export async function SubmissionPage({ submissionId }: { submissionId: string }) {
-  const [locale, t, submission] = await Promise.all([
-    getLocale(),
+  const locale = await getLocale();
+  const [me, t, submission] = await Promise.all([
+    requireSession(locale),
     getTranslations("mission"),
     getSubmission(submissionId),
   ]);
-  if (submission.kind === "missing") {
-    return (
-      <main className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:px-8">
-        <EmptyState title={t("missingSubmission")} text={t("missingSubmissionHint")} />
-      </main>
-    );
-  }
   if (submission.kind !== "ok") {
     return (
-      <main className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:px-8">
-        <ErrorState
-          title={t("readFailed")}
-          text={t("readFailedHint")}
-          action={
-            <Button size="sm" variant="secondary" asChild>
-              <a href={`/${locale}/submissions/${submissionId}`}>{t("retry")}</a>
-            </Button>
-          }
-        />
-      </main>
+      <PageShell narrow>
+        {submission.kind === "error" ? (
+          <RetryState title={t("readFailed")} text={t("readFailedHint")} action={t("retry")} />
+        ) : (
+          <EmptyState title={t("missingSubmission")} text={t("missingSubmissionHint")} />
+        )}
+      </PageShell>
     );
   }
   const value = submission.value;
@@ -50,24 +58,35 @@ export async function SubmissionPage({ submissionId }: { submissionId: string })
     const messageKey = type ? typeKeyOf(type) : deliverableTypeKey(key);
     return messageKey ? t(messageKey) : key;
   };
+  const when = (at: string) => formatDayTime(at, locale, me.timezone);
   return (
-    <main className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-8 sm:px-8">
-      <header className="grid max-w-3xl gap-3">
-        <p className="font-bold text-accent-text">{t("submissionEyebrow")}</p>
-        <Heading>{mission.kind === "ok" ? mission.value.title : t("submissionTitle")}</Heading>
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          <Chip tone="surface">{t(submissionStateKey(value.state))}</Chip>
+    <PageShell narrow>
+      <PageHeader
+        eyebrow={t("submissionEyebrow")}
+        title={mission.kind === "ok" ? mission.value.title : t("submissionTitle")}
+      >
+        <p className="m-0 flex flex-wrap items-center gap-3 text-sm">
+          <StatusChip status={CHIP_STATUS[value.state as keyof typeof CHIP_STATUS] ?? "in_review"}>
+            {t(submissionStateKey(value.state))}
+          </StatusChip>
           <span className="text-muted">{t("attemptValue", { attempt: value.attempt })}</span>
           {value.submittedAt && (
-            <span className="text-muted">
-              {t("submittedValue", { when: formatDayTime(value.submittedAt, locale, null) })}
-            </span>
+            <span className="text-muted">{t("submittedValue", { when: when(value.submittedAt) })}</span>
           )}
         </p>
-      </header>
+        {value.state === "verified" && <VerifiedCoin label={t("state_verified")} />}
+      </PageHeader>
+
+      {value.state === "needs_revision" && (
+        <Card tone="sun" className="grid justify-items-start gap-3">
+          <h2 className="m-0 text-lg font-bold">{t("nextStep")}</h2>
+          <p className="m-0 text-sm">{t("needsRevisionHint")}</p>
+          <ResubmitButton submissionId={value.id} />
+        </Card>
+      )}
 
       <Card className="grid gap-3">
-        <h2 className="text-lg font-bold">{t("submissionDetails")}</h2>
+        <h2 className="m-0 text-lg font-bold">{t("submissionDetails")}</h2>
         {value.summary && <p className="text-sm">{value.summary}</p>}
         {value.repoUrl && (
           <p className="text-sm">
@@ -81,64 +100,49 @@ export async function SubmissionPage({ submissionId }: { submissionId: string })
             <bdi>{value.commitSha}</bdi>
           </p>
         )}
-        <h3 className="text-sm font-bold">{t("artifacts")}</h3>
+        <h3 className="m-0 text-sm font-bold">{t("artifacts")}</h3>
         {artifacts.length === 0 ? (
           <p className="text-sm text-muted">{t("noArtifacts")}</p>
         ) : (
           <ul className="grid gap-1 text-sm">
-            {artifacts.map((artifact) => (
+            {artifacts.map((artifact, index) => (
               <li key={`${artifact.deliverableKey}-${artifact.uploadId}`}>
                 <bdi>{artifactLabel(artifact.deliverableKey)}</bdi>
-                <span className="text-muted"> · {t("uploadRef", { id: artifact.uploadId.slice(0, 8) })}</span>
+                <span className="text-muted"> · {t("fileNumber", { number: index + 1 })}</span>
               </li>
             ))}
           </ul>
         )}
-        <p className="text-sm text-muted">{t("artifactsMissing")}</p>
-      </Card>
-
-      <Card className="grid gap-3">
-        <h2 className="text-lg font-bold">{t("reviews")}</h2>
-        <p className="text-sm text-muted">{t("reviewsMissing")}</p>
       </Card>
 
       <Card className="grid gap-4">
-        <h2 className="text-lg font-bold">{t("processLog")}</h2>
+        <h2 className="m-0 text-lg font-bold">{t("processLog")}</h2>
         <p className="text-sm text-muted">{t("processLogHint")}</p>
-        {entries.length === 0 ? (
+        {log.kind !== "ok" ? (
+          <p className="text-sm text-muted" role="alert">
+            {t("logUnavailable")}
+          </p>
+        ) : entries.length === 0 ? (
           <p className="text-sm text-muted">{t("noEntries")}</p>
         ) : (
           <ol className="grid gap-3">
             {entries.map((entry) => (
               <li key={entry.id} className="grid min-w-0 gap-1 border-s-2 border-line pe-2 ps-3">
                 <span className="flex flex-wrap items-center gap-2 text-sm">
-                  <Chip tone="surface">{t(`kind_${entry.kind}`)}</Chip>
-                  <span className="text-muted">
-                    {formatDayTime(entry.createdAt, locale, null)}
-                  </span>
+                  <Chip>{t.has(`kind_${entry.kind}`) ? t(`kind_${entry.kind}`) : t("kind_note")}</Chip>
+                  <span className="text-muted">{when(entry.createdAt)}</span>
                 </span>
                 <p className="text-md">{entry.body.text}</p>
               </li>
             ))}
           </ol>
         )}
-        {log.kind !== "ok" && <p className="text-sm text-muted">{t("logUnavailable")}</p>}
         <ProcessLogForm submissionId={value.id} />
       </Card>
 
-      <Card className="grid gap-3">
-        <h2 className="text-lg font-bold">{t("nextStep")}</h2>
-        {value.state === "needs_revision" ? (
-          <ResubmitButton submissionId={value.id} />
-        ) : (
-          <p className="text-sm text-muted">{t("resubmitUnavailable")}</p>
-        )}
-        <p className="text-sm text-muted">{t("timelineMissing")}</p>
-      </Card>
-
-      <Button size="sm" variant="secondary" asChild>
+      <Button size="sm" variant="secondary" asChild className="justify-self-start">
         <Link href={base}>{t("backToCatalogue")}</Link>
       </Button>
-    </main>
+    </PageShell>
   );
 }

@@ -1,33 +1,11 @@
 import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/shared/i18n/navigation";
-import { Button, Card, ErrorState, Heading, Icon, Skeleton } from "@/shared/ui";
+import { Button, Card, Icon, PageHeader, PageShell, RetryState, Skeleton } from "@/shared/ui";
 
-export function PageFrame({ children }: { children: ReactNode }) {
-  return (
-    <main className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-8 sm:px-8 sm:py-12">
-      {children}
-    </main>
-  );
-}
+export const PageFrame = PageShell;
 
-export function PageTitle({
-  eyebrow,
-  title,
-  summary,
-}: {
-  eyebrow: string;
-  title: ReactNode;
-  summary?: ReactNode;
-}) {
-  return (
-    <header className="grid max-w-3xl gap-3">
-      <p className="font-bold text-accent-text">{eyebrow}</p>
-      <Heading>{title}</Heading>
-      {summary && <p className="max-w-prose text-lg text-muted">{summary}</p>}
-    </header>
-  );
-}
+export const PageTitle = PageHeader;
 
 export function SurfaceNotice({
   title,
@@ -77,19 +55,9 @@ export function PageLink({
   );
 }
 
-export async function ReadFailure({ href }: { href: string }) {
+export async function ReadFailure() {
   const t = await getTranslations("simulation");
-  return (
-    <ErrorState
-      title={t("requestFailed")}
-      text={t("requestFailedHint")}
-      action={
-        <Button size="sm" variant="secondary" asChild>
-          <a href={href}>{t("retry")}</a>
-        </Button>
-      }
-    />
-  );
+  return <RetryState title={t("requestFailed")} text={t("requestFailedHint")} action={t("retry")} />;
 }
 
 export async function SimulationLoading() {

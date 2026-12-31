@@ -1,75 +1,48 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "@/shared/i18n/navigation";
-import { Button, ChoiceGroup, Input, Textarea } from "@/shared/ui";
 import { appendProcessLog, createTeam, enroll, leaveTeam, resubmit, type ProcessKind } from "@/shared/api/mission";
+import { useRouter } from "@/shared/i18n/navigation";
+import { useMutation } from "@/shared/lib/use-mutation";
+import { Button, ChoiceGroup, Input, Textarea, WriteError } from "@/shared/ui";
+import { PROCESS_KINDS } from "./model";
 
-type State = "idle" | "busy" | "done" | "conflict" | "failed";
-
-function useWrite() {
-  const router = useRouter();
-  const [state, setState] = useState<State>("idle");
-  const run = async (action: () => Promise<{ ok: boolean; conflict?: boolean }>) => {
-    setState("busy");
-    const result = await action();
-    if (result.ok) {
-      setState("done");
-      router.refresh();
-    } else setState(result.conflict ? "conflict" : "failed");
-  };
-  return { state, run };
-}
-
-function Feedback({ state }: { state: State }) {
-  const t = useTranslations("mission");
-  if (state === "idle" || state === "busy") return null;
-  return (
-    <p className={state === "done" ? "nex-help" : "nex-error"} role="status">
-      {state === "done" ? t("writeDone") : state === "conflict" ? t("writeConflict") : t("writeFailed")}
-    </p>
-  );
-}
-
-/** Enroll the caller. The contract is idempotent, so a retry is safe. */
+/** Enroll the caller, then open the workspace where the work is submitted. */
 export function EnrollButton({ missionId }: { missionId: string }) {
   const t = useTranslations("mission");
-  const { state, run } = useWrite();
+  const router = useRouter();
+  const { run, pending, done, failure, code } = useMutation(
+    useCallback((id: string, key: string) => enroll(id, key), []),
+  );
+  const start = async () => {
+    if ((await run(missionId))?.ok) router.push(`/missions/${missionId}/submit`);
+  };
   return (
     <div className="grid justify-items-start gap-2">
-      <Button
-        size="sm"
-        loading={state === "busy"}
-        onClick={() =>
-          run(async () => {
-            const result = await enroll(missionId);
-            return { ok: result.ok, conflict: !result.ok && result.reason === "conflict" };
-          })
-        }
-      >
+      <Button size="sm" loading={pending || done} onClick={start}>
         {t("enroll")}
       </Button>
-      <Feedback state={state} />
+      <WriteError failure={failure} code={code} />
     </div>
   );
 }
 
-/** Create a team and enroll the caller in it. */
+/** Create a team, which also enrolls the caller, then open the workspace. */
 export function CreateTeamForm({ missionId, maxMembers }: { missionId: string; maxMembers: number }) {
   const t = useTranslations("mission");
+  const router = useRouter();
   const [name, setName] = useState("");
-  const { state, run } = useWrite();
+  const { run, pending, done, failure, code } = useMutation(
+    useCallback((value: string, key: string) => createTeam(missionId, value, key), [missionId]),
+  );
   return (
     <form
       className="grid justify-items-start gap-3"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
         if (!name.trim()) return;
-        run(async () => {
-          const result = await createTeam(missionId, name.trim());
-          return { ok: result.ok, conflict: !result.ok && result.reason === "conflict" };
-        });
+        if ((await run(name.trim()))?.ok) router.push(`/missions/${missionId}/submit`);
       }}
     >
       <Input
@@ -79,61 +52,59 @@ export function CreateTeamForm({ missionId, maxMembers }: { missionId: string; m
         maxLength={80}
         onChange={(event) => setName(event.target.value)}
       />
-      <Button type="submit" size="sm" loading={state === "busy"} disabled={!name.trim()}>
+      <Button type="submit" size="sm" loading={pending || done} disabled={!name.trim()}>
         {t("createTeam")}
       </Button>
-      <Feedback state={state} />
+      <WriteError failure={failure} code={code} />
     </form>
   );
 }
 
 export function LeaveTeamButton({ teamId }: { teamId: string }) {
   const t = useTranslations("mission");
-  const { state, run } = useWrite();
+  const router = useRouter();
+  const { run, pending, failure, code } = useMutation(useCallback((id: string) => leaveTeam(id), []));
+  const leave = async () => {
+    if ((await run(teamId))?.ok) router.refresh();
+  };
   return (
     <div className="grid justify-items-start gap-2">
-      <Button
-        size="sm"
-        variant="secondary"
-        loading={state === "busy"}
-        onClick={() =>
-          run(async () => {
-            const result = await leaveTeam(teamId);
-            return { ok: result.ok, conflict: !result.ok && result.reason === "conflict" };
-          })
-        }
-      >
+      <Button size="sm" variant="secondary" loading={pending} onClick={leave}>
         {t("leaveTeam")}
       </Button>
-      <Feedback state={state} />
+      <WriteError failure={failure} code={code} />
     </div>
   );
 }
 
-const KINDS: ProcessKind[] = ["decision", "attempt", "blocker", "note", "tradeoff"];
-
 /** One entry at a time, never discarded on failure. */
 export function ProcessLogForm({ submissionId }: { submissionId: string }) {
   const t = useTranslations("mission");
+  const router = useRouter();
   const [kind, setKind] = useState<ProcessKind>("decision");
   const [text, setText] = useState("");
-  const { state, run } = useWrite();
+  const { run, pending, done, failure, code } = useMutation(
+    useCallback(
+      (entry: { kind: ProcessKind; text: string }, key: string) =>
+        appendProcessLog(submissionId, entry.kind, entry.text, key),
+      [submissionId],
+    ),
+  );
   return (
     <form
       className="grid justify-items-start gap-3"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
         if (!text.trim()) return;
-        run(async () => {
-          const result = await appendProcessLog(submissionId, kind, text.trim());
-          if (result.ok) setText("");
-          return { ok: result.ok, conflict: !result.ok && result.reason === "conflict" };
-        });
+        if ((await run({ kind, text: text.trim() }))?.ok) {
+          setText("");
+          router.refresh();
+        }
       }}
     >
       <ChoiceGroup
         legend={t("entryKind")}
-        options={KINDS.map((option) => ({ value: option, label: t(`kind_${option}`) }))}
+        options={PROCESS_KINDS.map((option) => ({ value: option, label: t(`kind_${option}`) }))}
         value={kind}
         onChange={setKind}
       />
@@ -145,32 +116,32 @@ export function ProcessLogForm({ submissionId }: { submissionId: string }) {
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
-      <Button type="submit" size="sm" loading={state === "busy"} disabled={!text.trim()}>
+      <Button type="submit" size="sm" loading={pending} disabled={!text.trim()}>
         {t("addEntry")}
       </Button>
-      <Feedback state={state} />
+      {done && (
+        <p className="nex-help" role="status">
+          {t("writeDone")}
+        </p>
+      )}
+      <WriteError failure={failure} code={code} />
     </form>
   );
 }
 
 export function ResubmitButton({ submissionId }: { submissionId: string }) {
   const t = useTranslations("mission");
-  const { state, run } = useWrite();
+  const router = useRouter();
+  const { run, pending, failure, code } = useMutation(useCallback((id: string) => resubmit(id), []));
+  const send = async () => {
+    if ((await run(submissionId))?.ok) router.refresh();
+  };
   return (
     <div className="grid justify-items-start gap-2">
-      <Button
-        size="sm"
-        loading={state === "busy"}
-        onClick={() =>
-          run(async () => {
-            const result = await resubmit(submissionId);
-            return { ok: result.ok, conflict: !result.ok && result.reason === "conflict" };
-          })
-        }
-      >
+      <Button size="sm" loading={pending} onClick={send}>
         {t("resubmit")}
       </Button>
-      <Feedback state={state} />
+      <WriteError failure={failure} code={code} />
     </div>
   );
 }

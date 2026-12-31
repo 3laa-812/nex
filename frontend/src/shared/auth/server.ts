@@ -10,6 +10,7 @@ async function serverFetch(path: string, token: string): Promise<Response> {
   return fetch(new URL(path, env.NEX_API_URL), {
     headers: { authorization: `Bearer ${token}` },
     cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
   });
 }
 

@@ -6,7 +6,7 @@ const all = (roles: string[]) => {
   return [...main, ...practice, ...areas, ...account];
 };
 const keys = (roles: string[]) => all(roles).map((d) => d.key);
-const dock = (roles: string[]) => dockDestinations(destinationsFor(roles)).map((d) => d.key);
+const dock = (roles: string[]) => dockDestinations(destinationsFor(roles)).dock.map((d) => d.key);
 
 describe("destinationsFor", () => {
   it("gives a student the practice pages before the account page", () => {
@@ -81,16 +81,15 @@ describe("destinationsFor", () => {
 });
 
 describe("dockDestinations", () => {
-  it("keeps a student's dock at four, led by the practice pages", () => {
-    expect(dock(["student"])).toEqual(["home", "missions", "learn", "simulations"]);
+  it("holds home, missions, proof and mentors for every role", () => {
+    for (const roles of [["student"], ["student", "mentor"], ["admin"]]) {
+      expect(dock(roles)).toEqual(["home", "missions", "evidence", "mentors"]);
+    }
   });
-  it("keeps a role holder's dock at four as well", () => {
-    expect(dock(["student", "mentor"])).toEqual(["home", "missions", "learn", "simulations"]);
-    expect(dock(["admin"])).toEqual(["home", "missions", "learn", "simulations"]);
-  });
-  it("never offers more than the tab bar holds", () => {
-    for (const roles of [["student"], ["student", "mentor"], ["admin"], ["reviewer", "root"]]) {
-      expect(dock(roles).length).toBeLessThanOrEqual(4);
+  it("leaves every other destination in the More menu", () => {
+    for (const roles of [["student"], ["student", "mentor"], ["admin"], ["reviewer"]]) {
+      const { dock: inDock, more } = dockDestinations(destinationsFor(roles));
+      expect([...inDock, ...more].map((d) => d.key).sort()).toEqual(keys(roles).sort());
     }
   });
 });

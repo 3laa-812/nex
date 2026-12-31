@@ -270,10 +270,12 @@ export function Gallery() {
           name={t("person")}
           role={t("mentorRole")}
           session={t("missionMeta")}
-          booked={booked}
-          onToggle={() => setBooked(!booked)}
-          bookLabel={t("primary")}
-          bookedLabel={t("booked")}
+          action={
+            <Button variant="secondary" size="sm" aria-pressed={booked} onClick={() => setBooked(!booked)}>
+              {booked && <Icon name="check" />}
+              {booked ? t("booked") : t("primary")}
+            </Button>
+          }
         />
       </section>
     </ToastProvider>

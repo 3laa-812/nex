@@ -2,8 +2,7 @@ import type { components } from "@/shared/api/schema";
 
 type Schema = components["schemas"];
 
-export const isId = (value: string): boolean =>
-  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value);
+export { isId } from "@/shared/lib/ids";
 
 export const localized = (value: Schema["LocalizedText"], locale: string) =>
   locale === "ar" ? value.ar?.trim() || value.en : value.en?.trim() || value.ar;
