@@ -7,7 +7,7 @@ export function BellLink({ href, label, badge }: { href: string; label: string; 
     <Link href={href} aria-label={label} className="nex-icon-btn nex-bell">
       <Icon name="bell" />
       {badge && (
-        <span className="nex-bell-count" aria-hidden="true">
+        <span className="nex-bell-count" aria-hidden="true" dir="ltr">
           {badge}
         </span>
       )}
