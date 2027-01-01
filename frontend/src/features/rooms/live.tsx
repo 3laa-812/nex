@@ -64,6 +64,11 @@ export function LiveRoom({ roomId, meId, hostId, wsUrl, inviteCode, ticket, last
       else if (frame.t === "timer") {
         const offsetMs = Date.parse(frame.serverNow) - Date.now() || 0;
         changeTimer({ timer: frame.timer, offsetMs });
+      } else if (frame.t === "error" && (frame.code === "removed" || frame.code === "room_closed")) {
+        // This room is over for us, so reconnecting would only be refused.
+        socket.current?.close();
+        setStatus("closed");
+        membersChanged.current();
       } else if (frame.t === "error") {
         // The refused text goes back in the box, unless something new was typed.
         const lost = sent.current?.body;

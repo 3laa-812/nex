@@ -933,7 +933,7 @@
       "closed": "You are no longer in this room."
     },
     "timerTitle": "Shared timer",
-    "timeLeft": "Time left",
+    "timeLeft": "Time remaining",
     "timerIdle": "No timer is showing. It appears when the host starts one.",
     "timerEnded": "The timer ended.",
     "timerStarted": "The timer is running.",
@@ -957,7 +957,7 @@
     "host": "Host",
     "member": "Member {tag}",
     "notice": {
-      "muted": "You cannot post here right now. The host may have muted you.",
+      "muted": "You cannot post here at the moment. The host may have muted you.",
       "tooFast": "That was too fast. Wait a moment and send again.",
       "tooLong": "That message is too long. Split it in two.",
       "notSent": "Not sent. Your text is kept; try again."
