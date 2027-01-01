@@ -37,3 +37,4 @@ export { Table } from "./table";
 export { ToastProvider, useToast } from "./toast";
 export { VerifiedCoin } from "./verified-coin";
 export { WriteError } from "./write-error";
+export { BellLink } from "./bell-link";

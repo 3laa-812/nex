@@ -6,6 +6,7 @@ import { Link, usePathname } from "@/shared/i18n/navigation";
 const TABS = [
   { href: "/settings/profile", key: "profile" },
   { href: "/settings/account", key: "account" },
+  { href: "/settings/notifications", key: "notifications" },
 ] as const;
 
 export function SettingsTabs() {
