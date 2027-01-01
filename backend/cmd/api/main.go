@@ -321,12 +321,14 @@ func run() error {
 		roomsTickets = roomTicketIssuer{issuer: ticketIssuer}
 	}
 	var roomsRealtime roomsapp.TimerPublisher
+	var roomsAccess roomsapp.AccessPublisher
 	if redisClient != nil {
-		roomsRealtime = roomsrealtime.New(wsgateway.NewRedisBus(redisClient))
+		publisher := roomsrealtime.New(wsgateway.NewRedisBus(redisClient))
+		roomsRealtime, roomsAccess = publisher, publisher
 	}
 	roomsSvc := roomsapp.NewService(roomsapp.Deps{
 		Tx: txRunner, Repo: roomsStore, Tickets: roomsTickets,
-		Events: roomspg.NewEventAppender(), Realtime: roomsRealtime,
+		Events: roomspg.NewEventAppender(), Realtime: roomsRealtime, Access: roomsAccess,
 	})
 	roomsHandler := roomshttp.New(log, roomsSvc)
 

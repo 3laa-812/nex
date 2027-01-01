@@ -348,6 +348,12 @@ func (g *Gateway) subscribeHub(parent context.Context, c *client, ch string) {
 	h := g.hubs[ch]
 	if h == nil {
 		h = newHub()
+		base := context.WithoutCancel(parent)
+		h.onEvict = func(c *client) {
+			ctx, cancel := context.WithTimeout(base, 2*time.Second)
+			defer cancel()
+			g.unsubscribe(ctx, c, ch)
+		}
 		g.hubs[ch] = h
 		subCtx, cancel := context.WithCancel(context.WithoutCancel(parent))
 		g.cancels[ch] = cancel
@@ -456,6 +462,9 @@ type hub struct {
 	publish chan Envelope
 	stop    chan struct{}
 	done    chan struct{}
+	// onEvict finishes the bookkeeping for a client the hub stopped serving.
+	// It is set before the first join and runs outside the hub goroutine.
+	onEvict func(*client)
 }
 
 func newHub() *hub {
@@ -484,6 +493,10 @@ func (h *hub) run() {
 			delete(clients, req.client)
 			close(req.done)
 		case ev := <-h.publish:
+			if ev.T == frameEvict {
+				h.evict(clients, ev)
+				continue
+			}
 			for c := range clients {
 				if !c.trySend(ev) {
 					// Slow consumer: drop it from this hub and ask its writer
@@ -494,6 +507,30 @@ func (h *hub) run() {
 			}
 		case <-h.stop:
 			return
+		}
+	}
+}
+
+// evict runs inside the hub goroutine, so nothing published after the eviction
+// can reach an evicted client.
+func (h *hub) evict(clients map[*client]struct{}, ev Envelope) {
+	var d evictData
+	if err := json.Unmarshal(ev.D, &d); err != nil {
+		return
+	}
+	notice := envelopeError("removed", "You are no longer a member of this room.")
+	if d.UserID == "" {
+		notice = envelopeError("room_closed", "The room was closed.")
+	}
+	notice.Ch = ev.Ch
+	for c := range clients {
+		if d.UserID != "" && c.userID.String() != d.UserID {
+			continue
+		}
+		delete(clients, c)
+		c.trySend(notice)
+		if h.onEvict != nil {
+			go h.onEvict(c)
 		}
 	}
 }
