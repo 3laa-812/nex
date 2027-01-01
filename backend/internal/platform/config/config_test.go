@@ -7,7 +7,7 @@ import (
 )
 
 func deployedBase(env string) Config {
-	return Config{
+	return Config{ //nolint:gosec // test fixture, not a credential
 		Env:                 env,
 		DBMaxConns:          1,
 		OutboxBatch:         1,

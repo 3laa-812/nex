@@ -114,7 +114,8 @@ func Middleware(store *Store, log *slog.Logger) func(http.Handler) http.Handler 
 				Route:       route,
 				RequestHash: hash,
 			}
-			r = r.WithContext(WithKey(r.Context(), idemKey))
+			ctx := WithKey(r.Context(), idemKey)
+			r = r.WithContext(ctx)
 
 			buf := &buffered{header: make(http.Header)}
 			next.ServeHTTP(buf, r)
@@ -123,11 +124,11 @@ func Middleware(store *Store, log *slog.Logger) func(http.Handler) http.Handler 
 			if !idemKey.Committed() {
 				if status >= http.StatusInternalServerError {
 					// Nothing worth replaying: let the client retry immediately.
-					if err := store.Release(r.Context(), principal.UserID, key); err != nil {
-						log.ErrorContext(r.Context(), "idempotency: release failed", "err", err)
+					if err := store.Release(ctx, principal.UserID, key); err != nil {
+						log.ErrorContext(ctx, "idempotency: release failed", "err", err)
 					}
-				} else if err := store.Complete(r.Context(), principal.UserID, key, status, buf.body.Bytes()); err != nil {
-					log.ErrorContext(r.Context(), "idempotency: complete failed", "err", err)
+				} else if err := store.Complete(ctx, principal.UserID, key, status, buf.body.Bytes()); err != nil {
+					log.ErrorContext(ctx, "idempotency: complete failed", "err", err)
 				}
 			}
 			buf.flushTo(w)

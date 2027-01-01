@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -23,7 +24,6 @@ import (
 	"github.com/3laa-812/nex/backend/internal/platform/db"
 	"github.com/3laa-812/nex/backend/internal/platform/ids"
 	"github.com/3laa-812/nex/backend/internal/platform/testkit"
-	"net/http/httptest"
 )
 
 func newPurgeTestServer(t *testing.T) (*httptest.Server, *identityapp.Service, *pgxpool.Pool) {

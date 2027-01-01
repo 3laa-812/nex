@@ -11,6 +11,7 @@ import (
 // Reviewed Evidence is archived or withdrawn, never hard-deleted.
 type LifecycleState string
 
+// Lifecycle states of reviewed Evidence.
 const (
 	LifecycleActive    LifecycleState = "active"
 	LifecycleArchived  LifecycleState = "archived"

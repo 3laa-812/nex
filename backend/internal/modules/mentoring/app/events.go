@@ -13,10 +13,10 @@ import (
 
 // Event types produced by mentoring (docs/BE/06-events-and-jobs.md §6).
 const (
-	EventBookingConfirmed  = "booking.confirmed"
-	EventBookingCancelled  = "booking.cancelled"
-	EventBookingCompleted  = "booking.completed"
-	EventBookingNoShow     = "booking.no_show"
+	EventBookingConfirmed    = "booking.confirmed"
+	EventBookingCancelled    = "booking.cancelled"
+	EventBookingCompleted    = "booking.completed"
+	EventBookingNoShow       = "booking.no_show"
 	EventActionItemCreated   = "action_item.created"
 	EventActionItemCompleted = "action_item.completed"
 )

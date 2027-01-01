@@ -52,7 +52,7 @@ func (h *Handler) SearchMentors(ctx context.Context, req apigen.SearchMentorsReq
 	}
 	out := apigen.SearchMentors200JSONResponse{Items: make([]struct {
 		Headline          *string               `json:"headline"`
-		Id                openapi_types.UUID    `json:"id"`
+		Id                openapi_types.UUID    `json:"id"` //nolint:revive // must match the generated response struct
 		Kind              *string               `json:"kind,omitempty"`
 		Languages         *[]string             `json:"languages,omitempty"`
 		Level             *string               `json:"level"`
@@ -67,7 +67,7 @@ func (h *Handler) SearchMentors(ctx context.Context, req apigen.SearchMentorsReq
 	for _, d := range docs {
 		item := struct {
 			Headline          *string               `json:"headline"`
-			Id                openapi_types.UUID    `json:"id"`
+			Id                openapi_types.UUID    `json:"id"` //nolint:revive // must match the generated response struct
 			Kind              *string               `json:"kind,omitempty"`
 			Languages         *[]string             `json:"languages,omitempty"`
 			Level             *string               `json:"level"`
@@ -146,20 +146,20 @@ func (h *Handler) SearchRoadmaps(ctx context.Context, req apigen.SearchRoadmapsR
 	}
 	out := apigen.SearchRoadmaps200JSONResponse{Items: make([]struct {
 		DocVersion *int                `json:"docVersion,omitempty"`
-		Id         openapi_types.UUID  `json:"id"`
+		Id         openapi_types.UUID  `json:"id"` //nolint:revive // must match the generated response struct
 		Status     *string             `json:"status,omitempty"`
 		Summary    *string             `json:"summary,omitempty"`
 		Title      string              `json:"title"`
-		TrackId    *openapi_types.UUID `json:"trackId,omitempty"`
+		TrackId    *openapi_types.UUID `json:"trackId,omitempty"` //nolint:revive // must match the generated response struct
 	}, 0, len(docs))}
 	for _, d := range docs {
 		item := struct {
 			DocVersion *int                `json:"docVersion,omitempty"`
-			Id         openapi_types.UUID  `json:"id"`
+			Id         openapi_types.UUID  `json:"id"` //nolint:revive // must match the generated response struct
 			Status     *string             `json:"status,omitempty"`
 			Summary    *string             `json:"summary,omitempty"`
 			Title      string              `json:"title"`
-			TrackId    *openapi_types.UUID `json:"trackId,omitempty"`
+			TrackId    *openapi_types.UUID `json:"trackId,omitempty"` //nolint:revive // must match the generated response struct
 		}{}
 		item.Id = d.RoadmapID
 		item.Title = d.TitleNorm
@@ -202,7 +202,7 @@ func (h *Handler) SearchRooms(ctx context.Context, req apigen.SearchRoomsRequest
 	}
 	out := apigen.SearchRooms200JSONResponse{Items: make([]struct {
 		DocVersion *int               `json:"docVersion,omitempty"`
-		Id         openapi_types.UUID `json:"id"`
+		Id         openapi_types.UUID `json:"id"` //nolint:revive // must match the generated response struct
 		Status     *string            `json:"status,omitempty"`
 		Subject    *string            `json:"subject,omitempty"`
 		Title      string             `json:"title"`
@@ -210,7 +210,7 @@ func (h *Handler) SearchRooms(ctx context.Context, req apigen.SearchRoomsRequest
 	for _, d := range docs {
 		item := struct {
 			DocVersion *int               `json:"docVersion,omitempty"`
-			Id         openapi_types.UUID `json:"id"`
+			Id         openapi_types.UUID `json:"id"` //nolint:revive // must match the generated response struct
 			Status     *string            `json:"status,omitempty"`
 			Subject    *string            `json:"subject,omitempty"`
 			Title      string             `json:"title"`
