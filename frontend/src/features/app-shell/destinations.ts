@@ -7,6 +7,7 @@ export type DestinationKey =
   | "home"
   | "missions"
   | "learn"
+  | "rooms"
   | "simulations"
   | "careerFit"
   | "evidence"
@@ -33,6 +34,7 @@ const MISSIONS: Destination = {
   icon: "check",
 };
 const LEARN: Destination = { key: "learn", href: "/learn", match: "/learn", icon: "star" };
+const ROOMS: Destination = { key: "rooms", href: "/rooms", match: "/rooms", icon: "clock" };
 const SIMULATIONS: Destination = {
   key: "simulations",
   href: "/simulations",
@@ -80,7 +82,7 @@ const SETTINGS: Destination = {
 };
 
 /** What every signed-in student may see. */
-const PRACTICE: Destination[] = [MISSIONS, LEARN, SIMULATIONS, CAREER_FIT, EVIDENCE, MENTORS, SESSIONS];
+const PRACTICE: Destination[] = [MISSIONS, LEARN, ROOMS, SIMULATIONS, CAREER_FIT, EVIDENCE, MENTORS, SESSIONS];
 
 /** What the roles from /v1/me may see. Uses the same lists as the route guards. */
 export function destinationsFor(roles: readonly string[]) {
