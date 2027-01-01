@@ -206,7 +206,8 @@
     "failed": "Something went wrong. Try again.",
     "tabs": {
       "profile": "Profile",
-      "account": "Account"
+      "account": "Account",
+      "notifications": "Notifications"
     }
   },
   "forbidden": {
@@ -827,6 +828,54 @@
     "code_meeting_unavailable": "The meeting room could not be created. Try again.",
     "code_duplicate_feedback": "You already rated this session.",
     "code_version_conflict": "The notes changed while you were writing. Your text is kept; save again to apply it.",
-    "code_run_state_invalid": "This run is no longer active."
+    "code_run_state_invalid": "This run is no longer active.",
+    "code_handle_taken": "That handle is taken. Try another.",
+    "code_handle_reserved": "That handle is reserved. Try another.",
+    "code_handle_locked": "A handle can change once every 30 days."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "summary": "Bookings, reviews and follow-ups, newest first.",
+    "bellUnread": "Notifications, {count} unread",
+    "markAllRead": "Mark all as read",
+    "new": "New",
+    "emptyTitle": "All quiet",
+    "emptyText": "Bookings, reviews and follow-ups will show up here.",
+    "errorTitle": "Notifications did not load",
+    "errorText": "Nothing was lost. Try again in a moment.",
+    "retry": "Try again",
+    "older": "Older",
+    "newest": "Back to newest",
+    "emailTitle": "Email me about",
+    "inboxAlways": "Everything always appears in your notifications here. These switches control email only.",
+    "unknownSaved": "We cannot load your earlier choices yet, so this shows the standard setup. Saving replaces your choices with what you see.",
+    "save": "Save email choices",
+    "allOff": "Turn all email off",
+    "saved": "Saved.",
+    "kind": {
+      "bookingConfirmed": "Booking confirmed",
+      "bookingCancelled": "Booking cancelled",
+      "bookingReminder": "Session reminder",
+      "actionItemCreated": "New action item",
+      "actionItemCompleted": "Action item completed",
+      "actionItemDue": "Action item due",
+      "reviewAssigned": "Work waiting for your review",
+      "verificationCompleted": "Your work was reviewed",
+      "mentorApproved": "You are now a mentor",
+      "streakAtRisk": "Your streak is about to end",
+      "roomStarting": "A room session is starting",
+      "other": "New update"
+    }
+  },
+  "account": {
+    "name": "Name",
+    "handle": "Profile handle",
+    "handleHelp": "3 to 30 English letters, numbers or hyphens. It is the address of your public profile, and can change once every 30 days.",
+    "handleLocked": "You can change it again after {date}.",
+    "timezone": "Time zone",
+    "timezoneHelp": "Session times are shown in this zone.",
+    "language": "Language for emails",
+    "save": "Save changes",
+    "saved": "Saved."
   }
 }

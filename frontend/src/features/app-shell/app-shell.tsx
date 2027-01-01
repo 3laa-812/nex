@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
 import { LogoutButton } from "@/features/auth/logout-button";
+import { NotificationBell } from "@/features/notifications/bell";
 import type { Me } from "@/shared/auth/server";
 import { LocaleSwitch } from "@/shared/i18n/locale-switch";
 import { Link } from "@/shared/i18n/navigation";
@@ -42,11 +43,17 @@ export async function AppShell({
     <div className="nex-shell">
       <header className="nex-shell-top">
         {logo}
-        <AccountTrigger panelId={panelId} label={t("account")} name={name} compact />
+        <div className="flex items-center gap-3">
+          <NotificationBell />
+          <AccountTrigger panelId={panelId} label={t("account")} name={name} compact />
+        </div>
       </header>
 
       <div className="nex-shell-side">
-        {logo}
+        <div className="flex items-center justify-between gap-3">
+          {logo}
+          <NotificationBell />
+        </div>
         <AppSideNav
           label={t("navLabel")}
           groups={[

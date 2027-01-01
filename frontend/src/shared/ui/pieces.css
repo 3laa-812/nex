@@ -133,6 +133,15 @@
   .nex-tabbar a[aria-current="page"] .nex-icon { animation: nex-hop var(--nex-dur-slow) var(--nex-ease-pop); }
   @media (min-width: 768px) { .nex-tabbar { display: none; } }
 
+  /* ---------- Inbox bell ---------- */
+  .nex-bell { position: relative; flex: none; }
+  .nex-bell-count {
+    position: absolute; inset-block-start: -6px; inset-inline-end: -6px; min-inline-size: 20px; padding-inline: 4px;
+    border: var(--nex-border-thin) solid var(--nex-color-line); border-radius: var(--nex-radius-pill);
+    background: var(--nex-color-surface-sun); color: var(--nex-color-text-on-sun);
+    font-size: var(--nex-text-xs); font-weight: var(--nex-weight-bold); line-height: 18px; text-align: center;
+  }
+
   /* ---------- More menu (phone) ---------- */
   .nex-more {
     position: fixed; inset: auto var(--nex-space-3) calc(96px + env(safe-area-inset-bottom)) var(--nex-space-3);
