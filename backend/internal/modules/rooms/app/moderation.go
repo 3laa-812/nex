@@ -42,7 +42,7 @@ func (s *Service) SetMemberMuted(ctx context.Context, callerID, roomID, targetID
 // RemoveMember removes a member from a room and frees their seat. Only the
 // host can call it. Removing a user who is not a member is a no-op.
 func (s *Service) RemoveMember(ctx context.Context, callerID, roomID, targetID uuid.UUID) error {
-	return s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
 		if _, err := s.repo.GetRoom(ctx, tx, roomID); err != nil {
 			return err
 		}
@@ -69,6 +69,11 @@ func (s *Service) RemoveMember(ctx context.Context, callerID, roomID, targetID u
 		_, err = s.repo.ReleaseSeat(ctx, tx, roomID)
 		return err
 	})
+	if err != nil {
+		return err
+	}
+	s.evict(ctx, roomID, &targetID)
+	return nil
 }
 
 // ReconcileCounters repairs member_count drift in keyset batches. It returns

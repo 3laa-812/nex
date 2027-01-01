@@ -575,3 +575,48 @@ func TestWebSocketRejectsSystemMessageKind(t *testing.T) {
 	_ = conn.Close(websocket.StatusNormalClosure, "bye")
 	waitGateway(t, env.g)
 }
+
+func TestWebSocketEvictionStopsDelivery(t *testing.T) {
+	env := newTestEnv(t, nil)
+	roomID := uuid.New()
+	host, member := uuid.New(), uuid.New()
+	env.rooms.addMember(roomID, host)
+	env.rooms.addMember(roomID, member)
+
+	c1 := env.dial(t, env.tickets.add(host, &roomID))
+	defer func() { _ = c1.CloseNow() }()
+	_ = readType(t, c1, "presence")
+	c2 := env.dial(t, env.tickets.add(member, &roomID))
+	defer func() { _ = c2.CloseNow() }()
+	_ = readType(t, c2, "presence")
+	_ = readType(t, c1, "presence")
+
+	payload, err := json.Marshal(EvictionEnvelope(roomID, &member))
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if err := env.g.bus.Publish(context.Background(), RoomChannel(roomID), payload); err != nil {
+		t.Fatalf("publish: %v", err)
+	}
+
+	var notice ErrorData
+	if err := json.Unmarshal(readType(t, c2, "error").D, &notice); err != nil {
+		t.Fatalf("error data: %v", err)
+	}
+	if notice.Code != "removed" {
+		t.Fatalf("code = %q, want removed", notice.Code)
+	}
+
+	send(t, c1, Envelope{
+		T:  "msg",
+		Ch: RoomChannel(roomID),
+		D:  mustRaw(MessageData{Kind: "chat", Body: "after", ClientID: uuid.NewString()}),
+	})
+	_ = readType(t, c1, "event")
+	// The next thing the removed member hears is the answer to their own frame,
+	// not the room's message.
+	send(t, c2, Envelope{T: "nonsense"})
+	if got := readEnvelope(t, c2); got.T != "error" {
+		t.Fatalf("removed member received %q", got.T)
+	}
+}

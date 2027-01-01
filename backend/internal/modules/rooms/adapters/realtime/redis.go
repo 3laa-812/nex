@@ -1,4 +1,4 @@
-// Package realtime publishes room timer events on the WebSocket gateway bus.
+// Package realtime publishes room events on the WebSocket gateway bus.
 package realtime
 
 import (
@@ -46,4 +46,13 @@ func (p *Publisher) PublishTimer(ctx context.Context, ev domain.TimerEvent) erro
 		return err
 	}
 	return p.bus.Publish(ctx, ch, payload)
+}
+
+// PublishEviction implements the rooms AccessPublisher port.
+func (p *Publisher) PublishEviction(ctx context.Context, roomID uuid.UUID, userID *uuid.UUID) error {
+	payload, err := json.Marshal(wsgateway.EvictionEnvelope(roomID, userID))
+	if err != nil {
+		return err
+	}
+	return p.bus.Publish(ctx, wsgateway.RoomChannel(roomID), payload)
 }
