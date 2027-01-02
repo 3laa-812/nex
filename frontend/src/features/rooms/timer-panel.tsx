@@ -8,6 +8,8 @@ import { Button, Card, ChoiceGroup, ClockReadout, Input, WriteError } from "@/sh
 import { formatClock, remainingSeconds, type Timer } from "./protocol";
 
 export type TimerState = { timer: Timer; offsetMs: number };
+/** What this member already wrote for a session, read back from the server. */
+export type MyGoal = { sessionId: string; goal: string; achieved: boolean | null };
 
 const LENGTHS = ["25", "50", "90"] as const;
 
@@ -35,11 +37,13 @@ export function TimerPanel({
   roomId,
   host,
   value,
+  myGoal,
   onChange,
 }: {
   roomId: string;
   host: boolean;
   value: TimerState | null;
+  myGoal: MyGoal | null;
   onChange: (next: TimerState) => void;
 }) {
   const t = useTranslations("rooms");
@@ -118,17 +122,28 @@ export function TimerPanel({
             <WriteError failure={end.failure} code={end.code} />
           </>
         )}
-        {value && <Goal key={value.timer.sessionId} sessionId={value.timer.sessionId} over={!live} />}
+        {value && (
+          <Goal
+            key={value.timer.sessionId}
+            sessionId={value.timer.sessionId}
+            saved={myGoal?.sessionId === value.timer.sessionId ? myGoal : null}
+            over={!live}
+          />
+        )}
       </div>
     </Card>
   );
 }
 
-function Goal({ sessionId, over }: { sessionId: string; over: boolean }) {
+function Goal({ sessionId, saved, over }: { sessionId: string; saved: MyGoal | null; over: boolean }) {
   const t = useTranslations("rooms");
-  const [draft, setDraft] = useState("");
-  const [goal, setGoal] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<boolean | null>(null);
+  const [typed, setDraft] = useState<string | null>(null);
+  const [written, setGoal] = useState<string | null>(null);
+  const [answered, setAnswer] = useState<boolean | null>(null);
+  // What was just done here wins over what the server said on arrival.
+  const goal = written ?? (saved?.goal || null);
+  const answer = answered ?? saved?.achieved ?? null;
+  const draft = typed ?? saved?.goal ?? "";
   const save = useMutation(useCallback((text: string) => putGoal(sessionId, text), [sessionId]));
   const report = useMutation(useCallback((achieved: boolean) => checkIn(sessionId, achieved), [sessionId]));
 

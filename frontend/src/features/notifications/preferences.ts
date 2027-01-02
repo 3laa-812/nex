@@ -21,5 +21,19 @@ export function emailChoices(stored: readonly NotificationPreference[]): EmailCh
   ) as EmailChoices;
 }
 
-export const toPreferences = (choices: EmailChoices): NotificationPreference[] =>
-  EMAIL_TYPES.map((type) => ({ type, channel: "email", enabled: choices[type] }));
+/**
+ * A save replaces everything, so rows this form does not edit (other channels
+ * and types, quiet hours) are sent back as they were.
+ */
+export function toPreferences(
+  choices: EmailChoices,
+  stored: readonly NotificationPreference[],
+): NotificationPreference[] {
+  const key = (item: Pick<NotificationPreference, "type" | "channel">) => `${item.channel}:${item.type}`;
+  const rows = new Map(stored.map((item) => [key(item), item]));
+  for (const type of EMAIL_TYPES) {
+    const row = { type, channel: "email" as const, enabled: choices[type] };
+    rows.set(key(row), { ...rows.get(key(row)), ...row });
+  }
+  return [...rows.values()];
+}

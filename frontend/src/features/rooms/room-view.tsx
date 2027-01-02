@@ -7,7 +7,6 @@ import { useRouter } from "@/shared/i18n/navigation";
 import { useMutation } from "@/shared/lib/use-mutation";
 import { Banner, Button, Card, Chip, ConfirmButton, CopyLink, PageHeader, WriteError } from "@/shared/ui";
 import { LiveRoom } from "./live";
-import { forgetRoom, rememberRoom } from "./storage";
 
 /**
  * The join gate, then the live room. `room` is null for an invite room the
@@ -43,14 +42,12 @@ export function RoomView({
     const result = await join.run(roomId);
     if (!result?.ok) return;
     setEntry({ ticket: result.value.wsTicket, lastSeq: result.value.lastSeq });
-    if (room) rememberRoom({ id: roomId, title: room.title });
     router.refresh();
   }
 
   async function exit(run: (id: string) => Promise<{ ok: boolean } | null>) {
     const result = await run(roomId);
     if (!result?.ok) return;
-    forgetRoom(roomId);
     router.push("/rooms");
   }
 

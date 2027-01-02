@@ -6,6 +6,8 @@ export type Room = components["schemas"]["Room"];
 export type RoomKind = Room["kind"];
 export type RoomMessage = components["schemas"]["RoomMessage"];
 export type RoomSession = components["schemas"]["RoomSession"];
+export type RoomMember = components["schemas"]["RoomMember"];
+export type RoomList = components["schemas"]["RoomListResponse"];
 export type CreateRoom = components["schemas"]["CreateRoomRequest"];
 
 const room = (id: string) => ({ params: { path: { id } } });
@@ -24,6 +26,9 @@ export const listMessages = (id: string, afterSeq: number) =>
   send(() =>
     api.GET("/v1/rooms/{id}/messages", { params: { path: { id }, query: { afterSeq, limit: 100 } } }),
   );
+
+export const listMembers = (id: string) => send(() => api.GET("/v1/rooms/{id}/members", room(id)));
+export const currentSession = (id: string) => send(() => api.GET("/v1/rooms/{id}/session", room(id)));
 
 export const muteMember = (id: string, userId: string, muted: boolean) =>
   send(() => api.POST("/v1/rooms/{id}/members/{userId}/mute", { ...member(id, userId), body: { muted } }));

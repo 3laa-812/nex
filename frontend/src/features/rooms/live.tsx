@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { joinRoom, listMessages, muteMember, removeMember, type RoomMessage } from "@/shared/api/rooms";
-import { useMutation } from "@/shared/lib/use-mutation";
-import { Banner, Button, Card, ChatLog, ChatMessage, ConfirmButton, Input, WriteError } from "@/shared/ui";
+import { joinRoom, listMessages, type RoomMessage } from "@/shared/api/rooms";
+import { Banner, Button, Card, ChatLog, ChatMessage, Input } from "@/shared/ui";
+import { Members } from "./members";
 import { chatFrame, fitsFrame, mergeMessages, type Frame } from "./protocol";
 import { openRoomSocket, type ConnectionStatus } from "./socket";
-import { recallTimer, rememberTimer } from "./storage";
-import { TimerPanel, type TimerState } from "./timer-panel";
+import { TimerPanel } from "./timer-panel";
+import { useMembers } from "./use-members";
+import { useRoomTimer } from "./use-room-timer";
 
 const FINAL = new Set(["forbidden", "invalid", "conflict"]);
 
@@ -31,7 +32,8 @@ export function LiveRoom({ roomId, meId, hostId, wsUrl, inviteCode, ticket, last
   const [messages, setMessages] = useState<RoomMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<"muted" | "tooFast" | "tooLong" | "notSent" | null>(null);
-  const [timer, setTimer] = useState<TimerState | null>(() => recallTimer(roomId));
+  const { timer, myGoal, changeTimer, syncTimer } = useRoomTimer(roomId, meId);
+  const { members, failed, reload } = useMembers(roomId);
   const socket = useRef<ReturnType<typeof openRoomSocket> | null>(null);
   const newest = useRef(Math.max(0, lastSeq - 100));
   const firstTicket = useRef<string | null>(ticket);
@@ -40,14 +42,6 @@ export function LiveRoom({ roomId, meId, hostId, wsUrl, inviteCode, ticket, last
   useEffect(() => {
     membersChanged.current = onMembersChange;
   });
-
-  const changeTimer = useCallback(
-    (next: TimerState) => {
-      setTimer(next);
-      rememberTimer(roomId, next);
-    },
-    [roomId],
-  );
 
   const add = useCallback((incoming: RoomMessage[]) => {
     for (const message of incoming) {
@@ -60,7 +54,10 @@ export function LiveRoom({ roomId, meId, hostId, wsUrl, inviteCode, ticket, last
   useEffect(() => {
     const onFrame = (frame: Frame) => {
       if (frame.t === "event") add([frame.message]);
-      else if (frame.t === "presence") membersChanged.current();
+      else if (frame.t === "presence") {
+        void reload();
+        membersChanged.current();
+      }
       else if (frame.t === "timer") {
         const offsetMs = Date.parse(frame.serverNow) - Date.now() || 0;
         changeTimer({ timer: frame.timer, offsetMs });
@@ -82,7 +79,14 @@ export function LiveRoom({ roomId, meId, hostId, wsUrl, inviteCode, ticket, last
       roomId,
       lastSeq: () => newest.current,
       onFrame,
-      onStatus: setStatus,
+      onStatus: (next) => {
+        setStatus(next);
+        // Whatever changed while we were away is read again.
+        if (next === "live") {
+          void syncTimer();
+          void reload();
+        }
+      },
       getTicket: async () => {
         const first = firstTicket.current;
         firstTicket.current = null;
@@ -101,7 +105,7 @@ export function LiveRoom({ roomId, meId, hostId, wsUrl, inviteCode, ticket, last
       socket.current = null;
       room.close();
     };
-  }, [roomId, wsUrl, inviteCode, add, changeTimer]);
+  }, [roomId, wsUrl, inviteCode, add, changeTimer, syncTimer, reload]);
 
   function post(event: React.FormEvent) {
     event.preventDefault();
@@ -117,13 +121,15 @@ export function LiveRoom({ roomId, meId, hostId, wsUrl, inviteCode, ticket, last
   }
 
   const host = hostId === meId;
+  const names = new Map(members?.map((member) => [member.userId, member.displayName]));
+  // Someone who has left keeps a stable tag instead of a name.
   const authorName = (id: string) =>
-    id === meId ? t("you") : id === hostId ? t("host") : t("member", { tag: id.slice(-4) });
+    id === meId ? t("you") : names.get(id) || (id === hostId ? t("host") : t("member", { tag: id.slice(-4) }));
 
   return (
     <>
       {status !== "live" && <Banner tone={status === "closed" ? "danger" : "warning"}>{t(`status.${status}`)}</Banner>}
-      <TimerPanel roomId={roomId} host={host} value={timer} onChange={changeTimer} />
+      <TimerPanel roomId={roomId} host={host} value={timer} myGoal={myGoal} onChange={changeTimer} />
       <Card>
         <div className="grid gap-4">
           <h2 className="m-0 text-lg font-bold">{t("chat")}</h2>
@@ -134,11 +140,6 @@ export function LiveRoom({ roomId, meId, hostId, wsUrl, inviteCode, ticket, last
                 key={message.id}
                 author={authorName(message.authorId)}
                 mine={message.authorId === meId}
-                actions={
-                  host && message.authorId !== meId ? (
-                    <Moderation roomId={roomId} userId={message.authorId} onDone={onMembersChange} />
-                  ) : undefined
-                }
               >
                 {message.body}
               </ChatMessage>
@@ -165,45 +166,17 @@ export function LiveRoom({ roomId, meId, hostId, wsUrl, inviteCode, ticket, last
           </form>
         </div>
       </Card>
-    </>
-  );
-}
-
-/** What the host can do about another member's message. */
-function Moderation({ roomId, userId, onDone }: { roomId: string; userId: string; onDone: () => void }) {
-  const t = useTranslations("rooms");
-  const [muted, setMuted] = useState(false);
-  const [removed, setRemoved] = useState(false);
-  const mute = useMutation(useCallback((next: boolean) => muteMember(roomId, userId, next), [roomId, userId]));
-  const remove = useMutation(useCallback((id: string) => removeMember(roomId, id), [roomId]));
-  if (removed) return <small role="status">{t("removed")}</small>;
-  return (
-    <div className="flex flex-wrap items-start gap-3">
-      <Button
-        size="sm"
-        variant="text"
-        loading={mute.pending}
-        onClick={async () => {
-          const result = await mute.run(!muted);
-          if (result?.ok) setMuted(!muted);
-        }}
-      >
-        {t(muted ? "unmute" : "mute")}
-      </Button>
-      <ConfirmButton
-        label={t("remove")}
-        confirmLabel={t("removeConfirm")}
-        dismissLabel={t("cancel")}
-        warning={t("removeWarning")}
-        pending={remove.pending}
-        onConfirm={async () => {
-          const result = await remove.run(userId);
-          if (!result?.ok) return;
-          setRemoved(true);
-          onDone();
+      <Members
+        roomId={roomId}
+        meId={meId}
+        host={host}
+        members={members}
+        failed={failed}
+        onChange={() => {
+          void reload();
+          onMembersChange();
         }}
       />
-      <WriteError failure={mute.failure ?? remove.failure} code={mute.code ?? remove.code} />
-    </div>
+    </>
   );
 }

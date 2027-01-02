@@ -1,17 +1,34 @@
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { readSession } from "@/shared/api/read.server";
-import type { Room } from "@/shared/api/rooms";
-import type { components } from "@/shared/api/schema";
+import type { Room, RoomList } from "@/shared/api/rooms";
 import { getMe } from "@/shared/auth/server";
 import { env } from "@/shared/config/env";
 import { Link } from "@/shared/i18n/navigation";
 import { Card, EmptyState, FilterChips, List, ListItem, PageHeader, PageShell, RetryState } from "@/shared/ui";
-import { CreateRoomForm, RecentRooms } from "./directory";
+import { CreateRoomForm } from "./directory";
 import { ROOM_KINDS } from "./kinds";
 import { RoomView } from "./room-view";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function RoomRows({ rooms, meta }: { rooms: Room[]; meta: (room: Room) => string }) {
+  return (
+    <List>
+      {rooms.map((room) => (
+        <ListItem
+          key={room.id}
+          title={
+            <Link href={`/rooms/${room.id}`} className="underline underline-offset-4">
+              {room.title}
+            </Link>
+          }
+          meta={meta(room)}
+        />
+      ))}
+    </List>
+  );
+}
 
 export async function RoomDirectory({ kind, cursor }: { kind?: string; cursor?: string }) {
   const locale = await getLocale();
@@ -21,7 +38,12 @@ export async function RoomDirectory({ kind, cursor }: { kind?: string; cursor?: 
   const query = new URLSearchParams({ limit: "20" });
   if (active) query.set("kind", active);
   if (cursor) query.set("cursor", cursor);
-  const rooms = await readSession<components["schemas"]["RoomListResponse"]>(`/v1/rooms?${query}`);
+  const [rooms, mine] = await Promise.all([
+    readSession<RoomList>(`/v1/rooms?${query}`),
+    readSession<RoomList>("/v1/me/rooms"),
+  ]);
+  const meta = (room: Room) =>
+    `${t(`kind.${room.kind}`)} · ${t("seats", { count: room.memberCount, capacity: room.capacity })}`;
 
   const olderQuery = new URLSearchParams(active ? { kind: active } : {});
   if (rooms.kind === "ok" && rooms.value.nextCursor) olderQuery.set("cursor", rooms.value.nextCursor);
@@ -29,7 +51,16 @@ export async function RoomDirectory({ kind, cursor }: { kind?: string; cursor?: 
   return (
     <PageShell narrow>
       <PageHeader title={t("title")} summary={t("summary")} />
-      <RecentRooms />
+      {mine.kind !== "ok" ? (
+        <RetryState title={t("yourRoomsError")} text={t("errorText")} action={t("retry")} />
+      ) : (
+        mine.value.items.length > 0 && (
+          <Card>
+            <h2 className="m-0 text-lg font-bold">{t("yourRooms")}</h2>
+            <RoomRows rooms={mine.value.items} meta={meta} />
+          </Card>
+        )
+      )}
       <FilterChips
         label={t("kindLabel")}
         items={[
@@ -47,19 +78,7 @@ export async function RoomDirectory({ kind, cursor }: { kind?: string; cursor?: 
         <EmptyState title={t("emptyTitle")} text={t("emptyText")} />
       ) : (
         <Card>
-          <List>
-            {rooms.value.items.map((room) => (
-              <ListItem
-                key={room.id}
-                title={
-                  <Link href={`/rooms/${room.id}`} className="underline underline-offset-4">
-                    {room.title}
-                  </Link>
-                }
-                meta={`${t(`kind.${room.kind}`)} · ${t("seats", { count: room.memberCount, capacity: room.capacity })}`}
-              />
-            ))}
-          </List>
+          <RoomRows rooms={rooms.value.items} meta={meta} />
         </Card>
       )}
       {rooms.kind === "ok" && rooms.value.nextCursor && <Link href={`/rooms?${olderQuery}`}>{t("more")}</Link>}

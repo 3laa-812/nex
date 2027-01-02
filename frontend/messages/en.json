@@ -852,7 +852,6 @@
     "newest": "Back to newest",
     "emailTitle": "Email me about",
     "inboxAlways": "Everything always appears in your notifications here. These switches control email only.",
-    "unknownSaved": "We cannot load your earlier choices yet, so this shows the standard setup. Saving replaces your choices with what you see.",
     "save": "Save email choices",
     "allOff": "Turn all email off",
     "saved": "Saved.",
@@ -869,7 +868,8 @@
       "streakAtRisk": "Your streak is about to end",
       "roomStarting": "A room session is starting",
       "other": "New update"
-    }
+    },
+    "preferencesErrorTitle": "Your email choices did not load"
   },
   "account": {
     "name": "Name",
@@ -896,7 +896,6 @@
       "invite": "Invite only"
     },
     "all": "All",
-    "recent": "Rooms you opened on this device",
     "more": "More rooms",
     "back": "All rooms",
     "emptyTitle": "No open rooms",
@@ -967,6 +966,10 @@
     "remove": "Remove",
     "removeConfirm": "Remove this member",
     "removeWarning": "They lose their seat in this room.",
-    "removed": "Removed from the room."
+    "yourRooms": "Your rooms",
+    "yourRoomsError": "Your rooms did not load",
+    "members": "Members",
+    "membersError": "The member list did not load.",
+    "muted": "Muted"
   }
 }

@@ -1,39 +1,12 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import { createRoom, type CreateRoom, type RoomKind } from "@/shared/api/rooms";
-import { Link, useRouter } from "@/shared/i18n/navigation";
+import { useRouter } from "@/shared/i18n/navigation";
 import { useMutation } from "@/shared/lib/use-mutation";
-import { Button, Card, ChoiceGroup, Input, List, ListItem, Select, WriteError } from "@/shared/ui";
+import { Button, Card, ChoiceGroup, Input, Select, WriteError } from "@/shared/ui";
 import { ROOM_KINDS } from "./kinds";
-import { readRecent, recentRaw, rememberRoom } from "./storage";
-
-const noChanges = () => () => {};
-
-export function RecentRooms() {
-  const t = useTranslations("rooms");
-  const raw = useSyncExternalStore(noChanges, recentRaw, () => null);
-  const rooms = readRecent(raw);
-  if (!rooms.length) return null;
-  return (
-    <Card>
-      <h2 className="m-0 text-lg font-bold">{t("recent")}</h2>
-      <List>
-        {rooms.map((room) => (
-          <ListItem
-            key={room.id}
-            title={
-              <Link href={`/rooms/${room.id}`} className="underline underline-offset-4">
-                {room.title}
-              </Link>
-            }
-          />
-        ))}
-      </List>
-    </Card>
-  );
-}
 
 export function CreateRoomForm() {
   const t = useTranslations("rooms");
@@ -57,7 +30,6 @@ export function CreateRoomForm() {
             visibility,
           });
           if (!result?.ok) return;
-          rememberRoom({ id: result.value.id, title: result.value.title });
           router.push(`/rooms/${result.value.id}`);
         }}
       >
