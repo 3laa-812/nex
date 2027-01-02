@@ -38,6 +38,7 @@ func CanActivateCareerTarget(activeCount, maxActive int) error {
 // OverlayAction is a personal roadmap customization action (D-10).
 type OverlayAction string
 
+// Overlay actions.
 const (
 	OverlayAddTopic  OverlayAction = "add_topic"
 	OverlayHideTopic OverlayAction = "hide_topic"
@@ -46,6 +47,7 @@ const (
 // OverlayStatus tracks student-owned changes and mentor suggestions (D-10).
 type OverlayStatus string
 
+// Overlay statuses.
 const (
 	OverlayPending  OverlayStatus = "pending"
 	OverlayAccepted OverlayStatus = "accepted"
@@ -55,14 +57,14 @@ const (
 // RoadmapOverlayEntry stores a per-student roadmap change without mutating
 // the immutable published roadmap version (D-10).
 type RoadmapOverlayEntry struct {
-	ID            uuid.UUID
-	UserID        uuid.UUID
-	RoadmapID     uuid.UUID
-	Action        OverlayAction
-	TopicID       *uuid.UUID
-	CustomTitle   *string
-	SuggestedBy   *uuid.UUID
-	Status        OverlayStatus
-	CreatedAt     time.Time
-	ResolvedAt    *time.Time
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	RoadmapID   uuid.UUID
+	Action      OverlayAction
+	TopicID     *uuid.UUID
+	CustomTitle *string
+	SuggestedBy *uuid.UUID
+	Status      OverlayStatus
+	CreatedAt   time.Time
+	ResolvedAt  *time.Time
 }

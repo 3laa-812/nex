@@ -65,6 +65,19 @@ func (r *Users) GetByID(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.Use
 	return toUser(row), nil
 }
 
+// DisplayNames implements app.UserRepository.
+func (r *Users) DisplayNames(ctx context.Context, tx db.Tx, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	rows, err := q(tx).ListActiveDisplayNames(ctx, ids)
+	if err != nil {
+		return nil, mapUserError(err)
+	}
+	out := make(map[uuid.UUID]string, len(rows))
+	for _, row := range rows {
+		out[row.ID] = row.DisplayName
+	}
+	return out, nil
+}
+
 // GetByEmail implements app.UserRepository.
 func (r *Users) GetByEmail(ctx context.Context, tx db.Tx, email string) (domain.User, error) {
 	row, err := q(tx).GetUserByEmail(ctx, email)

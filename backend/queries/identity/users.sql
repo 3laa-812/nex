@@ -4,6 +4,11 @@ SELECT id, email, display_name, handle, handle_changed_at, locale, timezone,
 FROM identity.users
 WHERE id = sqlc.arg('id');
 
+-- name: ListActiveDisplayNames :many
+SELECT id, display_name
+FROM identity.users
+WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND status = 'active';
+
 -- name: GetUserByEmail :one
 -- email is citext, so the comparison is case-insensitive.
 SELECT id, email, display_name, handle, handle_changed_at, locale, timezone,

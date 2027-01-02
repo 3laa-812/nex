@@ -83,6 +83,6 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stdout, "bootstrapped first admin user_id=%s\n", id)
+	_, _ = fmt.Fprintf(os.Stdout, "bootstrapped first admin user_id=%s\n", id)
 	return nil
 }

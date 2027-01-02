@@ -78,6 +78,8 @@ type Directory interface {
 	// MentorCards returns the approved mentors among ids, in the order given,
 	// skipping ids that are not approved mentors.
 	MentorCards(ctx context.Context, ids []uuid.UUID) ([]MentorCard, error)
+	// DisplayNames returns the names of the active accounts among ids, in one query.
+	DisplayNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
 }
 
 // DirectoryService implements Directory over the module's repositories.
@@ -111,6 +113,23 @@ func (d *DirectoryService) Get(ctx context.Context, id uuid.UUID) (UserView, err
 	})
 	if err != nil {
 		return UserView{}, Translate(err)
+	}
+	return out, nil
+}
+
+// DisplayNames implements Directory.
+func (d *DirectoryService) DisplayNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	if len(ids) == 0 {
+		return map[uuid.UUID]string{}, nil
+	}
+	var out map[uuid.UUID]string
+	err := d.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+		var err error
+		out, err = d.users.DisplayNames(ctx, tx, ids)
+		return err
+	})
+	if err != nil {
+		return nil, Translate(err)
 	}
 	return out, nil
 }

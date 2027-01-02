@@ -183,3 +183,28 @@ SET status = 'closed', version = version + 1
 WHERE id = sqlc.arg('id') AND status = 'open'
 RETURNING id, owner_id, kind, title, subject, visibility, invite_code,
           capacity, member_count, status, schedule, version, created_at;
+
+-- name: ListMemberRooms :many
+SELECT r.id, r.owner_id, r.kind, r.title, r.subject, r.visibility, r.invite_code,
+       r.capacity, r.member_count, r.status, r.schedule, r.version, r.created_at
+FROM rooms.rooms r
+JOIN rooms.members m ON m.room_id = r.id
+WHERE m.user_id = sqlc.arg('user_id') AND r.status = 'open'
+ORDER BY m.joined_at DESC, r.id;
+
+-- name: ListRoomMembers :many
+SELECT user_id, role, muted, joined_at
+FROM rooms.members
+WHERE room_id = sqlc.arg('room_id')
+ORDER BY (role = 'host') DESC, joined_at, user_id;
+
+-- A scheduled session nobody started stops counting once its slot has passed.
+-- name: GetCurrentSession :one
+SELECT id, room_id, starts_at, duration_min, state, started_at, ended_at, reminded_at
+FROM rooms.sessions
+WHERE room_id = sqlc.arg('room_id')
+  AND (state = 'running'
+       OR (state = 'scheduled'
+           AND starts_at + make_interval(mins => duration_min::int) > sqlc.arg('now')::timestamptz))
+ORDER BY (state = 'running') DESC, starts_at, id
+LIMIT 1;

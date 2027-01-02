@@ -16,6 +16,8 @@ import (
 // UserRepository stores accounts. Every method takes the caller's transaction
 // so a use case can write the account and its event atomically.
 type UserRepository interface {
+	// DisplayNames returns the names of the active accounts among ids.
+	DisplayNames(ctx context.Context, tx db.Tx, ids []uuid.UUID) (map[uuid.UUID]string, error)
 	GetByID(ctx context.Context, tx db.Tx, id uuid.UUID) (domain.User, error)
 	GetByEmail(ctx context.Context, tx db.Tx, email string) (domain.User, error)
 	GetByHandle(ctx context.Context, tx db.Tx, handle domain.Handle) (domain.User, error)

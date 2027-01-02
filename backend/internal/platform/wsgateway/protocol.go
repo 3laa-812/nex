@@ -154,3 +154,21 @@ var (
 	ErrInvalidMessage = errors.New("wsgateway: invalid message")
 	ErrRoomNotFound   = errors.New("wsgateway: room not found")
 )
+
+// frameEvict is a control message between nodes. It is acted on, never
+// forwarded to a client.
+const frameEvict = "evict"
+
+type evictData struct {
+	UserID string `json:"userId,omitempty"`
+}
+
+// EvictionEnvelope tells every node to stop sending a room to one user, or to
+// everyone when userID is nil.
+func EvictionEnvelope(roomID uuid.UUID, userID *uuid.UUID) Envelope {
+	var d evictData
+	if userID != nil {
+		d.UserID = userID.String()
+	}
+	return Envelope{T: frameEvict, Ch: RoomChannel(roomID), D: mustRaw(d)}
+}

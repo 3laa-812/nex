@@ -52,16 +52,16 @@ func (h *Handler) ListMyCareerTargets(ctx context.Context, req apigen.ListMyCare
 		ActivatedAt   time.Time  `json:"activatedAt"`
 		Active        bool       `json:"active"`
 		DeactivatedAt *time.Time `json:"deactivatedAt"`
-		Id            uuid.UUID  `json:"id"`
-		RoleId        uuid.UUID  `json:"roleId"`
+		Id            uuid.UUID  `json:"id"`     //nolint:revive // must match the generated response struct
+		RoleId        uuid.UUID  `json:"roleId"` //nolint:revive // must match the generated response struct
 	}, 0, len(rows))
 	for _, r := range rows {
 		items = append(items, struct {
 			ActivatedAt   time.Time  `json:"activatedAt"`
 			Active        bool       `json:"active"`
 			DeactivatedAt *time.Time `json:"deactivatedAt"`
-			Id            uuid.UUID  `json:"id"`
-			RoleId        uuid.UUID  `json:"roleId"`
+			Id            uuid.UUID  `json:"id"`     //nolint:revive // must match the generated response struct
+			RoleId        uuid.UUID  `json:"roleId"` //nolint:revive // must match the generated response struct
 		}{
 			ActivatedAt:   r.ActivatedAt,
 			Active:        r.Active,

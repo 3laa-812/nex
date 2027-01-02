@@ -1803,6 +1803,19 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
 
   /v1/me/notification-preferences:
+    get:
+      tags: [notify]
+      operationId: getNotificationPreferences
+      summary: Get notification preferences, or the defaults when none are saved.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Preferences.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPreferences" }
+        default: { $ref: "#/components/responses/Problem" }
     put:
       tags: [notify]
       operationId: putNotificationPreferences
@@ -3417,6 +3430,62 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/me/rooms:
+    get:
+      tags: [rooms]
+      operationId: listMyRooms
+      summary: List the open rooms the caller holds a seat in, newest first.
+      responses:
+        "200":
+          description: Rooms.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomListResponse" }
+        "401": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/rooms/{id}/members:
+    get:
+      tags: [rooms]
+      operationId: listRoomMembers
+      summary: List a room's members. Only members and admins can call this.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Members, host first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomMemberList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/rooms/{id}/session:
+    get:
+      tags: [rooms]
+      operationId: getCurrentRoomSession
+      summary: Get the running or next session. Only members can call this.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The current session, if any.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentRoomSession" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
   /v1/rooms:
@@ -5778,6 +5847,37 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Room" }
         nextCursor: { type: [string, "null"] }
+    RoomMember:
+      type: object
+      required: [userId, displayName, role, joinedAt]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName:
+          type: string
+          description: Empty when the account is no longer active.
+        role:
+          type: string
+          description: Either host or member.
+        muted:
+          type: boolean
+          description: Present for the host, and for the caller's own entry.
+        joinedAt: { type: string, format: date-time }
+    RoomMemberList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/RoomMember" }
+    CurrentRoomSession:
+      type: object
+      required: [serverNow, goals]
+      properties:
+        serverNow: { type: string, format: date-time }
+        session: { $ref: "#/components/schemas/RoomSession" }
+        goals:
+          type: array
+          items: { $ref: "#/components/schemas/RoomSessionGoal" }
     JoinRoomResponse:
       type: object
       required: [wsTicket, lastSeq]
