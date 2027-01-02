@@ -253,6 +253,11 @@ func (g *Gateway) addClient(c *client) {
 	}
 	g.byUser[c.userID][c] = struct{}{}
 	g.clients[c] = struct{}{}
+	// A connection that was still being accepted when Drain took its list of
+	// clients would otherwise never be told to reconnect.
+	if g.draining.Load() {
+		c.drainOnce.Do(func() { close(c.drain) })
+	}
 	g.connsMu.Unlock()
 	if g.onConnect != nil {
 		g.onConnect()
