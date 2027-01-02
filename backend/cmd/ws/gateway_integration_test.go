@@ -150,6 +150,10 @@ func TestGatewayWithRedisAndPostgres(t *testing.T) {
 	// A connects to node 1 with its room ticket.
 	connA := dial(srv1, joinA.WSTicket, "A")
 	defer func() { _ = connA.CloseNow() }()
+	// Wait for A's own join first. The dial returns before the server has
+	// published it, and B's join could otherwise arrive ahead of it and be
+	// skipped while looking for A's.
+	waitPresence(connA, userA)
 	// The ticket is single use: a second node cannot redeem it.
 	badCtx, badCancel := context.WithTimeout(context.Background(), 2*time.Second)
 	_, badResp, badErr := websocket.Dial(badCtx,
@@ -167,7 +171,6 @@ func TestGatewayWithRedisAndPostgres(t *testing.T) {
 	defer func() { _ = connB.CloseNow() }()
 
 	// B's join presence reaches A through Redis pub/sub and node 1's hub.
-	waitPresence(connA, userA)
 	waitPresence(connA, userB)
 	waitPresence(connB, userB)
 
