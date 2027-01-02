@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { appendProcessLog, createTeam, enroll, joinTeam, leaveTeam, resubmit, type ProcessKind } from "@/shared/api/mission";
 import { useRouter } from "@/shared/i18n/navigation";
 import { useMutation } from "@/shared/lib/use-mutation";
-import { Button, ChoiceGroup, Input, Textarea, WriteError } from "@/shared/ui";
+import { Button, CopyLink, ChoiceGroup, Input, Textarea, WriteError } from "@/shared/ui";
 import { PROCESS_KINDS } from "./model";
 
 /** Enroll the caller, then open the workspace where the work is submitted. */
@@ -67,33 +67,23 @@ function TeamInvite({ missionId, teamId }: { missionId: string; teamId: string }
   const t = useTranslations("mission");
   const locale = useLocale();
   const router = useRouter();
-  const [copied, setCopied] = useState(false);
-  const path = `/${locale}/teams/${teamId}/join`;
   return (
     <div className="grid justify-items-start gap-3">
       <p className="m-0" role="status">
         {t("teamCreated")}
       </p>
-      <Input label={t("inviteLink")} help={t("inviteHelp")} ltrData readOnly value={path} />
-      <div className="flex flex-wrap gap-3">
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(window.location.origin + path);
-              setCopied(true);
-            } catch {
-              // The link stays selectable in the field above.
-            }
-          }}
-        >
-          {copied ? t("copied") : t("copyLink")}
-        </Button>
-        <Button size="sm" onClick={() => router.push(`/missions/${missionId}/submit`)}>
-          {t("goToWorkspace")}
-        </Button>
+      <div className="justify-self-stretch">
+        <CopyLink
+          label={t("inviteLink")}
+          help={t("inviteHelp")}
+          path={`/${locale}/teams/${teamId}/join`}
+          copyLabel={t("copyLink")}
+          copiedLabel={t("copied")}
+        />
       </div>
+      <Button size="sm" onClick={() => router.push(`/missions/${missionId}/submit`)}>
+        {t("goToWorkspace")}
+      </Button>
     </div>
   );
 }

@@ -22,6 +22,7 @@ const (
 // RescheduleState is the lifecycle state of a mutual-consent reschedule request (D-19).
 type RescheduleState string
 
+// Reschedule request states.
 const (
 	ReschedulePending  RescheduleState = "pending"
 	RescheduleAccepted RescheduleState = "accepted"

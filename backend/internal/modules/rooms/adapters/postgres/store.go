@@ -266,3 +266,31 @@ func (s *Store) ListMessagesAfter(ctx context.Context, tx db.Tx, roomID uuid.UUI
 	}
 	return out, nil
 }
+
+// ListMemberRooms returns the open rooms userID holds a seat in.
+func (s *Store) ListMemberRooms(ctx context.Context, tx db.Tx, userID uuid.UUID) ([]domain.Room, error) {
+	rows, err := s.qtx(tx).ListMemberRooms(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Room, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toRoom(r))
+	}
+	return out, nil
+}
+
+// ListRoomMembers returns a room's members, host first.
+func (s *Store) ListRoomMembers(ctx context.Context, tx db.Tx, roomID uuid.UUID) ([]domain.Member, error) {
+	rows, err := s.qtx(tx).ListRoomMembers(ctx, roomID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Member, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, domain.Member{
+			UserID: r.UserID, Role: domain.MemberRole(r.Role), Muted: r.Muted, JoinedAt: r.JoinedAt.UTC(),
+		})
+	}
+	return out, nil
+}

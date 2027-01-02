@@ -7,6 +7,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -154,5 +155,48 @@ func TestMessagesSeqContiguous(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("duplicate seq %d not found in all messages", dup.Seq)
+	}
+}
+
+// TestRoomReads runs the read queries against real PostgreSQL.
+func TestRoomReads(t *testing.T) {
+	pool := testkit.NewPostgres(t)
+	store := NewStore(pool)
+	svc := roomsapp.NewService(roomsapp.Deps{Tx: db.NewRunner(pool), Repo: store})
+	ctx := context.Background()
+
+	owner, member := uuid.New(), uuid.New()
+	room, err := svc.CreateRoom(ctx, owner, domain.CreateInput{Kind: domain.KindStudy, Title: "Reads", Capacity: 3})
+	if err != nil {
+		t.Fatalf("CreateRoom: %v", err)
+	}
+	if _, err := svc.JoinRoom(ctx, member, room.ID, ""); err != nil {
+		t.Fatalf("join: %v", err)
+	}
+
+	mine, err := svc.ListMyRooms(ctx, member)
+	if err != nil || len(mine) != 1 || mine[0].ID != room.ID {
+		t.Fatalf("my rooms = %+v, err = %v", mine, err)
+	}
+	members, err := svc.ListMembers(ctx, member, room.ID, false)
+	if err != nil || len(members) != 2 || members[0].UserID != owner {
+		t.Fatalf("members = %+v, err = %v", members, err)
+	}
+
+	past, err := svc.ScheduleSession(ctx, owner, room.ID, time.Now().Add(time.Hour), 30)
+	if err != nil {
+		t.Fatalf("schedule: %v", err)
+	}
+	current, err := svc.CurrentSession(ctx, member, room.ID)
+	if err != nil || current.Session == nil || current.Session.ID != past.ID {
+		t.Fatalf("scheduled: current = %+v, err = %v", current, err)
+	}
+	// A slot that has passed without starting no longer counts.
+	if _, err := pool.Exec(ctx, `UPDATE rooms.sessions SET starts_at = now() - interval '2 hours' WHERE id = $1`, past.ID); err != nil {
+		t.Fatalf("age session: %v", err)
+	}
+	current, err = svc.CurrentSession(ctx, member, room.ID)
+	if err != nil || current.Session != nil {
+		t.Fatalf("expired: current = %+v, err = %v", current, err)
 	}
 }

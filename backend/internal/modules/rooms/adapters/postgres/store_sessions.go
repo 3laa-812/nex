@@ -176,3 +176,15 @@ func (s *Store) ClaimDueSessionReminders(ctx context.Context, tx db.Tx, now time
 	}
 	return out, nil
 }
+
+// CurrentSession returns the running or next session, if there is one.
+func (s *Store) CurrentSession(ctx context.Context, tx db.Tx, roomID uuid.UUID, now time.Time) (domain.Session, bool, error) {
+	row, err := s.qtx(tx).GetCurrentSession(ctx, roomsdb.GetCurrentSessionParams{RoomID: roomID, Now: now.UTC()})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Session{}, false, nil
+	}
+	if err != nil {
+		return domain.Session{}, false, err
+	}
+	return toSession(row), true, nil
+}

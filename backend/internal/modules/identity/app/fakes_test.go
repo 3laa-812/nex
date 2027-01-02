@@ -75,6 +75,17 @@ func (r *fakeUsers) GetByEmail(_ context.Context, _ db.Tx, email string) (domain
 	return r.byID[id], nil
 }
 
+func (r *fakeUsers) DisplayNames(ctx context.Context, tx db.Tx, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := map[uuid.UUID]string{}
+	for _, id := range ids {
+		u, err := r.GetByID(ctx, tx, id)
+		if err == nil && u.Status == domain.StatusActive {
+			out[id] = u.DisplayName
+		}
+	}
+	return out, nil
+}
+
 func (r *fakeUsers) GetByHandle(_ context.Context, _ db.Tx, h domain.Handle) (domain.User, error) {
 	id, ok := r.handles[string(h)]
 	if !ok {

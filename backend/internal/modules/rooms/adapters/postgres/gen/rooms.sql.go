@@ -246,6 +246,39 @@ func (q *Queries) EndSession(ctx context.Context, arg EndSessionParams) (RoomsSe
 	return i, err
 }
 
+const getCurrentSession = `-- name: GetCurrentSession :one
+SELECT id, room_id, starts_at, duration_min, state, started_at, ended_at, reminded_at
+FROM rooms.sessions
+WHERE room_id = $1
+  AND (state = 'running'
+       OR (state = 'scheduled'
+           AND starts_at + make_interval(mins => duration_min::int) > $2::timestamptz))
+ORDER BY (state = 'running') DESC, starts_at, id
+LIMIT 1
+`
+
+type GetCurrentSessionParams struct {
+	RoomID uuid.UUID `json:"room_id"`
+	Now    time.Time `json:"now"`
+}
+
+// A scheduled session nobody started stops counting once its slot has passed.
+func (q *Queries) GetCurrentSession(ctx context.Context, arg GetCurrentSessionParams) (RoomsSession, error) {
+	row := q.db.QueryRow(ctx, getCurrentSession, arg.RoomID, arg.Now)
+	var i RoomsSession
+	err := row.Scan(
+		&i.ID,
+		&i.RoomID,
+		&i.StartsAt,
+		&i.DurationMin,
+		&i.State,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.RemindedAt,
+	)
+	return i, err
+}
+
 const getMemberRole = `-- name: GetMemberRole :one
 SELECT role FROM rooms.members
 WHERE room_id = $1 AND user_id = $2
@@ -449,6 +482,49 @@ func (q *Queries) InsertRoomSeq(ctx context.Context, roomID uuid.UUID) error {
 	return err
 }
 
+const listMemberRooms = `-- name: ListMemberRooms :many
+SELECT r.id, r.owner_id, r.kind, r.title, r.subject, r.visibility, r.invite_code,
+       r.capacity, r.member_count, r.status, r.schedule, r.version, r.created_at
+FROM rooms.rooms r
+JOIN rooms.members m ON m.room_id = r.id
+WHERE m.user_id = $1 AND r.status = 'open'
+ORDER BY m.joined_at DESC, r.id
+`
+
+func (q *Queries) ListMemberRooms(ctx context.Context, userID uuid.UUID) ([]RoomsRoom, error) {
+	rows, err := q.db.Query(ctx, listMemberRooms, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RoomsRoom{}
+	for rows.Next() {
+		var i RoomsRoom
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.Kind,
+			&i.Title,
+			&i.Subject,
+			&i.Visibility,
+			&i.InviteCode,
+			&i.Capacity,
+			&i.MemberCount,
+			&i.Status,
+			&i.Schedule,
+			&i.Version,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMessagesAfter = `-- name: ListMessagesAfter :many
 SELECT id, room_id, seq, author_id, kind, body, client_id, created_at
 FROM rooms.messages
@@ -592,6 +668,45 @@ func (q *Queries) ListRoomIDsAfter(ctx context.Context, arg ListRoomIDsAfterPara
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRoomMembers = `-- name: ListRoomMembers :many
+SELECT user_id, role, muted, joined_at
+FROM rooms.members
+WHERE room_id = $1
+ORDER BY (role = 'host') DESC, joined_at, user_id
+`
+
+type ListRoomMembersRow struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Role     string    `json:"role"`
+	Muted    bool      `json:"muted"`
+	JoinedAt time.Time `json:"joined_at"`
+}
+
+func (q *Queries) ListRoomMembers(ctx context.Context, roomID uuid.UUID) ([]ListRoomMembersRow, error) {
+	rows, err := q.db.Query(ctx, listRoomMembers, roomID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRoomMembersRow{}
+	for rows.Next() {
+		var i ListRoomMembersRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Role,
+			&i.Muted,
+			&i.JoinedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

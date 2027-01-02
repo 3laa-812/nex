@@ -48,6 +48,9 @@ type Repository interface {
 	UpsertSessionGoal(ctx context.Context, tx db.Tx, sessionID, userID uuid.UUID, goal string) (domain.SessionGoal, error)
 	CheckinSessionGoal(ctx context.Context, tx db.Tx, sessionID, userID uuid.UUID, achieved bool) (domain.SessionGoal, error)
 	ClaimDueSessionReminders(ctx context.Context, tx db.Tx, now time.Time) ([]domain.Session, error)
+	ListMemberRooms(ctx context.Context, tx db.Tx, userID uuid.UUID) ([]domain.Room, error)
+	ListRoomMembers(ctx context.Context, tx db.Tx, roomID uuid.UUID) ([]domain.Member, error)
+	CurrentSession(ctx context.Context, tx db.Tx, roomID uuid.UUID, now time.Time) (domain.Session, bool, error)
 }
 
 // TicketIssuer mints a single-use realtime ticket bound to a room.
@@ -62,6 +65,8 @@ type Deps struct {
 	Tickets  TicketIssuer
 	Events   EventAppender
 	Realtime TimerPublisher
+	Access   AccessPublisher
+	Members  MemberDirectory
 	Now      func() time.Time
 }
 
@@ -72,6 +77,8 @@ type Service struct {
 	tickets  TicketIssuer
 	events   EventAppender
 	realtime TimerPublisher
+	access   AccessPublisher
+	members  MemberDirectory
 	clock    func() time.Time
 }
 
@@ -83,11 +90,26 @@ func NewService(deps Deps) *Service {
 	}
 	return &Service{
 		tx: deps.Tx, repo: deps.Repo, tickets: deps.Tickets,
-		events: deps.Events, realtime: deps.Realtime, clock: clock,
+		events: deps.Events, realtime: deps.Realtime, access: deps.Access, members: deps.Members, clock: clock,
 	}
 }
 
 func (s *Service) now() time.Time { return s.clock().UTC() }
+
+// AccessPublisher tells the gateway to stop serving a room to sockets that lost
+// their right to it. A nil userID means everyone.
+type AccessPublisher interface {
+	PublishEviction(ctx context.Context, roomID uuid.UUID, userID *uuid.UUID) error
+}
+
+// evict runs after the change is committed. It is best effort, like the timer:
+// the database already refuses the evicted user's messages.
+func (s *Service) evict(ctx context.Context, roomID uuid.UUID, userID *uuid.UUID) {
+	if s.access == nil {
+		return
+	}
+	_ = s.access.PublishEviction(context.WithoutCancel(ctx), roomID, userID)
+}
 
 // JoinResult is what a successful join returns.
 type JoinResult struct {
@@ -289,6 +311,7 @@ func (s *Service) CloseRoom(ctx context.Context, callerID, roomID uuid.UUID) (do
 	if err != nil {
 		return domain.Room{}, err
 	}
+	s.evict(ctx, roomID, nil)
 	return out, nil
 }
 
@@ -310,12 +333,13 @@ func (s *Service) CloseRoomAdmin(ctx context.Context, roomID uuid.UUID) (domain.
 	if err != nil {
 		return domain.Room{}, err
 	}
+	s.evict(ctx, roomID, nil)
 	return out, err
 }
 
 // LeaveRoom removes a member and frees the seat. The host cannot leave.
 func (s *Service) LeaveRoom(ctx context.Context, userID, roomID uuid.UUID) error {
-	return s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
+	err := s.tx.Run(ctx, func(ctx context.Context, tx db.Tx) error {
 		if _, err := s.repo.GetRoom(ctx, tx, roomID); err != nil {
 			return err
 		}
@@ -340,6 +364,11 @@ func (s *Service) LeaveRoom(ctx context.Context, userID, roomID uuid.UUID) error
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	s.evict(ctx, roomID, &userID)
+	return nil
 }
 
 // SendMessage stores a room message with a per-room sequence. A repeated

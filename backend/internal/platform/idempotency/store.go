@@ -16,8 +16,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	platformdb "github.com/3laa-812/nex/backend/internal/platform/db/gen"
 	"github.com/3laa-812/nex/backend/internal/platform/db"
+	platformdb "github.com/3laa-812/nex/backend/internal/platform/db/gen"
 )
 
 // Kind is what the store decided about a request.

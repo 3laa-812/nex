@@ -133,6 +133,19 @@
   .nex-tabbar a[aria-current="page"] .nex-icon { animation: nex-hop var(--nex-dur-slow) var(--nex-ease-pop); }
   @media (min-width: 768px) { .nex-tabbar { display: none; } }
 
+  /* ---------- Study rooms ---------- */
+  .nex-chat {
+    display: flex; flex-direction: column; gap: var(--nex-space-3); block-size: min(48dvh, 420px); overflow-y: auto;
+    overscroll-behavior: contain; padding: var(--nex-space-3);
+    border: var(--nex-border-thin) solid var(--nex-color-line-soft); border-radius: var(--nex-radius-md);
+  }
+  .nex-msg { align-self: flex-start; max-inline-size: 85%; overflow-wrap: anywhere; }
+  .nex-msg[data-mine] { align-self: flex-end; }
+  .nex-msg small { font-size: var(--nex-text-xs); color: var(--nex-color-text-muted); }
+  .nex-msg p { margin: 0; padding: 8px 12px; border-radius: var(--nex-radius-md); background: var(--nex-color-surface-sunken); white-space: pre-wrap; }
+  .nex-msg[data-mine] p { background: var(--nex-color-surface-sun); color: var(--nex-color-text-on-sun); }
+  .nex-clock { margin: 0; justify-self: center; font-size: 64px; line-height: 1.1; font-weight: var(--nex-weight-black); font-variant-numeric: tabular-nums; }
+
   /* ---------- Inbox bell ---------- */
   .nex-bell { position: relative; flex: none; }
   .nex-bell-count {

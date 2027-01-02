@@ -18,7 +18,7 @@ func TestEventSchemasAreValidJSON(t *testing.T) {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		b, err := os.ReadFile(filepath.Join(dir, e.Name())) //nolint:gosec // names come from the repo's own directory
 		if err != nil {
 			t.Fatalf("read %s: %v", e.Name(), err)
 		}

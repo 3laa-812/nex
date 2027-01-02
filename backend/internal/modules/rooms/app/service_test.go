@@ -823,3 +823,31 @@ func TestJoinInviteRoomRequiresCodeAndCloseFreesLimit(t *testing.T) {
 		t.Fatalf("close closed room err = %v, want ErrRoomClosed", err)
 	}
 }
+
+func (r *fakeRepo) ListMemberRooms(_ context.Context, _ db.Tx, userID uuid.UUID) ([]domain.Room, error) {
+	var out []domain.Room
+	for id, room := range r.rooms {
+		if _, ok := r.members[id][userID]; ok && room.Status != domain.StatusClosed {
+			out = append(out, room)
+		}
+	}
+	return out, nil
+}
+
+func (r *fakeRepo) ListRoomMembers(_ context.Context, _ db.Tx, roomID uuid.UUID) ([]domain.Member, error) {
+	var out []domain.Member
+	for userID, role := range r.members[roomID] {
+		out = append(out, domain.Member{UserID: userID, Role: role, Muted: r.muted[roomID][userID]})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Role == domain.RoleHost && out[j].Role != domain.RoleHost })
+	return out, nil
+}
+
+func (r *fakeRepo) CurrentSession(_ context.Context, _ db.Tx, roomID uuid.UUID, _ time.Time) (domain.Session, bool, error) {
+	for _, s := range r.sessions {
+		if s.RoomID == roomID && (s.State == domain.SessionRunning || s.State == domain.SessionScheduled) {
+			return s, true, nil
+		}
+	}
+	return domain.Session{}, false, nil
+}

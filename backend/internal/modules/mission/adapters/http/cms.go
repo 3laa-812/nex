@@ -48,20 +48,20 @@ func (h *Handler) ListAdminMissions(ctx context.Context, req apigen.ListAdminMis
 		return nil, err
 	}
 	items := make([]struct {
-		Difficulty *int                                        `json:"difficulty,omitempty"`
-		Id         uuid.UUID                                   `json:"id"`
-		Slug       string                                      `json:"slug"`
+		Difficulty *int                                                   `json:"difficulty,omitempty"`
+		Id         uuid.UUID                                              `json:"id"` //nolint:revive // must match the generated response struct
+		Slug       string                                                 `json:"slug"`
 		Status     apigen.ListAdminMissions200JSONResponseBodyItemsStatus `json:"status"`
-		Version    int                                         `json:"version"`
+		Version    int                                                    `json:"version"`
 	}, 0, len(rows))
 	for _, r := range rows {
 		d := r.Difficulty
 		items = append(items, struct {
-			Difficulty *int                                        `json:"difficulty,omitempty"`
-			Id         uuid.UUID                                   `json:"id"`
-			Slug       string                                      `json:"slug"`
+			Difficulty *int                                                   `json:"difficulty,omitempty"`
+			Id         uuid.UUID                                              `json:"id"` //nolint:revive // must match the generated response struct
+			Slug       string                                                 `json:"slug"`
 			Status     apigen.ListAdminMissions200JSONResponseBodyItemsStatus `json:"status"`
-			Version    int                                         `json:"version"`
+			Version    int                                                    `json:"version"`
 		}{
 			Difficulty: &d,
 			Id:         r.ID,
