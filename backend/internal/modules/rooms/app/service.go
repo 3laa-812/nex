@@ -48,6 +48,9 @@ type Repository interface {
 	UpsertSessionGoal(ctx context.Context, tx db.Tx, sessionID, userID uuid.UUID, goal string) (domain.SessionGoal, error)
 	CheckinSessionGoal(ctx context.Context, tx db.Tx, sessionID, userID uuid.UUID, achieved bool) (domain.SessionGoal, error)
 	ClaimDueSessionReminders(ctx context.Context, tx db.Tx, now time.Time) ([]domain.Session, error)
+	ListMemberRooms(ctx context.Context, tx db.Tx, userID uuid.UUID) ([]domain.Room, error)
+	ListRoomMembers(ctx context.Context, tx db.Tx, roomID uuid.UUID) ([]domain.Member, error)
+	CurrentSession(ctx context.Context, tx db.Tx, roomID uuid.UUID, now time.Time) (domain.Session, bool, error)
 }
 
 // TicketIssuer mints a single-use realtime ticket bound to a room.
@@ -63,6 +66,7 @@ type Deps struct {
 	Events   EventAppender
 	Realtime TimerPublisher
 	Access   AccessPublisher
+	Members  MemberDirectory
 	Now      func() time.Time
 }
 
@@ -74,6 +78,7 @@ type Service struct {
 	events   EventAppender
 	realtime TimerPublisher
 	access   AccessPublisher
+	members  MemberDirectory
 	clock    func() time.Time
 }
 
@@ -85,7 +90,7 @@ func NewService(deps Deps) *Service {
 	}
 	return &Service{
 		tx: deps.Tx, repo: deps.Repo, tickets: deps.Tickets,
-		events: deps.Events, realtime: deps.Realtime, access: deps.Access, clock: clock,
+		events: deps.Events, realtime: deps.Realtime, access: deps.Access, members: deps.Members, clock: clock,
 	}
 }
 

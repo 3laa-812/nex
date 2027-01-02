@@ -329,6 +329,7 @@ func run() error {
 	roomsSvc := roomsapp.NewService(roomsapp.Deps{
 		Tx: txRunner, Repo: roomsStore, Tickets: roomsTickets,
 		Events: roomspg.NewEventAppender(), Realtime: roomsRealtime, Access: roomsAccess,
+		Members: idDirectory,
 	})
 	roomsHandler := roomshttp.New(log, roomsSvc)
 

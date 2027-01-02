@@ -198,6 +198,19 @@ func (h *Handler) ApplySyncMutations(ctx context.Context, req apigen.ApplySyncMu
 	return apigen.ApplySyncMutations200JSONResponse(out), nil
 }
 
+// GetNotificationPreferences implements GET /v1/me/notification-preferences.
+func (h *Handler) GetNotificationPreferences(ctx context.Context, _ apigen.GetNotificationPreferencesRequestObject) (apigen.GetNotificationPreferencesResponseObject, error) {
+	uid, ok := userID(ctx)
+	if !ok {
+		return nil, unauthorized()
+	}
+	items, err := h.svc.GetPreferences(ctx, uid)
+	if err != nil {
+		return nil, notifyapp.Translate(err)
+	}
+	return apigen.GetNotificationPreferences200JSONResponse(toPreferences(items)), nil
+}
+
 // PutNotificationPreferences implements PUT /v1/me/notification-preferences.
 func (h *Handler) PutNotificationPreferences(ctx context.Context, req apigen.PutNotificationPreferencesRequestObject) (apigen.PutNotificationPreferencesResponseObject, error) {
 	uid, ok := userID(ctx)
