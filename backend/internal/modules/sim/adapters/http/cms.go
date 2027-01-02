@@ -47,17 +47,17 @@ func (h *Handler) ListAdminSimulations(ctx context.Context, req apigen.ListAdmin
 		return nil, err
 	}
 	items := make([]struct {
-		Id      uuid.UUID                                              `json:"id"`
-		Slug    string                                                 `json:"slug"`
+		Id      uuid.UUID                                                 `json:"id"` //nolint:revive // must match the generated response struct
+		Slug    string                                                    `json:"slug"`
 		Status  apigen.ListAdminSimulations200JSONResponseBodyItemsStatus `json:"status"`
-		Version int                                                    `json:"version"`
+		Version int                                                       `json:"version"`
 	}, 0, len(rows))
 	for _, r := range rows {
 		items = append(items, struct {
-			Id      uuid.UUID                                              `json:"id"`
-			Slug    string                                                 `json:"slug"`
+			Id      uuid.UUID                                                 `json:"id"` //nolint:revive // must match the generated response struct
+			Slug    string                                                    `json:"slug"`
 			Status  apigen.ListAdminSimulations200JSONResponseBodyItemsStatus `json:"status"`
-			Version int                                                    `json:"version"`
+			Version int                                                       `json:"version"`
 		}{
 			Id:      r.ID,
 			Slug:    r.Slug,

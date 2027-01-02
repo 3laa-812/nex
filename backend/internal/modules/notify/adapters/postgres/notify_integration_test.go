@@ -28,6 +28,7 @@ func (f *fakeLearning) ApplyTopicStatus(_ context.Context, _, _, _ uuid.UUID, st
 	f.lastStatus = status
 	return nil
 }
+
 func (f *fakeLearning) AppendTopicNote(_ context.Context, _, _, _, _ uuid.UUID, _ string) error {
 	f.noteCalls++
 	return nil

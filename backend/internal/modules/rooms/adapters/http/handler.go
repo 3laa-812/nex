@@ -434,3 +434,68 @@ func (h *Handler) RoomSessionCheckin(ctx context.Context, req apigen.RoomSession
 	}
 	return apigen.RoomSessionCheckin200JSONResponse(toSessionGoal(goal)), nil
 }
+
+// ListMyRooms implements GET /v1/me/rooms.
+func (h *Handler) ListMyRooms(ctx context.Context, _ apigen.ListMyRoomsRequestObject) (apigen.ListMyRoomsResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	rooms, err := h.svc.ListMyRooms(ctx, uid)
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	out := apigen.RoomListResponse{Items: make([]apigen.Room, 0, len(rooms))}
+	for _, r := range rooms {
+		out.Items = append(out.Items, toRoom(r))
+	}
+	return apigen.ListMyRooms200JSONResponse(out), nil
+}
+
+// ListRoomMembers implements GET /v1/rooms/{id}/members.
+func (h *Handler) ListRoomMembers(ctx context.Context, req apigen.ListRoomMembersRequestObject) (apigen.ListRoomMembersResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	members, err := h.svc.ListMembers(ctx, uid, req.Id, isAdmin(ctx))
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	out := apigen.RoomMemberList{Items: make([]apigen.RoomMember, 0, len(members))}
+	for _, m := range members {
+		item := apigen.RoomMember{
+			UserId: m.UserID, DisplayName: m.DisplayName, Role: string(m.Role), JoinedAt: m.JoinedAt,
+		}
+		if m.ShowMuted {
+			muted := m.Muted
+			item.Muted = &muted
+		}
+		out.Items = append(out.Items, item)
+	}
+	return apigen.ListRoomMembers200JSONResponse(out), nil
+}
+
+// GetCurrentRoomSession implements GET /v1/rooms/{id}/session.
+func (h *Handler) GetCurrentRoomSession(ctx context.Context, req apigen.GetCurrentRoomSessionRequestObject) (apigen.GetCurrentRoomSessionResponseObject, error) {
+	uid := callerID(ctx)
+	if uid == uuid.Nil {
+		return nil, apperr.Wrap(apperr.KindUnauthorized, "unauthenticated", "sign in first", nil)
+	}
+	current, err := h.svc.CurrentSession(ctx, uid, req.Id)
+	if err != nil {
+		return nil, app.MapError(err)
+	}
+	out := apigen.CurrentRoomSession{
+		ServerNow: current.Now,
+		Goals:     make([]apigen.RoomSessionGoal, 0, len(current.Goals)),
+	}
+	if current.Session != nil {
+		session := toSession(*current.Session)
+		out.Session = &session
+	}
+	for _, g := range current.Goals {
+		out.Goals = append(out.Goals, toSessionGoal(g))
+	}
+	return apigen.GetCurrentRoomSession200JSONResponse(out), nil
+}

@@ -1,6 +1,11 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // Sentinel errors of room moderation.
 var (
@@ -26,4 +31,12 @@ func ReportTargetValid(target string) bool {
 		return true
 	}
 	return false
+}
+
+// Member is one seat in a room.
+type Member struct {
+	UserID   uuid.UUID
+	Role     MemberRole
+	Muted    bool
+	JoinedAt time.Time
 }

@@ -21,6 +21,7 @@ type Notify interface {
 	MarkNotificationsRead(context.Context, apigen.MarkNotificationsReadRequestObject) (apigen.MarkNotificationsReadResponseObject, error)
 	GetSync(context.Context, apigen.GetSyncRequestObject) (apigen.GetSyncResponseObject, error)
 	ApplySyncMutations(context.Context, apigen.ApplySyncMutationsRequestObject) (apigen.ApplySyncMutationsResponseObject, error)
+	GetNotificationPreferences(context.Context, apigen.GetNotificationPreferencesRequestObject) (apigen.GetNotificationPreferencesResponseObject, error)
 	PutNotificationPreferences(context.Context, apigen.PutNotificationPreferencesRequestObject) (apigen.PutNotificationPreferencesResponseObject, error)
 	RegisterDevice(context.Context, apigen.RegisterDeviceRequestObject) (apigen.RegisterDeviceResponseObject, error)
 	DeleteDevice(context.Context, apigen.DeleteDeviceRequestObject) (apigen.DeleteDeviceResponseObject, error)
@@ -153,6 +154,9 @@ type Server struct {
 // Rooms is the rooms module HTTP adapter.
 type Rooms interface {
 	ListRooms(context.Context, apigen.ListRoomsRequestObject) (apigen.ListRoomsResponseObject, error)
+	ListMyRooms(context.Context, apigen.ListMyRoomsRequestObject) (apigen.ListMyRoomsResponseObject, error)
+	ListRoomMembers(context.Context, apigen.ListRoomMembersRequestObject) (apigen.ListRoomMembersResponseObject, error)
+	GetCurrentRoomSession(context.Context, apigen.GetCurrentRoomSessionRequestObject) (apigen.GetCurrentRoomSessionResponseObject, error)
 	CreateRoom(context.Context, apigen.CreateRoomRequestObject) (apigen.CreateRoomResponseObject, error)
 	GetRoom(context.Context, apigen.GetRoomRequestObject) (apigen.GetRoomResponseObject, error)
 	ListRoomMessages(context.Context, apigen.ListRoomMessagesRequestObject) (apigen.ListRoomMessagesResponseObject, error)
@@ -1135,4 +1139,36 @@ func (s *Server) GetJwks(context.Context, apigen.GetJwksRequestObject) (apigen.G
 		}, nil
 	}
 	return apigen.GetJwks200JSONResponse(*s.jwks), nil
+}
+
+// ListMyRooms delegates to the rooms handler when mounted.
+func (s *Server) ListMyRooms(ctx context.Context, r apigen.ListMyRoomsRequestObject) (apigen.ListMyRoomsResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.ListMyRooms(ctx, r)
+}
+
+// ListRoomMembers delegates to the rooms handler when mounted.
+func (s *Server) ListRoomMembers(ctx context.Context, r apigen.ListRoomMembersRequestObject) (apigen.ListRoomMembersResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.ListRoomMembers(ctx, r)
+}
+
+// GetCurrentRoomSession delegates to the rooms handler when mounted.
+func (s *Server) GetCurrentRoomSession(ctx context.Context, r apigen.GetCurrentRoomSessionRequestObject) (apigen.GetCurrentRoomSessionResponseObject, error) {
+	if s.rooms == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "rooms is not mounted", nil)
+	}
+	return s.rooms.GetCurrentRoomSession(ctx, r)
+}
+
+// GetNotificationPreferences delegates to notify handler.
+func (s *Server) GetNotificationPreferences(ctx context.Context, r apigen.GetNotificationPreferencesRequestObject) (apigen.GetNotificationPreferencesResponseObject, error) {
+	if s.notify == nil {
+		return nil, apperr.Wrap(apperr.KindInternal, "not_implemented", "notify is not mounted", nil)
+	}
+	return s.notify.GetNotificationPreferences(ctx, r)
 }

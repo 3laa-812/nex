@@ -212,6 +212,37 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (Identit
 	return i, err
 }
 
+const listActiveDisplayNames = `-- name: ListActiveDisplayNames :many
+SELECT id, display_name
+FROM identity.users
+WHERE id = ANY($1::uuid[]) AND status = 'active'
+`
+
+type ListActiveDisplayNamesRow struct {
+	ID          uuid.UUID `json:"id"`
+	DisplayName string    `json:"display_name"`
+}
+
+func (q *Queries) ListActiveDisplayNames(ctx context.Context, ids []uuid.UUID) ([]ListActiveDisplayNamesRow, error) {
+	rows, err := q.db.Query(ctx, listActiveDisplayNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActiveDisplayNamesRow{}
+	for rows.Next() {
+		var i ListActiveDisplayNamesRow
+		if err := rows.Scan(&i.ID, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsersDueForPurge = `-- name: ListUsersDueForPurge :many
 SELECT id FROM identity.users
 WHERE status = 'deleted'

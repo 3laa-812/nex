@@ -76,13 +76,13 @@ func (f VerifierFunc) Verify(ctx context.Context, o Object, info ObjectInfo) err
 type Processor struct {
 	river.WorkerDefaults[ProcessArgs]
 
-	repo      ObjectRepo
-	store     ObjectStore
+	repo         ObjectRepo
+	store        ObjectStore
 	verifier     Verifier
 	scanner      Scanner
 	scanRequired bool
 	imageProc    ImageProcessor
-	log       *slog.Logger
+	log          *slog.Logger
 }
 
 // NewProcessor builds the worker. verifier may be nil.
